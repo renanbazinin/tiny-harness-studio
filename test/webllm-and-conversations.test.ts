@@ -1,0 +1,313 @@
+import { describe, expect, it, vi } from "vitest";
+import { prebuiltAppConfig } from "@mlc-ai/web-llm";
+import {
+  createDemoHarnessAdapter,
+  createWebLlmAdapter,
+  DEFAULT_WEBLLM_MODEL,
+  stripThinkTags,
+  WEBLLM_PRESETS,
+  type WebLlmEngineLike,
+} from "../src/adapters/index.js";
+import {
+  askWithHarness,
+  detectLanguageDirective,
+  ingestDocument,
+  MemoryDocumentStore,
+  type ChatMessage,
+  type ModelAdapter,
+  type ModelRequest,
+} from "../src/harness/index.js";
+import { buildSampleFiles } from "../src/samples/index.js";
+import { createJsSandboxTool } from "../src/sandbox/index.js";
+
+describe("WebLLM model catalog & worker freeze guards", () => {
+  it("verifies every preset ID exists verbatim in @mlc-ai/web-llm prebuiltAppConfig", () => {
+    const catalogIds = new Set(prebuiltAppConfig.model_list.map((m) => m.model_id));
+    expect(catalogIds.has(DEFAULT_WEBLLM_MODEL)).toBe(true);
+    expect(DEFAULT_WEBLLM_MODEL).toBe("gemma-2-2b-it-q4f16_1-MLC");
+
+    for (const preset of WEBLLM_PRESETS) {
+      expect(catalogIds.has(preset.id), `Missing from WebLLM catalog: ${preset.id}`).toBe(true);
+      expect(preset.contextTokens).toBeLessThanOrEqual(4096);
+    }
+  });
+
+  it("caps WebLLM contextTokens safely at 4,096 and never falls back to main-thread inference when worker fails", async () => {
+    const adapter = createWebLlmAdapter({
+      modelId: "gemma-2-2b-it-q4f16_1-MLC",
+      contextTokens: 32_768,
+    });
+    expect(adapter.capabilities.contextTokens).toBe(4096);
+
+    // Simulate browser with WebGPU present, but worker constructor fails
+    const origNav = globalThis.navigator;
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        gpu: {
+          requestAdapter: async () => ({ info: { vendor: "test-gpu" }, features: new Set(["shader-f16"]) }),
+        },
+      },
+      configurable: true,
+    });
+
+    try {
+      const brokenWorkerAdapter = createWebLlmAdapter({
+        modelId: "gemma-2-2b-it-q4f16_1-MLC",
+        createWorker: () => {
+          throw new Error("Simulated worker spawn failure");
+        },
+      });
+      await expect(brokenWorkerAdapter.load()).rejects.toThrow(/worker failed/i);
+    } finally {
+      Object.defineProperty(globalThis, "navigator", {
+        value: origNav,
+        configurable: true,
+      });
+    }
+  });
+
+  it("strips <think> blocks in streaming and non-streaming modes and sets repetition_penalty", async () => {
+    const capturedRequests: Array<Record<string, unknown>> = [];
+
+    const mockEngine: WebLlmEngineLike = {
+      chat: {
+        completions: {
+          async create(req: Record<string, unknown>) {
+            capturedRequests.push(req);
+            if (req.stream) {
+              async function* gen() {
+                yield { choices: [{ delta: { content: "<think>internal" }, finish_reason: null }] };
+                yield { choices: [{ delta: { content: " thoughts</think>\nשלום אחי!" }, finish_reason: "stop" }] };
+              }
+              return gen();
+            }
+            return {
+              choices: [
+                {
+                  message: { content: "<think>hidden</think>Hello there!" },
+                  finish_reason: "stop",
+                },
+              ],
+              usage: { prompt_tokens: 120, completion_tokens: 12 },
+            };
+          },
+        },
+      },
+    };
+
+    const adapter = createWebLlmAdapter({
+      modelId: "Qwen3-4B-q4f16_1-MLC",
+      engine: mockEngine,
+    });
+
+    const streamed: string[] = [];
+    const reply1 = await adapter.send(
+      {
+        system: "Be helpful",
+        messages: [{ role: "user", parts: [{ text: "היי" }] }],
+      },
+      { onText: (d) => streamed.push(d) },
+    );
+
+    expect(streamed.join("")).toBe("שלום אחי!");
+    expect(reply1.text).toBe("שלום אחי!");
+    expect(capturedRequests[0]?.repetition_penalty).toBeGreaterThan(1);
+    expect(capturedRequests[0]?.extra_body).toEqual({ enable_thinking: false });
+
+    const reply2 = await adapter.send({
+      system: "Be helpful",
+      messages: [{ role: "user", parts: [{ text: "Hi" }] }],
+    });
+    expect(reply2.text).toBe("Hello there!");
+    expect(stripThinkTags("<think>abc</think>Final")).toBe("Final");
+  });
+});
+
+describe("Language-lock directive & multi-turn conversations", () => {
+  it("detects Hebrew, English, Arabic, and leaves Chinese unlocked", () => {
+    expect(detectLanguageDirective("היי אחי, זה עבד?")).toContain("Hebrew");
+    expect(detectLanguageDirective("היי אחי, זה עבד?")).toContain("Never reply in Chinese");
+    expect(detectLanguageDirective("What caused the outage?")).toContain("English");
+    expect(detectLanguageDirective("مرحبا كيف حالك")).toContain("Arabic");
+    expect(detectLanguageDirective("你好，请帮我分析日志")).toBe("");
+  });
+
+  it("handles a 4-turn mixed conversation (Hebrew -> English -> File Tool -> Follow-up) cleanly under 4K context", async () => {
+    const store = new MemoryDocumentStore();
+    const samples = buildSampleFiles();
+    const ids: string[] = [];
+    for (const s of samples) {
+      const doc = await ingestDocument({
+        id: s.id,
+        name: s.name,
+        mimeType: s.mimeType,
+        text: s.text,
+      });
+      await store.put(doc);
+      ids.push(doc.meta.id);
+    }
+
+    // Track actual ModelRequest turns sent to a mock WebLLM engine
+    const seenSystems: string[] = [];
+    const seenAlternations: string[][] = [];
+
+    const mockEngine: WebLlmEngineLike = {
+      chat: {
+        completions: {
+          async create(req: Record<string, unknown>) {
+            const msgs = (req.messages as Array<{ role: string; content: string }>) ?? [];
+            seenSystems.push(msgs.find((m) => m.role === "system")?.content ?? "");
+            seenAlternations.push(msgs.filter((m) => m.role !== "system").map((m) => m.role));
+
+            const lastUser = [...msgs].reverse().find((m) => m.role === "user")?.content ?? "";
+            const hasToolResp = /<tool_response/i.test(lastUser);
+            const strippedQ = lastUser
+              .replace(/--- Large file: [\s\S]*?--- End file card: [^\n]+ ---/g, "")
+              .replace(/--- Attached file \[mark [^\]]+\]: [\s\S]*?--- End attached file \[mark [^\]]+\] ---/g, "")
+              .trim();
+            let replyContent = "We saw pg-prod-eu-01 fail over to pg-prod-eu-02.";
+            if (!hasToolResp && /FATAL|prod-outage/i.test(strippedQ)) {
+              replyContent =
+                '<tool_call>{"name": "search_document", "arguments": {"document_id": "sample-prod-outage", "query": "FATAL", "mode": "exact"}}</tool_call>';
+            } else if (hasToolResp) {
+              replyContent = "Quorum loss happened on pg-prod-eu-01 (prod-outage.log L368).";
+            } else if (/[\u0590-\u05FF]/.test(strippedQ)) {
+              replyContent = "הכל טוב אחי, איך אפשר לעזור?";
+            }
+
+            if (req.stream) {
+              async function* gen() {
+                yield { choices: [{ delta: { content: replyContent }, finish_reason: "stop" }] };
+                yield { choices: [], usage: { prompt_tokens: 950, completion_tokens: 20 } };
+              }
+              return gen();
+            }
+            return {
+              choices: [{ message: { content: replyContent }, finish_reason: "stop" }],
+              usage: { prompt_tokens: 950, completion_tokens: 20 },
+            };
+          },
+        },
+      },
+    };
+
+    const webllm = createWebLlmAdapter({
+      modelId: "gemma-2-2b-it-q4f16_1-MLC",
+      engine: mockEngine,
+    });
+
+    const history: ChatMessage[] = [];
+
+    // Turn 1: Hebrew greeting
+    const t1 = await askWithHarness({
+      store,
+      model: webllm,
+      documentIds: ids,
+      messages: [...history, { role: "user", text: "היי אחי" }],
+    });
+    expect(t1.answered).toBe(true);
+    expect(t1.text).toContain("הכל טוב");
+    expect(seenSystems[0]).toContain("Reply ONLY in natural Hebrew");
+    history.push({ role: "user", text: "היי אחי" }, { role: "assistant", text: t1.text });
+
+    // Turn 2: File tool inspection in English
+    const t2 = await askWithHarness({
+      store,
+      model: webllm,
+      documentIds: ids,
+      messages: [...history, { role: "user", text: "Find FATAL in prod-outage.log" }],
+    });
+    expect(t2.answered).toBe(true);
+    expect(t2.steps.length).toBe(1);
+    expect(t2.citations.supported).toBe(1);
+    expect(seenSystems[seenSystems.length - 1]).toContain("Reply ONLY in English");
+    for (const snap of t2.budgetSnapshots) {
+      expect(snap.totalSentTokens).toBeLessThanOrEqual(4096);
+    }
+
+    history.push(
+      { role: "user", text: "Find FATAL in prod-outage.log" },
+      ...t2.toolTurns,
+      { role: "assistant", text: t2.text },
+    );
+
+    // Turn 3: Follow-up question reusing conversation + toolTurns
+    const t3 = await askWithHarness({
+      store,
+      model: webllm,
+      documentIds: ids,
+      messages: [...history, { role: "user", text: "Which node took over?" }],
+    });
+    expect(t3.answered).toBe(true);
+    expect(t3.text).toContain("pg-prod-eu-02");
+    for (const snap of t3.budgetSnapshots) {
+      expect(snap.totalSentTokens).toBeLessThanOrEqual(4096);
+    }
+
+    // Verify clean user/assistant alternation (no consecutive duplicate roles)
+    for (const roles of seenAlternations) {
+      expect(roles[0]).toBe("user");
+      for (let i = 1; i < roles.length; i++) {
+        expect(roles[i]).not.toBe(roles[i - 1]);
+      }
+    }
+
+    // Turn 4: Demo simulator multi-turn Hebrew -> English
+    const demo = createDemoHarnessAdapter({ streamDelayMs: 0 });
+    const d1 = await askWithHarness({
+      store,
+      model: demo,
+      documentIds: ids,
+      messages: [{ role: "user", text: "שלום, הכל עובד?" }],
+    });
+    expect(d1.steps.length).toBe(0);
+    expect(d1.text).toMatch(/[\u0590-\u05FF]/);
+
+    const d2 = await askWithHarness({
+      store,
+      model: demo,
+      documentIds: ids,
+      messages: [
+        { role: "user", text: "שלום, הכל עובד?" },
+        { role: "assistant", text: d1.text },
+        { role: "user", text: "Root cause of prod-outage.log" },
+      ],
+    });
+    expect(d2.steps.length).toBeGreaterThanOrEqual(1);
+    expect(d2.citations.supported).toBeGreaterThanOrEqual(1);
+  });
+
+  it("omits document tools on 0-file prompts and streams non-tool replies live during phase='tools'", async () => {
+    const store = new MemoryDocumentStore();
+    let capturedReq: ModelRequest | undefined;
+    const liveChunks: string[] = [];
+
+    const streamingProbeModel: ModelAdapter = {
+      id: "stream-probe",
+      capabilities: { contextTokens: 4096, supportsTools: true, supportsStreaming: true },
+      async send(req, hooks) {
+        capturedReq = req;
+        const parts = ["347 * 28 = 9716, ", "plus 156 = 9872."];
+        for (const p of parts) {
+          hooks?.onText?.(p);
+        }
+        return { text: parts.join(""), calls: [] };
+      },
+    };
+
+    const res = await askWithHarness({
+      store,
+      model: streamingProbeModel,
+      documentIds: [],
+      extraTools: [createJsSandboxTool()],
+      messages: [{ role: "user", text: "What is (347 * 28) + 156?" }],
+      onText: (delta) => liveChunks.push(delta),
+    });
+
+    const toolNames = (capturedReq?.tools ?? []).map((t) => t.name);
+    expect(toolNames).toEqual(["run_js_sandbox"]);
+    expect(capturedReq?.system).not.toContain("(filename L123)");
+    expect(liveChunks.join("")).toBe("347 * 28 = 9716, plus 156 = 9872.");
+    expect(res.text).toBe("347 * 28 = 9716, plus 156 = 9872.");
+  });
+});

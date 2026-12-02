@@ -1,0 +1,791 @@
+import { ModelRequestError } from "../harness/errors.js";
+import { parseToolCallsFromText } from "../harness/tool-parser.js";
+import type {
+  GenerateText,
+  ModelAdapter,
+  ModelCapabilities,
+  ModelMessage,
+  ModelReply,
+  ModelRequest,
+  ModelToolRound,
+  ModelUsage,
+  SendHooks,
+  ToolCall,
+  ToolDeclaration,
+} from "../harness/types.js";
+
+export type OpenAiProviderPresetId =
+  | "ollama"
+  | "lmstudio"
+  | "llamacpp"
+  | "openrouter"
+  | "deepseek"
+  | "openai"
+  | "custom";
+
+export type OpenAiProviderPreset = {
+  id: OpenAiProviderPresetId;
+  label: string;
+  baseUrl: string;
+  defaultModel: string;
+  requiresApiKey: boolean;
+  defaultContextTokens: number;
+};
+
+export const OPENAI_PROVIDER_PRESETS: readonly OpenAiProviderPreset[] = [
+  {
+    id: "ollama",
+    label: "Ollama (Local)",
+    baseUrl: "http://localhost:11434/v1",
+    defaultModel: "qwen2.5:3b",
+    requiresApiKey: false,
+    defaultContextTokens: 8192,
+  },
+  {
+    id: "lmstudio",
+    label: "LM Studio (Local)",
+    baseUrl: "http://localhost:1234/v1",
+    defaultModel: "qwen2.5-3b-instruct",
+    requiresApiKey: false,
+    defaultContextTokens: 8192,
+  },
+  {
+    id: "llamacpp",
+    label: "llama.cpp Server",
+    baseUrl: "http://localhost:8080/v1",
+    defaultModel: "local-model",
+    requiresApiKey: false,
+    defaultContextTokens: 8192,
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    defaultModel: "qwen/qwen-2.5-7b-instruct",
+    requiresApiKey: true,
+    defaultContextTokens: 32768,
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek API",
+    baseUrl: "https://api.deepseek.com/v1",
+    defaultModel: "deepseek-chat",
+    requiresApiKey: true,
+    defaultContextTokens: 65536,
+  },
+  {
+    id: "openai",
+    label: "OpenAI API",
+    baseUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-4o-mini",
+    requiresApiKey: true,
+    defaultContextTokens: 128000,
+  },
+];
+
+export type OpenAiAdapterOptions = {
+  model: string;
+  baseUrl?: string;
+  url?: string;
+  apiKey?: string | (() => string | Promise<string>);
+  headers?: Record<string, string>;
+  systemRole?: "system" | "developer";
+  stream?: boolean;
+  contextTokens?: number;
+  maxRequestBytes?: number;
+  tokenScale?: number;
+  outputTokens?: number;
+  timeoutMs?: number;
+  idleTimeoutMs?: number;
+  temperature?: number;
+  body?: Record<string, unknown>;
+  id?: string;
+  name?: string;
+  fetch?: typeof fetch;
+};
+
+type JsonObject = Record<string, unknown>;
+
+type WireMessage = {
+  role: string;
+  content: string | null;
+  tool_calls?: Array<{
+    id: string;
+    type: "function";
+    function: { name: string; arguments: string };
+  }>;
+  tool_call_id?: string;
+  reasoning_content?: string;
+  reasoning?: string;
+  reasoning_details?: unknown[];
+};
+
+const DEFAULT_BASE_URL = "http://localhost:11434/v1";
+const DEFAULT_TIMEOUT_MS = 180_000;
+const DEFAULT_IDLE_TIMEOUT_MS = 90_000;
+
+let callSeq = 0;
+function nextCallId(): string {
+  callSeq += 1;
+  return `call_${Date.now().toString(36)}_${callSeq}`;
+}
+
+function parseJsonObjectLenient(raw: unknown): { args: Record<string, unknown>; problem?: string } {
+  if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
+    return { args: raw as Record<string, unknown> };
+  }
+  if (typeof raw !== "string") {
+    return { args: {} };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return { args: {} };
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return { args: parsed as Record<string, unknown> };
+    }
+    return { args: {}, problem: "Tool arguments must be a JSON object." };
+  } catch {
+    // Attempt minor repair for trailing commas before closing brace/bracket
+    const repaired = trimmed.replace(/,\s*([}\]])/g, "$1");
+    try {
+      const parsed = JSON.parse(repaired);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return { args: parsed as Record<string, unknown> };
+      }
+    } catch {
+      // Unrecoverable
+    }
+    return { args: {}, problem: `Malformed JSON arguments: ${trimmed.slice(0, 120)}` };
+  }
+}
+
+function extractTextContent(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((part) => {
+      if (part && typeof part === "object" && (part as JsonObject).type === "text") {
+        const text = (part as JsonObject).text;
+        return typeof text === "string" ? text : "";
+      }
+      return "";
+    })
+    .join("");
+}
+
+function extractUsage(raw: unknown): Partial<ModelUsage> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const u = raw as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+  const promptDetails = u.prompt_tokens_details as Record<string, unknown> | undefined;
+  const compDetails = u.completion_tokens_details as Record<string, unknown> | undefined;
+
+  const inputTokens = num(u.prompt_tokens) ?? num(u.input_tokens);
+  const outputTokens = num(u.completion_tokens) ?? num(u.output_tokens);
+  const cachedInputTokens = num(promptDetails?.cached_tokens) ?? num(u.prompt_cache_hit_tokens);
+  const thoughtTokens = num(compDetails?.reasoning_tokens);
+
+  if (
+    inputTokens === undefined &&
+    outputTokens === undefined &&
+    cachedInputTokens === undefined &&
+    thoughtTokens === undefined
+  ) {
+    return undefined;
+  }
+
+  return {
+    ...(inputTokens !== undefined ? { inputTokens } : {}),
+    ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+    ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(thoughtTokens !== undefined ? { thoughtTokens } : {}),
+  };
+}
+
+function mapFinishReason(reason: unknown): ModelReply["finish"] {
+  if (reason === "stop" || reason === "tool_calls" || reason === "function_call") return "complete";
+  if (reason === "length") return "cut";
+  if (reason === "content_filter") return "filtered";
+  return undefined;
+}
+
+function joinConsecutiveUserTurns(messages: WireMessage[]): WireMessage[] {
+  const out: WireMessage[] = [];
+  for (const msg of messages) {
+    const prev = out[out.length - 1];
+    if (prev && prev.role === "user" && msg.role === "user") {
+      prev.content = [prev.content ?? "", msg.content ?? ""].filter(Boolean).join("\n\n");
+    } else {
+      out.push(msg);
+    }
+  }
+  return out;
+}
+
+function toWireMessages(request: ModelRequest, systemRole: "system" | "developer"): WireMessage[] {
+  const out: WireMessage[] = [];
+  if (request.system) {
+    out.push({ role: systemRole, content: request.system });
+  }
+  let roundNum = 0;
+  for (const msg of request.messages) {
+    if (msg.role !== "tools") {
+      out.push({
+        role: msg.role,
+        content: msg.parts.map((p) => p.text).filter(Boolean).join("\n\n"),
+      });
+      continue;
+    }
+    roundNum += 1;
+    const round: ModelToolRound = msg;
+    const idOf = (call: ToolCall, idx: number) => call.id ?? `call_${roundNum}_${idx + 1}`;
+    const assistantMsg: WireMessage =
+      round.raw && typeof round.raw === "object"
+        ? (round.raw as WireMessage)
+        : {
+            role: "assistant",
+            content: null,
+            tool_calls: round.calls.map((call, idx) => ({
+              id: idOf(call, idx),
+              type: "function",
+              function: {
+                name: call.name,
+                arguments: JSON.stringify(call.args ?? {}),
+              },
+            })),
+          };
+    out.push(assistantMsg);
+    for (let idx = 0; idx < round.answers.length; idx++) {
+      const answer = round.answers[idx]!;
+      out.push({
+        role: "tool",
+        tool_call_id: idOf(answer.call, idx),
+        content: JSON.stringify(answer.result),
+      });
+    }
+  }
+  return joinConsecutiveUserTurns(out);
+}
+
+function parseRetryAfterMs(headers: Headers): number | undefined {
+  const raw = headers.get("retry-after");
+  if (!raw) return undefined;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.round(seconds * 1000);
+  const dateMs = Date.parse(raw);
+  if (Number.isFinite(dateMs)) {
+    const delta = dateMs - Date.now();
+    return delta > 0 ? delta : undefined;
+  }
+  return undefined;
+}
+
+async function buildHttpError(response: Response): Promise<ModelRequestError> {
+  const retryAfterMs = parseRetryAfterMs(response.headers);
+  const rawText = await response.text().catch(() => "");
+  let message = `OpenAI-compatible endpoint returned HTTP ${response.status}.`;
+  let code: string | undefined;
+  let kindOverride: ModelRequestError["kind"] | undefined;
+
+  try {
+    const parsed = JSON.parse(rawText) as unknown;
+    const body = (Array.isArray(parsed) ? parsed[0] : parsed) as Record<string, unknown> | null;
+    if (body && typeof body === "object") {
+      const errObj = (body.error && typeof body.error === "object" ? body.error : undefined) as
+        | Record<string, unknown>
+        | undefined;
+      if (typeof body.error === "string" && body.error) message = body.error;
+      else if (typeof errObj?.message === "string" && errObj.message) message = errObj.message;
+      else if (typeof body.message === "string" && body.message) message = body.message;
+      else if (typeof body.detail === "string" && body.detail) message = body.detail;
+
+      if (typeof errObj?.code === "string") code = errObj.code;
+      else if (typeof body.code === "string") code = body.code;
+
+      if (errObj?.type === "insufficient_quota") kindOverride = "quota";
+    }
+  } catch {
+    if (rawText.trim()) message = rawText.trim().slice(0, 400);
+  }
+
+  return new ModelRequestError(message, response.status, {
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+    ...(code ? { code } : {}),
+    ...(kindOverride ? { kind: kindOverride } : {}),
+  });
+}
+
+function classifyFetchError(error: unknown, timedOut: boolean, baseUrl: string): ModelRequestError {
+  if (error instanceof ModelRequestError) return error;
+  if (timedOut) {
+    return new ModelRequestError("Model request timed out waiting for response.", 0, {
+      kind: "timeout",
+      cause: error,
+    });
+  }
+  const msg = error instanceof Error ? error.message : String(error);
+  const hint = baseUrl.includes("localhost") || baseUrl.includes("127.0.0.1")
+    ? " Ensure the local server is running and CORS is enabled."
+    : "";
+  return new ModelRequestError(`Could not reach ${baseUrl}: ${msg}.${hint}`, 0, {
+    kind: "unreachable",
+    cause: error,
+  });
+}
+
+async function* readSseEvents(
+  body: ReadableStream<Uint8Array>,
+  onPulse: () => void,
+  onDone: () => void,
+  signal?: AbortSignal,
+): AsyncGenerator<Record<string, unknown>> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  const abortListener = () => {
+    void reader.cancel().catch(() => undefined);
+  };
+  signal?.addEventListener("abort", abortListener, { once: true });
+
+  try {
+    while (true) {
+      if (signal?.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        onPulse();
+        buffer += decoder.decode(value, { stream: true });
+      }
+
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+
+      let dataLines: string[] = [];
+      for (const line of lines) {
+        if (line === "") {
+          if (dataLines.length > 0) {
+            const payload = dataLines.join("\n").trim();
+            dataLines = [];
+            if (payload === "[DONE]") {
+              onDone();
+              return;
+            }
+            if (payload) {
+              yield JSON.parse(payload) as Record<string, unknown>;
+            }
+          }
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trimStart());
+        }
+      }
+      // Put incomplete event data lines back at front of buffer if no blank line arrived yet
+      if (dataLines.length > 0) {
+        buffer = `${dataLines.map((l) => `data: ${l}`).join("\n")}\n${buffer}`;
+      }
+    }
+
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      for (const line of buffer.split(/\r?\n/)) {
+        if (line.startsWith("data:")) {
+          const payload = line.slice(5).trim();
+          if (payload === "[DONE]") {
+            onDone();
+            return;
+          }
+          if (payload) {
+            yield JSON.parse(payload) as Record<string, unknown>;
+          }
+        }
+      }
+    }
+  } finally {
+    signal?.removeEventListener("abort", abortListener);
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Browser-native OpenAI-compatible adapter supporting Ollama, LM Studio, llama.cpp,
+ * OpenRouter, DeepSeek, and OpenAI via `fetch` with SSE streaming and non-streaming fallback.
+ */
+export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter {
+  const fetchImpl = options.fetch ?? fetch;
+  const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+  const endpointUrl = options.url ?? `${baseUrl}/chat/completions`;
+  const systemRole = options.systemRole ?? "system";
+  const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+  const totalTimeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  let sendStreamOptions = !(options.body && "stream_options" in options.body);
+
+  const resolveHeaders = async (): Promise<Record<string, string>> => {
+    const key = typeof options.apiKey === "function" ? await options.apiKey() : options.apiKey;
+    return {
+      "Content-Type": "application/json",
+      ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      ...options.headers,
+    };
+  };
+
+  const capabilities: ModelCapabilities = {
+    contextTokens: options.contextTokens ?? 8192,
+    ...(options.maxRequestBytes ? { maxRequestBytes: options.maxRequestBytes } : {}),
+    ...(options.tokenScale ? { tokenScale: options.tokenScale } : {}),
+    ...(options.outputTokens ? { outputTokens: options.outputTokens } : {}),
+    supportsTools: true,
+    supportsStreaming: options.stream !== false,
+  };
+
+  const buildBody = (request: ModelRequest, stream: boolean, includeUsage: boolean): Record<string, unknown> => {
+    const mustAnswer = request.toolChoice === "none";
+    const hasTools = Boolean(request.tools && request.tools.length > 0);
+    return {
+      model: options.model,
+      messages: toWireMessages(request, systemRole),
+      ...(hasTools
+        ? {
+            tools: request.tools!.map((decl: ToolDeclaration) => ({
+              type: "function",
+              function: decl,
+            })),
+            ...(mustAnswer ? { tool_choice: "none" } : { tool_choice: "auto" }),
+          }
+        : {}),
+      ...(request.maxOutputTokens !== undefined ? { max_tokens: request.maxOutputTokens } : {}),
+      ...(request.temperature !== undefined
+        ? { temperature: request.temperature }
+        : options.temperature !== undefined
+          ? { temperature: options.temperature }
+          : {}),
+      ...(stream
+        ? {
+            stream: true,
+            ...(includeUsage ? { stream_options: { include_usage: true } } : {}),
+          }
+        : { stream: false }),
+      ...options.body,
+    };
+  };
+
+  async function postWithTimeout(
+    body: Record<string, unknown>,
+    callerSignal?: AbortSignal,
+  ): Promise<{ response: Response; resetIdle: () => void; stopTimers: () => void; didTimeout: () => boolean }> {
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const onCallerAbort = () => {
+      controller.abort(callerSignal?.reason ?? new DOMException("Aborted", "AbortError"));
+    };
+    if (callerSignal) {
+      if (callerSignal.aborted) {
+        onCallerAbort();
+      } else {
+        callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+      }
+    }
+
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let totalTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const armIdle = () => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      if (idleTimeoutMs > 0) {
+        idleTimer = setTimeout(() => {
+          timedOut = true;
+          controller.abort(new Error("Idle timeout"));
+        }, idleTimeoutMs);
+      }
+    };
+
+    if (totalTimeoutMs > 0) {
+      totalTimer = setTimeout(() => {
+        timedOut = true;
+        controller.abort(new Error("Total request timeout"));
+      }, totalTimeoutMs);
+    }
+    armIdle();
+
+    const stopTimers = () => {
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      if (totalTimer !== undefined) clearTimeout(totalTimer);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
+    };
+
+    let response: Response;
+    try {
+      const headers = await resolveHeaders();
+      response = await fetchImpl(endpointUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      stopTimers();
+      if (callerSignal?.aborted) throw err;
+      throw classifyFetchError(err, timedOut, endpointUrl);
+    }
+
+    if (!response.ok) {
+      stopTimers();
+      throw await buildHttpError(response);
+    }
+
+    return {
+      response,
+      resetIdle: armIdle,
+      stopTimers,
+      didTimeout: () => timedOut,
+    };
+  }
+
+  function parseReplyFromMessage(
+    msgObj: Record<string, unknown>,
+    finishReason: unknown,
+    usageRaw: unknown,
+    request: ModelRequest,
+  ): ModelReply {
+    const rawText =
+      extractTextContent(msgObj.content) ||
+      (typeof msgObj.refusal === "string" ? msgObj.refusal : "");
+
+    const rawToolCalls = Array.isArray(msgObj.tool_calls) ? (msgObj.tool_calls as Array<Record<string, unknown>>) : [];
+    const cutOffMsg =
+      finishReason === "length"
+        ? "Tool call was cut off at output token limit; retry with smaller arguments."
+        : undefined;
+
+    const nativeCalls: ToolCall[] = [];
+    for (const tc of rawToolCalls) {
+      const fn = tc.function as Record<string, unknown> | undefined;
+      const name = typeof fn?.name === "string" ? fn.name : "";
+      if (!name) continue;
+      const id = typeof tc.id === "string" && tc.id ? tc.id : nextCallId();
+      tc.id = id;
+      const parsed = parseJsonObjectLenient(fn?.arguments);
+      const problem = parsed.problem ?? cutOffMsg;
+      nativeCalls.push({
+        id,
+        name,
+        args: parsed.args,
+        source: "native",
+        ...(problem ? { problem } : {}),
+      });
+    }
+
+    const declaredNames = new Set((request.tools ?? []).map((t) => t.name));
+    const allowTools = request.toolChoice !== "none" && declaredNames.size > 0;
+    const parsedFromText =
+      allowTools && nativeCalls.length === 0
+        ? parseToolCallsFromText(rawText)
+        : { calls: nativeCalls, cleanedText: rawText };
+
+    const calls =
+      nativeCalls.length > 0
+        ? nativeCalls
+        : parsedFromText.calls.filter((c) => c.source !== "raw_json" || declaredNames.has(c.name));
+    const text = calls.length > 0 && nativeCalls.length === 0 ? parsedFromText.cleanedText : rawText;
+
+    const usage = extractUsage(usageRaw);
+    const finish = mapFinishReason(finishReason) ?? (!text && calls.length === 0 ? "empty" : undefined);
+
+    return {
+      text,
+      calls,
+      raw: msgObj,
+      ...(typeof finishReason === "string" ? { finishReason } : {}),
+      ...(finish ? { finish } : {}),
+      ...(usage ? { usage } : {}),
+      ...(usageRaw && typeof usageRaw === "object" ? { providerUsage: usageRaw as Record<string, unknown> } : {}),
+    };
+  }
+
+  const generateText: GenerateText = async ({ system, prompt, maxOutputTokens, signal, onTruncated, onUsage }) => {
+    const req: ModelRequest = {
+      system,
+      messages: [{ role: "user", parts: [{ text: prompt }] }],
+      maxOutputTokens,
+    };
+    const body = buildBody(req, false, false);
+    const handle = await postWithTimeout(body, signal);
+    try {
+      const data = (await handle.response.json()) as Record<string, unknown>;
+      const choices = Array.isArray(data.choices) ? (data.choices as Array<Record<string, unknown>>) : [];
+      const first = choices[0] ?? {};
+      const msg = (first.message ?? {}) as Record<string, unknown>;
+      if (first.finish_reason === "length") onTruncated?.();
+      const usage = extractUsage(data.usage);
+      if (usage) onUsage?.(usage);
+      return extractTextContent(msg.content);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      throw classifyFetchError(err, handle.didTimeout(), endpointUrl);
+    } finally {
+      handle.stopTimers();
+    }
+  };
+
+  return {
+    id: options.id ?? options.model,
+    name: options.name ?? options.model,
+    capabilities,
+    generateText,
+
+    async send(request: ModelRequest, hooks: SendHooks = {}): Promise<ModelReply> {
+      const wantStream = Boolean(hooks.onText) && options.stream !== false;
+      const useStreamOpts = wantStream && sendStreamOptions;
+
+      let handle: Awaited<ReturnType<typeof postWithTimeout>>;
+      try {
+        handle = await postWithTimeout(buildBody(request, wantStream, useStreamOpts), hooks.signal);
+      } catch (err) {
+        // Retry once without stream_options if server rejects unknown field
+        if (
+          useStreamOpts &&
+          err instanceof ModelRequestError &&
+          (err.status === 400 || err.status === 422) &&
+          /stream_options/i.test(err.message)
+        ) {
+          sendStreamOptions = false;
+          handle = await postWithTimeout(buildBody(request, wantStream, false), hooks.signal);
+        } else {
+          throw err;
+        }
+      }
+
+      try {
+        const contentType = handle.response.headers.get("content-type") ?? "";
+        const isSse = wantStream && Boolean(handle.response.body) && !contentType.includes("application/json");
+
+        if (!isSse) {
+          const data = (await handle.response.json()) as Record<string, unknown>;
+          if (data.error && typeof data.error === "object") {
+            const errObj = data.error as Record<string, unknown>;
+            throw new ModelRequestError(
+              String(errObj.message ?? "Provider returned an error in response body."),
+              500,
+              { code: typeof errObj.code === "string" ? errObj.code : undefined },
+            );
+          }
+          const choices = Array.isArray(data.choices) ? (data.choices as Array<Record<string, unknown>>) : [];
+          const first = choices[0] ?? {};
+          const msgObj = (first.message ?? { role: "assistant", content: null }) as Record<string, unknown>;
+          const reply = parseReplyFromMessage(msgObj, first.finish_reason, data.usage, request);
+          if (reply.text) hooks.onText?.(reply.text);
+          return reply;
+        }
+
+        // SSE streaming path
+        let text = "";
+        let reasoningContent = "";
+        let reasoningText = "";
+        let refusal = "";
+        let finishReason: unknown;
+        let usageRaw: unknown;
+        let streamDone = false;
+
+        type StreamToolCall = {
+          id: string;
+          type: "function";
+          function: { name: string; arguments: string };
+        };
+        const toolCalls: StreamToolCall[] = [];
+
+        for await (const chunk of readSseEvents(
+          handle.response.body!,
+          handle.resetIdle,
+          () => {
+            streamDone = true;
+          },
+          hooks.signal,
+        )) {
+          if (chunk.error && typeof chunk.error === "object") {
+            const errObj = chunk.error as Record<string, unknown>;
+            throw new ModelRequestError(
+              String(errObj.message ?? "Stream error from provider."),
+              typeof errObj.code === "number" ? errObj.code : 500,
+              { code: typeof errObj.code === "string" ? errObj.code : undefined },
+            );
+          }
+          if (chunk.usage) usageRaw = chunk.usage;
+          const choices = Array.isArray(chunk.choices) ? (chunk.choices as Array<Record<string, unknown>>) : [];
+          const choice = choices[0];
+          if (!choice) continue;
+
+          if (choice.finish_reason !== undefined && choice.finish_reason !== null) {
+            finishReason = choice.finish_reason;
+          }
+
+          const delta = (choice.delta ?? {}) as Record<string, unknown>;
+          const piece = extractTextContent(delta.content);
+          if (piece) {
+            text += piece;
+            hooks.onText?.(piece);
+          }
+          if (typeof delta.reasoning_content === "string") reasoningContent += delta.reasoning_content;
+          if (typeof delta.reasoning === "string") reasoningText += delta.reasoning;
+          if (typeof delta.refusal === "string") refusal += delta.refusal;
+
+          if (Array.isArray(delta.tool_calls)) {
+            for (const rawPart of delta.tool_calls as Array<Record<string, unknown>>) {
+              const last = toolCalls[toolCalls.length - 1];
+              const idx =
+                typeof rawPart.index === "number"
+                  ? rawPart.index
+                  : toolCalls.length === 0 || (typeof rawPart.id === "string" && rawPart.id !== last?.id)
+                    ? toolCalls.length
+                    : toolCalls.length - 1;
+
+              const slot = (toolCalls[idx] ??= {
+                id: typeof rawPart.id === "string" && rawPart.id ? rawPart.id : nextCallId(),
+                type: "function",
+                function: { name: "", arguments: "" },
+              });
+              if (typeof rawPart.id === "string" && rawPart.id && !slot.id) {
+                slot.id = rawPart.id;
+              }
+              const fn = rawPart.function as Record<string, unknown> | undefined;
+              if (typeof fn?.name === "string" && fn.name !== slot.function.name) {
+                slot.function.name += fn.name;
+              }
+              if (typeof fn?.arguments === "string") {
+                slot.function.arguments += fn.arguments;
+              }
+            }
+          }
+        }
+
+        if (!streamDone && finishReason === undefined && !text && toolCalls.length === 0) {
+          throw new ModelRequestError("Stream ended before any response or finish reason arrived.", 0, {
+            kind: "unreachable",
+          });
+        }
+
+        if (!text && refusal) {
+          text = refusal;
+          hooks.onText?.(refusal);
+        }
+
+        const compactCalls = toolCalls.filter(Boolean);
+        const rawMessage: Record<string, unknown> = {
+          role: "assistant",
+          content: text || null,
+          ...(reasoningContent ? { reasoning_content: reasoningContent } : {}),
+          ...(reasoningText ? { reasoning: reasoningText } : {}),
+          ...(compactCalls.length > 0 ? { tool_calls: compactCalls } : {}),
+        };
+
+        return parseReplyFromMessage(rawMessage, finishReason, usageRaw, request);
+      } catch (err) {
+        if (hooks.signal?.aborted) throw err;
+        throw classifyFetchError(err, handle.didTimeout(), endpointUrl);
+      } finally {
+        handle.stopTimers();
+      }
+    },
+  };
+}

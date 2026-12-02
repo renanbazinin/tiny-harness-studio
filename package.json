@@ -1,8 +1,14 @@
 {
-  "name": "local-ai-with-harness",
+  "name": "tiny-harness-studio",
   "version": "0.1.0",
   "private": true,
   "description": "Browser-native small-LLM chatbot studio powered by the llm-large-files harness (default 5,000-token inline threshold) with live tool & context visualizer.",
+  "homepage": "https://renanbazinin.github.io/tiny-harness-studio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/renanbazinin/tiny-harness-studio.git"
+  },
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
