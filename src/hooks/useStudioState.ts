@@ -270,6 +270,12 @@ export function useStudioState() {
   }, [store]);
 
   // WebLLM lifecycle
+  const showThinkingRef = useRef(config.showThinking);
+  useEffect(() => {
+    showThinkingRef.current = config.showThinking;
+    webLlmAdapterRef.current?.setEnableThinking(config.showThinking);
+  }, [config.showThinking]);
+
   const handleLoadWebLlm = useCallback(async () => {
     setWebLlmError(null);
     setWebLlmStatus("loading");
@@ -282,17 +288,18 @@ export function useStudioState() {
       const adapter = createWebLlmAdapter({
         modelId: selectedWebLlmModel,
         contextTokens: config.contextTokens,
-        enableThinking: config.showThinking,
+        enableThinking: showThinkingRef.current,
         initProgressCallback: (p) => setWebLlmProgress(p),
       });
       await adapter.load();
+      adapter.setEnableThinking(showThinkingRef.current);
       webLlmAdapterRef.current = adapter;
       setWebLlmStatus("ready");
     } catch (err) {
       setWebLlmStatus("error");
       setWebLlmError(err instanceof Error ? err.message : String(err));
     }
-  }, [selectedWebLlmModel, config.contextTokens, config.showThinking]);
+  }, [selectedWebLlmModel, config.contextTokens]);
 
   const handleUnloadWebLlm = useCallback(async () => {
     if (webLlmAdapterRef.current) {
@@ -327,6 +334,7 @@ export function useStudioState() {
           `WebGPU model "${selectedWebLlmModel}" is not loaded yet. Open Settings or WebGPU runtime and click "Load Model".`,
         );
       }
+      webLlmAdapterRef.current.setEnableThinking(config.showThinking);
       return webLlmAdapterRef.current;
     }
     if (!openAiConfig.baseUrl.trim() || !openAiConfig.model.trim()) {
@@ -337,8 +345,9 @@ export function useStudioState() {
       model: openAiConfig.model.trim(),
       apiKey: openAiConfig.apiKey.trim() || undefined,
       contextTokens: config.contextTokens,
+      enableThinking: config.showThinking,
     });
-  }, [backendTab, config.contextTokens, selectedWebLlmModel, openAiConfig]);
+  }, [backendTab, config.contextTokens, config.showThinking, selectedWebLlmModel, openAiConfig]);
 
   const handleStop = useCallback(() => {
     abortRef.current?.abort();
@@ -394,6 +403,7 @@ export function useStudioState() {
 
       let streamedText = "";
       let streamedThinking = "";
+      let needsThinkSeparator = false;
       let flushTimer: ReturnType<typeof setTimeout> | null = null;
       const flushStreamedText = () => {
         if (flushTimer !== null) {
@@ -446,6 +456,10 @@ export function useStudioState() {
           signal: controller.signal,
           onThinking: config.showThinking
             ? (delta) => {
+                if (needsThinkSeparator && !streamedThinking.endsWith("\n")) {
+                  streamedThinking += "\n\n";
+                }
+                needsThinkSeparator = false;
                 streamedThinking += delta;
                 if (flushTimer === null) {
                   flushTimer = setTimeout(flushStreamedText, 40);
@@ -465,6 +479,9 @@ export function useStudioState() {
             if (ev.type === "token_budget") {
               setSnapshots((prev) => [...prev, ev.snapshot]);
             } else if (ev.type === "tool_call_start") {
+              if (streamedThinking.trim()) {
+                needsThinkSeparator = true;
+              }
               if (streamedText) {
                 streamedText = "";
                 flushStreamedText();

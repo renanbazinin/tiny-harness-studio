@@ -257,6 +257,7 @@ export interface WebLlmAdapter extends ModelAdapter {
   unload(): Promise<void>;
   isLoaded(): boolean;
   getModelId(): string;
+  setEnableThinking(enabled: boolean): void;
 }
 
 type WebLlmMessage = {
@@ -275,14 +276,15 @@ function compactToolBlock(tools: readonly ToolDeclaration[]): string {
     const props = t.parameters.properties ?? {};
     const required = new Set(t.parameters.required ?? []);
     const fields = Object.entries(props)
-      .map(([k, v]) => `${k}${required.has(k) ? "*" : ""}: ${v.type}${v.enum ? `(${v.enum.join("|")})` : ""}`)
+      .map(([k, v]) => `${k} (${v.type}${v.enum ? `:${v.enum.join("|")}` : ""}${required.has(k) ? ", required" : ""})`)
       .join(", ");
     return `- ${t.name}(${fields}): ${t.description}`;
   });
+  const exampleName = tools[0]?.name ?? "search_document";
   return [
-    "Available tools (* = required):",
+    "Available tools:",
     ...specs,
-    'When calling a tool, emit: <tool_call>{"name": "TOOL_NAME", "arguments": {...}}</tool_call>',
+    `Only call a tool when needed, using valid JSON: <tool_call>{"name": "${exampleName}", "arguments": {...}}</tool_call>`,
     "You may emit multiple <tool_call> blocks if needed, otherwise answer directly in plain text.",
   ].join("\n");
 }
@@ -402,9 +404,34 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
     1024,
     Math.min(options.contextTokens ?? safeMaxContext, safeMaxContext),
   );
+  const isQwen35 = /^qwen3\.5/i.test(modelId);
   const isThinkingModel = /qwen3|smollm3/i.test(modelId);
-  const enableThinking = options.enableThinking ?? true;
-  const repetitionPenalty = options.repetitionPenalty ?? 1.08;
+  let enableThinking = options.enableThinking ?? true;
+
+  const samplingFor = (isThinking: boolean, maxOut?: number) => {
+    if (isQwen35) {
+      return {
+        temperature: options.temperature ?? (isThinking ? 0.7 : 0.6),
+        top_p: 0.95,
+        repetition_penalty: options.repetitionPenalty ?? 1.0,
+        presence_penalty: 1.2,
+        max_tokens: maxOut ?? options.maxOutputTokens ?? (isThinking ? 1536 : 768),
+      };
+    }
+    if (isThinkingModel) {
+      return {
+        temperature: options.temperature ?? (isThinking ? 0.6 : 0.3),
+        top_p: 0.95,
+        repetition_penalty: options.repetitionPenalty ?? 1.05,
+        max_tokens: maxOut ?? options.maxOutputTokens ?? (isThinking ? 1536 : 768),
+      };
+    }
+    return {
+      temperature: options.temperature ?? 0.2,
+      repetition_penalty: options.repetitionPenalty ?? 1.08,
+      max_tokens: maxOut ?? options.maxOutputTokens ?? 768,
+    };
+  };
 
   let engine: WebLlmEngineLike | null = options.engine ?? null;
   let worker: Worker | null = null;
@@ -433,7 +460,17 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
       const webllm = await import("@mlc-ai/web-llm");
       nativeFcIds = options.nativeFunctionCallingModels ?? webllm.functionCallingModelIds ?? [];
 
-      const chatOpts = { context_window_size: contextTokens };
+      const prebuiltRecord = webllm.prebuiltAppConfig?.model_list?.find(
+        (m: { model_id?: string }) => m.model_id === modelId,
+      ) as { overrides?: { conv_config?: Record<string, unknown> } } | undefined;
+
+      const chatOpts: Record<string, unknown> = { context_window_size: contextTokens };
+      if (isQwen35) {
+        chatOpts.conv_config = {
+          ...(prebuiltRecord?.overrides?.conv_config ?? { stop_token_ids: [248046, 248044] }),
+          role_empty_sep: "\n<think>\n",
+        };
+      }
       const engineConfig = {
         initProgressCallback: options.initProgressCallback,
       };
@@ -503,14 +540,13 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
     };
     signal?.addEventListener("abort", onAbort, { once: true });
     try {
+      const sampling = samplingFor(false, Math.min(maxOutputTokens, 768));
       const completion = (await active.chat.completions.create({
         messages: [
           ...(system ? [{ role: "system", content: system }] : []),
           { role: "user", content: prompt },
         ],
-        max_tokens: Math.min(maxOutputTokens, 768),
-        temperature: options.temperature ?? 0.2,
-        repetition_penalty: repetitionPenalty,
+        ...sampling,
         ...(isThinkingModel ? { extra_body: { enable_thinking: false } } : {}),
         stream: false,
       })) as {
@@ -541,6 +577,9 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
     unload,
     isLoaded: () => engine !== null,
     getModelId: () => modelId,
+    setEnableThinking: (enabled: boolean) => {
+      enableThinking = enabled;
+    },
 
     async send(request: ModelRequest, hooks: SendHooks = {}): Promise<ModelReply> {
       if (hooks.signal?.aborted) {
@@ -549,14 +588,24 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
 
       const active = await ensureLoaded();
       const useNative = supportsNativeTools() && Boolean(request.tools?.length);
-      const messages = buildMessages(request, useNative);
+      const thinkGuidance =
+        isThinkingModel && enableThinking
+          ? "Briefly think step by step (1-4 short sentences) before closing </think>, then write a direct, helpful final answer."
+          : "";
+      const requestWithThinkGuidance: ModelRequest = thinkGuidance
+        ? {
+            ...request,
+            system: [request.system, thinkGuidance].filter(Boolean).join("\n\n"),
+          }
+        : request;
+      const messages = buildMessages(requestWithThinkGuidance, useNative);
       const declaredNames = new Set((request.tools ?? []).map((t) => t.name));
 
+      const sampling = samplingFor(enableThinking, request.maxOutputTokens);
       const reqBody: Record<string, unknown> = {
         messages,
-        temperature: request.temperature ?? options.temperature ?? 0.2,
-        max_tokens: request.maxOutputTokens ?? options.maxOutputTokens ?? 768,
-        repetition_penalty: repetitionPenalty,
+        ...sampling,
+        ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
         ...(isThinkingModel ? { extra_body: { enable_thinking: enableThinking } } : {}),
         ...(useNative && request.tools?.length
           ? {
@@ -577,6 +626,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
         let finishReason: string | undefined;
         let usageRaw: unknown;
         const nativeCalls: ToolCall[] = [];
+        const startInsideThink = isQwen35 && enableThinking;
 
         if (hooks.onText || hooks.onThinking) {
           const stream = (await active.chat.completions.create({
@@ -589,6 +639,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
                 content?: string | null;
                 reasoning_content?: string | null;
                 reasoning?: string | null;
+                thinking?: string | null;
                 tool_calls?: Array<{
                   id?: string;
                   function?: { name?: string; arguments?: string };
@@ -608,6 +659,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
               thinkingText += thinkDelta;
               if (enableThinking) hooks.onThinking?.(thinkDelta);
             },
+            { startInsideThink },
           );
 
           for await (const chunk of stream) {
@@ -624,7 +676,9 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
                 ? choice.delta.reasoning_content
                 : typeof choice.delta?.reasoning === "string"
                   ? choice.delta.reasoning
-                  : "";
+                  : typeof choice.delta?.thinking === "string"
+                    ? choice.delta.thinking
+                    : "";
             if (reasoningPiece) {
               thinkingText += reasoningPiece;
               if (enableThinking) hooks.onThinking?.(reasoningPiece);
@@ -666,6 +720,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
                 content?: string | null;
                 reasoning_content?: string | null;
                 reasoning?: string | null;
+                thinking?: string | null;
                 tool_calls?: Array<{
                   id?: string;
                   function?: { name?: string; arguments?: string };
@@ -676,13 +731,15 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
             usage?: unknown;
           };
           const first = completion.choices?.[0];
-          const extracted = extractThinkingAndText(first?.message?.content ?? "");
+          const extracted = extractThinkingAndText(first?.message?.content ?? "", { startInsideThink });
           const explicitReasoning =
             typeof first?.message?.reasoning_content === "string"
               ? first.message.reasoning_content
               : typeof first?.message?.reasoning === "string"
                 ? first.message.reasoning
-                : "";
+                : typeof first?.message?.thinking === "string"
+                  ? first.message.thinking
+                  : "";
           thinkingText = [explicitReasoning, extracted.thinking].filter(Boolean).join("\n\n");
           rawText = extracted.text;
           finishReason = first?.finish_reason ?? undefined;

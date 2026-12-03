@@ -316,7 +316,10 @@ export function parseToolCallsFromText(
   for (const match of text.matchAll(xmlRegex)) {
     const start = match.index ?? 0;
     const end = start + match[0].length;
-    parseBlock(match[1] ?? "", "xml_tag", start, end);
+    const added = parseBlock(match[1] ?? "", "xml_tag", start, end);
+    if (!added) {
+      removals.push([start, end]);
+    }
   }
 
   // 2. Fenced ```json ... ``` or ```tool_call ... ``` blocks (skip regions already matched)

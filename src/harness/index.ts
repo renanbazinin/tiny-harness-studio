@@ -117,6 +117,7 @@ export {
   extractThinkingAndText,
   stripThinkTags,
   type ThinkStreamFilter,
+  type ThinkStreamFilterOptions,
 } from "./thinking.js";
 export {
   MAX_LINE_CHARACTERS,

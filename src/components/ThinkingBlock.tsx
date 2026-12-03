@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brain, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { estimateTokens } from "../harness/tokens";
 
@@ -9,6 +9,7 @@ type ThinkingBlockProps = {
 
 export function ThinkingBlock({ thinking, isThinking }: ThinkingBlockProps) {
   const [userToggled, setUserToggled] = useState<boolean | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
 
   // Auto-open while actively thinking; auto-collapse once final answer arrives unless user clicked
   const isOpen = userToggled !== null ? userToggled : Boolean(isThinking);
@@ -18,6 +19,12 @@ export function ThinkingBlock({ thinking, isThinking }: ThinkingBlockProps) {
       setUserToggled(null);
     }
   }, [isThinking]);
+
+  useEffect(() => {
+    if (isThinking && isOpen && bodyRef.current) {
+      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    }
+  }, [thinking, isThinking, isOpen]);
 
   if (!thinking.trim()) return null;
 
@@ -45,7 +52,7 @@ export function ThinkingBlock({ thinking, isThinking }: ThinkingBlockProps) {
       </button>
 
       {isOpen && (
-        <div className="thinking-body" dir="auto">
+        <div ref={bodyRef} className="thinking-body" dir="auto">
           {thinking}
         </div>
       )}

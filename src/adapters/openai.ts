@@ -99,6 +99,7 @@ export type OpenAiAdapterOptions = {
   timeoutMs?: number;
   idleTimeoutMs?: number;
   temperature?: number;
+  enableThinking?: boolean;
   body?: Record<string, unknown>;
   id?: string;
   name?: string;
@@ -173,6 +174,31 @@ function extractTextContent(content: unknown): string {
       return "";
     })
     .join("");
+}
+
+function extractReasoningDelta(obj: Record<string, unknown>): string {
+  if (typeof obj.reasoning_content === "string" && obj.reasoning_content) {
+    return obj.reasoning_content;
+  }
+  if (typeof obj.reasoning === "string" && obj.reasoning) {
+    return obj.reasoning;
+  }
+  if (typeof obj.thinking === "string" && obj.thinking) {
+    return obj.thinking;
+  }
+  if (Array.isArray(obj.reasoning_details)) {
+    const pieces = obj.reasoning_details
+      .map((item) => {
+        if (!item || typeof item !== "object") return "";
+        const rec = item as JsonObject;
+        if (typeof rec.text === "string") return rec.text;
+        if (typeof rec.summary === "string") return rec.summary;
+        return "";
+      })
+      .filter(Boolean);
+    if (pieces.length > 0) return pieces.join("");
+  }
+  return "";
 }
 
 function extractUsage(raw: unknown): Partial<ModelUsage> | undefined {
@@ -419,6 +445,7 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
   const systemRole = options.systemRole ?? "system";
   const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
   const totalTimeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const enableThinking = options.enableThinking !== false;
 
   let sendStreamOptions = !(options.body && "stream_options" in options.body);
 
@@ -555,13 +582,10 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
       (typeof msgObj.refusal === "string" ? msgObj.refusal : "");
     const extracted = extractThinkingAndText(rawContent);
     const rawText = extracted.text;
-    const explicitReasoning =
-      typeof msgObj.reasoning_content === "string"
-        ? msgObj.reasoning_content
-        : typeof msgObj.reasoning === "string"
-          ? msgObj.reasoning
-          : "";
-    const thinking = [explicitReasoning.trim(), extracted.thinking].filter(Boolean).join("\n\n");
+    const explicitReasoning = extractReasoningDelta(msgObj);
+    const thinking = enableThinking
+      ? [explicitReasoning.trim(), extracted.thinking].filter(Boolean).join("\n\n")
+      : "";
 
     const rawToolCalls = Array.isArray(msgObj.tool_calls) ? (msgObj.tool_calls as Array<Record<string, unknown>>) : [];
     const cutOffMsg =
@@ -693,8 +717,7 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
 
         // SSE streaming path
         let text = "";
-        let reasoningContent = "";
-        let reasoningText = "";
+        let explicitReasoning = "";
         let inlineThinking = "";
         let refusal = "";
         let finishReason: unknown;
@@ -708,7 +731,17 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
           },
           (thinkDelta) => {
             inlineThinking += thinkDelta;
-            hooks.onThinking?.(thinkDelta);
+            if (enableThinking) hooks.onThinking?.(thinkDelta);
+          },
+          {
+            onImplicitThinkClose: () => {
+              if (text) {
+                const promoted = text;
+                inlineThinking += promoted;
+                text = "";
+                if (enableThinking) hooks.onThinking?.(promoted);
+              }
+            },
           },
         );
 
@@ -745,13 +778,10 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
           }
 
           const delta = (choice.delta ?? {}) as Record<string, unknown>;
-          if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
-            reasoningContent += delta.reasoning_content;
-            hooks.onThinking?.(delta.reasoning_content);
-          }
-          if (typeof delta.reasoning === "string" && delta.reasoning) {
-            reasoningText += delta.reasoning;
-            hooks.onThinking?.(delta.reasoning);
+          const reasoningPiece = extractReasoningDelta(delta);
+          if (reasoningPiece) {
+            explicitReasoning += reasoningPiece;
+            if (enableThinking) hooks.onThinking?.(reasoningPiece);
           }
           const piece = extractTextContent(delta.content);
           if (piece) {
@@ -790,7 +820,7 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
 
         thinkFilter.flush();
 
-        if (!streamDone && finishReason === undefined && !text && !reasoningContent && !reasoningText && !inlineThinking && toolCalls.length === 0) {
+        if (!streamDone && finishReason === undefined && !text && !explicitReasoning && !inlineThinking && toolCalls.length === 0) {
           throw new ModelRequestError("Stream ended before any response or finish reason arrived.", 0, {
             kind: "unreachable",
           });
@@ -802,17 +832,13 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
         }
 
         const compactCalls = toolCalls.filter(Boolean);
-        const combinedReasoning = reasoningContent || reasoningText || inlineThinking.trim();
+        const combinedReasoning = enableThinking ? [explicitReasoning.trim(), inlineThinking.trim()].filter(Boolean).join("\n\n") : "";
         const rawMessage: Record<string, unknown> = {
           role: "assistant",
           content: text || null,
-          ...(reasoningContent ? { reasoning_content: reasoningContent } : {}),
-          ...(reasoningText || (!reasoningContent && inlineThinking.trim())
-            ? { reasoning: reasoningText || inlineThinking.trim() }
-            : {}),
+          ...(combinedReasoning ? { reasoning_content: combinedReasoning } : {}),
           ...(compactCalls.length > 0 ? { tool_calls: compactCalls } : {}),
         };
-        void combinedReasoning;
 
         return parseReplyFromMessage(rawMessage, finishReason, usageRaw, request);
       } catch (err) {

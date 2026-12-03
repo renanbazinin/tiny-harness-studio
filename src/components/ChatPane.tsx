@@ -67,7 +67,7 @@ export function ChatPane({
     if (isRunning) {
       endRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
     }
-  }, [isRunning, messages[messages.length - 1]?.text]);
+  }, [isRunning, messages[messages.length - 1]?.text, messages[messages.length - 1]?.thinking]);
 
   const starterPrompts = useMemo(() => {
     const names = new Set(documents.map((d) => d.name));

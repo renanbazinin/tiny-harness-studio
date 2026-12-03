@@ -61,7 +61,7 @@ export function detectLanguageDirective(text: string): string {
   const sample = text.trim();
   if (!sample) return "";
   if (/[\u0590-\u05FF]/.test(sample)) {
-    return "LANGUAGE RULE: The user wrote in Hebrew (עברית). Reply ONLY in natural Hebrew (עברית). Never reply in Chinese.";
+    return "LANGUAGE RULE: The user's latest message is in Hebrew (עברית). Reply ONLY in natural Hebrew (עברית) for this turn (ignore languages used in earlier turns). Never reply in Chinese and never repeat or echo the user's message. (Inside <think>, you may think briefly in English or Hebrew.)";
   }
   if (/[\u0600-\u06FF]/.test(sample)) {
     return "LANGUAGE RULE: Reply ONLY in Arabic. Never switch languages.";
@@ -70,7 +70,7 @@ export function detectLanguageDirective(text: string): string {
     return "LANGUAGE RULE: Reply ONLY in the user's language. Never reply in Chinese.";
   }
   if (/[A-Za-z]/.test(sample) && !/[\u4E00-\u9FFF]/.test(sample)) {
-    return "LANGUAGE RULE: Reply ONLY in English. Never reply in Chinese.";
+    return "LANGUAGE RULE: The user's latest message is in English. Reply ONLY in English for this turn (ignore languages used in earlier turns). Never reply in Chinese.";
   }
   return "";
 }

@@ -14,6 +14,7 @@ import {
   detectLanguageDirective,
   ingestDocument,
   MemoryDocumentStore,
+  parseToolCallsFromText,
   type ChatMessage,
   type ModelAdapter,
   type ModelRequest,
@@ -72,8 +73,9 @@ describe("WebLLM model catalog & worker freeze guards", () => {
     }
   });
 
-  it("streams <think> blocks to onThinking for Qwen 3.5 0.8B and honors enableThinking=false", async () => {
+  it("streams pre-opened & explicit <think> blocks for Qwen 3.5 0.8B, uses safe sampling, and supports dynamic setEnableThinking", async () => {
     const capturedRequests: Array<Record<string, unknown>> = [];
+    let mode: "explicit" | "preopened" | "redundant" | "disabled" = "explicit";
 
     const mockEngine: WebLlmEngineLike = {
       chat: {
@@ -82,8 +84,16 @@ describe("WebLLM model catalog & worker freeze guards", () => {
             capturedRequests.push(req);
             if (req.stream) {
               async function* gen() {
-                yield { choices: [{ delta: { content: "<think>internal" }, finish_reason: null }] };
-                yield { choices: [{ delta: { content: " thoughts</think>\nשלום אחי!" }, finish_reason: "stop" }] };
+                if (mode === "preopened") {
+                  yield { choices: [{ delta: { content: "The user greeted me in Hebrew</th" }, finish_reason: null }] };
+                  yield { choices: [{ delta: { content: "ink>\nשלום אחי! איך אפשר לעזור?" }, finish_reason: "stop" }] };
+                } else if (mode === "redundant") {
+                  yield { choices: [{ delta: { content: "<think>step 1</thi" }, finish_reason: null }] };
+                  yield { choices: [{ delta: { content: "nk>\nFinal ok" }, finish_reason: "stop" }] };
+                } else {
+                  yield { choices: [{ delta: { content: "<think>internal" }, finish_reason: null }] };
+                  yield { choices: [{ delta: { content: " thoughts</think>\nשלום אחי!" }, finish_reason: "stop" }] };
+                }
               }
               return gen();
             }
@@ -101,48 +111,69 @@ describe("WebLLM model catalog & worker freeze guards", () => {
       },
     };
 
-    const adapterOn = createWebLlmAdapter({
+    const adapter = createWebLlmAdapter({
       modelId: "Qwen3.5-0.8B-q4f16_1-MLC",
       enableThinking: true,
       engine: mockEngine,
     });
 
-    const streamedText: string[] = [];
-    const streamedThink: string[] = [];
-    const reply1 = await adapterOn.send(
-      {
-        system: "Be helpful",
-        messages: [{ role: "user", parts: [{ text: "היי" }] }],
-      },
-      {
-        onText: (d) => streamedText.push(d),
-        onThinking: (d) => streamedThink.push(d),
-      },
+    // 1. Standard <think>...</think>
+    const streamedText1: string[] = [];
+    const streamedThink1: string[] = [];
+    const reply1 = await adapter.send(
+      { system: "Be helpful", messages: [{ role: "user", parts: [{ text: "היי" }] }] },
+      { onText: (d) => streamedText1.push(d), onThinking: (d) => streamedThink1.push(d) },
     );
-
-    expect(streamedText.join("")).toBe("שלום אחי!");
-    expect(streamedThink.join("").trim()).toBe("internal thoughts");
+    expect(streamedText1.join("")).toBe("שלום אחי!");
+    expect(streamedThink1.join("").trim()).toBe("internal thoughts");
     expect(reply1.text).toBe("שלום אחי!");
     expect(reply1.thinking).toBe("internal thoughts");
-    expect(capturedRequests[0]?.repetition_penalty).toBeGreaterThan(1);
+    expect(capturedRequests[0]?.repetition_penalty).toBe(1);
+    expect(capturedRequests[0]?.presence_penalty).toBe(1.2);
+    expect(capturedRequests[0]?.temperature).toBe(0.7);
+    expect(capturedRequests[0]?.top_p).toBe(0.95);
     expect(capturedRequests[0]?.extra_body).toEqual({ enable_thinking: true });
 
-    const adapterOff = createWebLlmAdapter({
-      modelId: "Qwen3.5-0.8B-q4f16_1-MLC",
-      enableThinking: false,
-      engine: mockEngine,
-    });
-    const reply2 = await adapterOff.send({
+    // 2. Pre-opened <think>\n (no opening <think> in delta, only </think> split across chunks)
+    mode = "preopened";
+    const streamedText2: string[] = [];
+    const streamedThink2: string[] = [];
+    const reply2 = await adapter.send(
+      { system: "Be helpful", messages: [{ role: "user", parts: [{ text: "היי אחי" }] }] },
+      { onText: (d) => streamedText2.push(d), onThinking: (d) => streamedThink2.push(d) },
+    );
+    expect(streamedThink2.join("").trim()).toBe("The user greeted me in Hebrew");
+    expect(streamedText2.join("")).toBe("שלום אחי! איך אפשר לעזור?");
+    expect(reply2.thinking).toBe("The user greeted me in Hebrew");
+    expect(reply2.text).toBe("שלום אחי! איך אפשר לעזור?");
+
+    // 3. Redundant <think> emitted despite startInsideThink=true
+    mode = "redundant";
+    const streamedText3: string[] = [];
+    const streamedThink3: string[] = [];
+    const reply3 = await adapter.send(
+      { system: "Be helpful", messages: [{ role: "user", parts: [{ text: "Test" }] }] },
+      { onText: (d) => streamedText3.push(d), onThinking: (d) => streamedThink3.push(d) },
+    );
+    expect(streamedThink3.join("").trim()).toBe("step 1");
+    expect(streamedText3.join("")).toBe("Final ok");
+    expect(reply3.thinking).toBe("step 1");
+    expect(reply3.text).toBe("Final ok");
+
+    // 4. Dynamically disable thinking without reloading the engine
+    mode = "disabled";
+    adapter.setEnableThinking(false);
+    const reply4 = await adapter.send({
       system: "Be helpful",
       messages: [{ role: "user", parts: [{ text: "Hi" }] }],
     });
-    expect(reply2.text).toBe("Hello there!");
-    expect(reply2.thinking).toBeUndefined();
-    expect(capturedRequests[1]?.extra_body).toEqual({ enable_thinking: false });
+    expect(reply4.text).toBe("Hello there!");
+    expect(reply4.thinking).toBeUndefined();
+    expect(capturedRequests[3]?.extra_body).toEqual({ enable_thinking: false });
     expect(stripThinkTags("<think>abc</think>Final")).toBe("Final");
   });
 
-  it("streams SSE reasoning_content and inline <think> chunks via OpenAI adapter and askWithHarness", async () => {
+  it("streams SSE reasoning_content, thinking, reasoning_details, inline <think>, and pre-opened </think>", async () => {
     const encoder = new TextEncoder();
     const makeSseFetch = (chunks: string[]): typeof fetch => {
       return (async () => {
@@ -214,6 +245,51 @@ describe("WebLLM model catalog & worker freeze guards", () => {
     expect(sseText2.join("")).toBe("Done!");
     expect(reply2.text).toBe("Done!");
     expect(reply2.thinking).toBe("plan A");
+
+    // Case 3: Ollama delta.thinking and OpenRouter delta.reasoning_details
+    const adapter3 = createOpenAiAdapter({
+      baseUrl: "https://openrouter.ai/api/v1",
+      model: "qwen/qwen3.5",
+      fetch: makeSseFetch([
+        'data: {"choices":[{"delta":{"thinking":"Check Hebrew prompt. "}}]}\n\n',
+        'data: {"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.text","text":"Respond politely."}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"שלום!"},"finish_reason":"stop"}]}\n\n',
+        "data: [DONE]\n\n",
+      ]),
+    });
+
+    const sseThink3: string[] = [];
+    const sseText3: string[] = [];
+    const reply3 = await adapter3.send(
+      { system: "Hi", messages: [{ role: "user", parts: [{ text: "היי" }] }] },
+      { onThinking: (d) => sseThink3.push(d), onText: (d) => sseText3.push(d) },
+    );
+
+    expect(sseThink3.join("")).toBe("Check Hebrew prompt. Respond politely.");
+    expect(sseText3.join("")).toBe("שלום!");
+    expect(reply3.thinking).toBe("Check Hebrew prompt. Respond politely.");
+    expect(reply3.text).toBe("שלום!");
+
+    // Case 4: Pre-opened SSE stream emitting closing </think> without opening <think>
+    const adapter4 = createOpenAiAdapter({
+      baseUrl: "http://localhost:8080/v1",
+      model: "qwen3.5:0.8b",
+      fetch: makeSseFetch([
+        'data: {"choices":[{"delta":{"content":"internal reasoning</think>\\nFinal answer"}}]}\n\n',
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+        "data: [DONE]\n\n",
+      ]),
+    });
+
+    const sseThink4: string[] = [];
+    const reply4 = await adapter4.send(
+      { system: "Hi", messages: [{ role: "user", parts: [{ text: "Test" }] }] },
+      { onThinking: (d) => sseThink4.push(d), onText: () => {} },
+    );
+
+    expect(sseThink4.join("").trim()).toBe("internal reasoning");
+    expect(reply4.thinking).toBe("internal reasoning");
+    expect(reply4.text).toBe("Final answer");
   });
 });
 
@@ -403,5 +479,35 @@ describe("Language-lock directive & multi-turn conversations", () => {
     expect(capturedReq?.system).not.toContain("(filename L123)");
     expect(liveChunks.join("")).toBe("347 * 28 = 9716, plus 156 = 9872.");
     expect(res.text).toBe("347 * 28 = 9716, plus 156 = 9872.");
+  });
+
+  it("strips malformed <tool_call> XML blocks and avoids TOOL_NAME / key* placeholders in compactToolBlock", async () => {
+    const cleaned = parseToolCallsFromText(
+      'התשובה היא 180.\n<tool_call>{"name": "TOOL_NAME", "arguments": {"code*: "15 * 12"}}</tool_call>\nבוצע.',
+    );
+    expect(cleaned.calls).toEqual([]);
+    expect(cleaned.cleanedText).toBe("התשובה היא 180.\n\nבוצע.");
+
+    let sentSystem = "";
+    const probeEngine: WebLlmEngineLike = {
+      chat: {
+        completions: {
+          async create(req: Record<string, unknown>) {
+            const msgs = (req.messages as Array<{ role: string; content: string }>) ?? [];
+            sentSystem = msgs.find((m) => m.role === "system")?.content ?? "";
+            return { choices: [{ message: { content: "Done" }, finish_reason: "stop" }] };
+          },
+        },
+      },
+    };
+    const adapter = createWebLlmAdapter({ modelId: "Qwen3.5-0.8B-q4f16_1-MLC", engine: probeEngine });
+    await adapter.send({
+      system: "Sys",
+      tools: [createJsSandboxTool().declaration],
+      messages: [{ role: "user", parts: [{ text: "15*12" }] }],
+    });
+    expect(sentSystem).not.toContain("TOOL_NAME");
+    expect(sentSystem).not.toContain("code*");
+    expect(sentSystem).toContain("run_js_sandbox(code (string, required))");
   });
 });
