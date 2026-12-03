@@ -14,28 +14,19 @@ import {
   Trash2,
   Wrench,
 } from "lucide-react";
-import type { CitationReport, DocumentMeta, ToolStepRecord } from "../harness/types";
+import type { DocumentMeta } from "../harness/types";
+import type { ChatUiMessage } from "../state/types";
 import { MarkdownWithCitations } from "./MarkdownWithCitations";
+import { ThinkingBlock } from "./ThinkingBlock";
 
-export type ChatUiMessage = {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  streaming?: boolean;
-  toolSteps?: ToolStepRecord[];
-  citations?: CitationReport;
-  error?: string;
-  bypassed?: boolean;
-  savingsPercent?: number;
-  finalSentTokens?: number;
-  rawDocumentsTokens?: number;
-};
+export type { ChatUiMessage };
 
 type ChatPaneProps = {
   messages: ChatUiMessage[];
   documents: DocumentMeta[];
   modelLabel: string;
   backendTab?: "demo" | "webgpu" | "openai";
+  showThinking?: boolean;
   bypassHarness: boolean;
   isRunning: boolean;
   inputText: string;
@@ -53,6 +44,7 @@ export function ChatPane({
   documents,
   modelLabel,
   backendTab,
+  showThinking = true,
   bypassHarness,
   isRunning,
   inputText,
@@ -347,6 +339,10 @@ export function ChatPane({
                     </div>
                   )}
 
+                  {msg.role === "assistant" && showThinking && msg.thinking && (
+                    <ThinkingBlock thinking={msg.thinking} isThinking={msg.isThinking} />
+                  )}
+
                   {msg.text ? (
                     msg.role === "user" ? (
                       <div dir="auto" style={{ whiteSpace: "pre-wrap" }}>{msg.text}</div>
@@ -357,7 +353,7 @@ export function ChatPane({
                         onJumpToCitation={onJumpToCitation}
                       />
                     )
-                  ) : msg.streaming ? (
+                  ) : msg.streaming && !msg.isThinking ? (
                     <span style={{ color: "var(--text-muted)" }}>Thinking & running tools...</span>
                   ) : null}
                 </div>

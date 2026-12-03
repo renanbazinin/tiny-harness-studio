@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { prebuiltAppConfig } from "@mlc-ai/web-llm";
 import {
   createDemoHarnessAdapter,
+  createOpenAiAdapter,
   createWebLlmAdapter,
   DEFAULT_WEBLLM_MODEL,
   stripThinkTags,
@@ -25,6 +26,11 @@ describe("WebLLM model catalog & worker freeze guards", () => {
     const catalogIds = new Set(prebuiltAppConfig.model_list.map((m) => m.model_id));
     expect(catalogIds.has(DEFAULT_WEBLLM_MODEL)).toBe(true);
     expect(DEFAULT_WEBLLM_MODEL).toBe("gemma-2-2b-it-q4f16_1-MLC");
+
+    const presetIds = new Set(WEBLLM_PRESETS.map((p) => p.id));
+    expect(presetIds.has("Qwen3.5-0.8B-q4f16_1-MLC")).toBe(true);
+    expect(presetIds.has("Qwen3.5-0.8B-q4f32_1-MLC")).toBe(true);
+    expect(presetIds.has("Qwen3.5-2B-q4f16_1-MLC")).toBe(true);
 
     for (const preset of WEBLLM_PRESETS) {
       expect(catalogIds.has(preset.id), `Missing from WebLLM catalog: ${preset.id}`).toBe(true);
@@ -66,7 +72,7 @@ describe("WebLLM model catalog & worker freeze guards", () => {
     }
   });
 
-  it("strips <think> blocks in streaming and non-streaming modes and sets repetition_penalty", async () => {
+  it("streams <think> blocks to onThinking for Qwen 3.5 0.8B and honors enableThinking=false", async () => {
     const capturedRequests: Array<Record<string, unknown>> = [];
 
     const mockEngine: WebLlmEngineLike = {
@@ -95,31 +101,119 @@ describe("WebLLM model catalog & worker freeze guards", () => {
       },
     };
 
-    const adapter = createWebLlmAdapter({
-      modelId: "Qwen3-4B-q4f16_1-MLC",
+    const adapterOn = createWebLlmAdapter({
+      modelId: "Qwen3.5-0.8B-q4f16_1-MLC",
+      enableThinking: true,
       engine: mockEngine,
     });
 
-    const streamed: string[] = [];
-    const reply1 = await adapter.send(
+    const streamedText: string[] = [];
+    const streamedThink: string[] = [];
+    const reply1 = await adapterOn.send(
       {
         system: "Be helpful",
         messages: [{ role: "user", parts: [{ text: "היי" }] }],
       },
-      { onText: (d) => streamed.push(d) },
+      {
+        onText: (d) => streamedText.push(d),
+        onThinking: (d) => streamedThink.push(d),
+      },
     );
 
-    expect(streamed.join("")).toBe("שלום אחי!");
+    expect(streamedText.join("")).toBe("שלום אחי!");
+    expect(streamedThink.join("").trim()).toBe("internal thoughts");
     expect(reply1.text).toBe("שלום אחי!");
+    expect(reply1.thinking).toBe("internal thoughts");
     expect(capturedRequests[0]?.repetition_penalty).toBeGreaterThan(1);
-    expect(capturedRequests[0]?.extra_body).toEqual({ enable_thinking: false });
+    expect(capturedRequests[0]?.extra_body).toEqual({ enable_thinking: true });
 
-    const reply2 = await adapter.send({
+    const adapterOff = createWebLlmAdapter({
+      modelId: "Qwen3.5-0.8B-q4f16_1-MLC",
+      enableThinking: false,
+      engine: mockEngine,
+    });
+    const reply2 = await adapterOff.send({
       system: "Be helpful",
       messages: [{ role: "user", parts: [{ text: "Hi" }] }],
     });
     expect(reply2.text).toBe("Hello there!");
+    expect(reply2.thinking).toBeUndefined();
+    expect(capturedRequests[1]?.extra_body).toEqual({ enable_thinking: false });
     expect(stripThinkTags("<think>abc</think>Final")).toBe("Final");
+  });
+
+  it("streams SSE reasoning_content and inline <think> chunks via OpenAI adapter and askWithHarness", async () => {
+    const encoder = new TextEncoder();
+    const makeSseFetch = (chunks: string[]): typeof fetch => {
+      return (async () => {
+        const stream = new ReadableStream({
+          start(controller) {
+            for (const c of chunks) {
+              controller.enqueue(encoder.encode(c));
+            }
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      }) as typeof fetch;
+    };
+
+    // Case 1: delta.reasoning_content SSE chunks
+    const adapter1 = createOpenAiAdapter({
+      baseUrl: "https://api.example.com/v1",
+      model: "deepseek-reasoner",
+      fetch: makeSseFetch([
+        'data: {"choices":[{"delta":{"reasoning_content":"Step 1: check. "}}]}\n\n',
+        'data: {"choices":[{"delta":{"reasoning_content":"Step 2: verify."}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"Answer is 42."},"finish_reason":"stop"}]}\n\n',
+        "data: [DONE]\n\n",
+      ]),
+    });
+
+    const sseThink1: string[] = [];
+    const sseText1: string[] = [];
+    const store = new MemoryDocumentStore();
+    const res1 = await askWithHarness({
+      store,
+      model: adapter1,
+      documentIds: [],
+      messages: [{ role: "user", text: "Solve it" }],
+      onThinking: (d) => sseThink1.push(d),
+      onText: (d) => sseText1.push(d),
+    });
+
+    expect(sseThink1.join("")).toBe("Step 1: check. Step 2: verify.");
+    expect(res1.thinking).toBe("Step 1: check. Step 2: verify.");
+    expect(sseText1.join("")).toBe("Answer is 42.");
+    expect(res1.text).toBe("Answer is 42.");
+
+    // Case 2: inline <think>...</think> split across SSE delta.content chunks
+    const adapter2 = createOpenAiAdapter({
+      baseUrl: "http://localhost:11434/v1",
+      model: "qwen3.5:0.8b",
+      fetch: makeSseFetch([
+        'data: {"choices":[{"delta":{"content":"<thi"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"nk>plan A</th"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"ink>\\nDone!"}}]}\n\n',
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+        "data: [DONE]\n\n",
+      ]),
+    });
+
+    const sseThink2: string[] = [];
+    const sseText2: string[] = [];
+    const reply2 = await adapter2.send(
+      { system: "Hi", messages: [{ role: "user", parts: [{ text: "Test" }] }] },
+      { onThinking: (d) => sseThink2.push(d), onText: (d) => sseText2.push(d) },
+    );
+
+    expect(sseThink2.join("").trim()).toBe("plan A");
+    expect(sseText2.join("")).toBe("Done!");
+    expect(reply2.text).toBe("Done!");
+    expect(reply2.thinking).toBe("plan A");
   });
 });
 

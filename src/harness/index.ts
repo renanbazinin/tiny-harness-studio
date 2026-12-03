@@ -113,6 +113,12 @@ export {
 export { checkCitations } from "./citations.js";
 export { askWithHarness, detectLanguageDirective } from "./ask.js";
 export {
+  createThinkStreamFilter,
+  extractThinkingAndText,
+  stripThinkTags,
+  type ThinkStreamFilter,
+} from "./thinking.js";
+export {
   MAX_LINE_CHARACTERS,
   MAX_LINE_SPLITS,
   normalizeText,

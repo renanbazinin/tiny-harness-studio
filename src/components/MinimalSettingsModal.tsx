@@ -322,6 +322,27 @@ export function MinimalSettingsModal({ studio, onClose }: MinimalSettingsModalPr
 
             <div className="switch-row">
               <div>
+                <div style={{ fontSize: 12.5, fontWeight: 500 }}>Show Thinking</div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                  Stream reasoning (`&lt;think&gt;` / SSE reasoning) live
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-label="Toggle Show Thinking"
+                aria-checked={config.showThinking}
+                className={`switch ${config.showThinking ? "on" : ""}`}
+                onClick={() =>
+                  setConfig({ ...config, showThinking: !config.showThinking })
+                }
+              >
+                <span className="switch-knob" />
+              </button>
+            </div>
+
+            <div className="switch-row">
+              <div>
                 <div style={{ fontSize: 12.5, fontWeight: 500 }}>JS Sandbox Tool</div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                   Allow isolated Web Worker calculations

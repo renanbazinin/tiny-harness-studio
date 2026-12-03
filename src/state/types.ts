@@ -28,6 +28,7 @@ export type HarnessUiConfig = {
   inlineTokens: number;
   contextTokens: number;
   jsSandboxEnabled: boolean;
+  showThinking: boolean;
   bypassHarness: boolean;
 
   // Nerd Mode advanced tweaks
@@ -44,6 +45,7 @@ export const DEFAULT_HARNESS_UI_CONFIG: HarnessUiConfig = {
   inlineTokens: DEFAULT_BROWSER_BUDGET.inlineTokens,
   contextTokens: DEFAULT_BROWSER_BUDGET.contextTokens,
   jsSandboxEnabled: true,
+  showThinking: true,
   bypassHarness: false,
   maxTurns: 8,
   keepFullRounds: 2,
@@ -58,6 +60,8 @@ export type ChatUiMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
+  thinking?: string;
+  isThinking?: boolean;
   streaming?: boolean;
   toolSteps?: ToolStepRecord[];
   citations?: CitationReport;

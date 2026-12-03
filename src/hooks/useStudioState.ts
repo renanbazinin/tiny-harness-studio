@@ -282,6 +282,7 @@ export function useStudioState() {
       const adapter = createWebLlmAdapter({
         modelId: selectedWebLlmModel,
         contextTokens: config.contextTokens,
+        enableThinking: config.showThinking,
         initProgressCallback: (p) => setWebLlmProgress(p),
       });
       await adapter.load();
@@ -291,7 +292,7 @@ export function useStudioState() {
       setWebLlmStatus("error");
       setWebLlmError(err instanceof Error ? err.message : String(err));
     }
-  }, [selectedWebLlmModel, config.contextTokens]);
+  }, [selectedWebLlmModel, config.contextTokens, config.showThinking]);
 
   const handleUnloadWebLlm = useCallback(async () => {
     if (webLlmAdapterRef.current) {
@@ -392,6 +393,7 @@ export function useStudioState() {
       abortRef.current = controller;
 
       let streamedText = "";
+      let streamedThinking = "";
       let flushTimer: ReturnType<typeof setTimeout> | null = null;
       const flushStreamedText = () => {
         if (flushTimer !== null) {
@@ -399,8 +401,18 @@ export function useStudioState() {
           flushTimer = null;
         }
         const snapshot = streamedText;
+        const thinkingSnapshot = streamedThinking;
+        const activelyThinking = Boolean(thinkingSnapshot) && !snapshot;
         setMessages((prev) =>
-          prev.map((m) => (m.id === assistantMsgId ? { ...m, text: snapshot } : m)),
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  text: snapshot,
+                  ...(thinkingSnapshot ? { thinking: thinkingSnapshot, isThinking: activelyThinking } : {}),
+                }
+              : m,
+          ),
         );
       };
 
@@ -432,6 +444,14 @@ export function useStudioState() {
           extraTools: extraTools.length > 0 ? extraTools : undefined,
           bypassHarness: config.bypassHarness,
           signal: controller.signal,
+          onThinking: config.showThinking
+            ? (delta) => {
+                streamedThinking += delta;
+                if (flushTimer === null) {
+                  flushTimer = setTimeout(flushStreamedText, 40);
+                }
+              }
+            : undefined,
           onText: (delta) => {
             streamedText += delta;
             if (flushTimer === null) {
@@ -439,7 +459,7 @@ export function useStudioState() {
             }
           },
           onEvent: (ev) => {
-            if (ev.type === "text_delta") return;
+            if (ev.type === "text_delta" || ev.type === "thinking_delta") return;
             setEvents((prev) => [...prev, ev]);
 
             if (ev.type === "token_budget") {
@@ -474,6 +494,7 @@ export function useStudioState() {
           clearTimeout(flushTimer);
           flushTimer = null;
         }
+        const finalThinking = config.showThinking ? (result.thinking || streamedThinking) : "";
         setLastResult(result);
         setCoverage(result.coverage);
         setMessages((prev) =>
@@ -482,6 +503,8 @@ export function useStudioState() {
               ? {
                   ...m,
                   text: result.text || streamedText,
+                  ...(finalThinking ? { thinking: finalThinking } : {}),
+                  isThinking: false,
                   streaming: false,
                   toolSteps: result.steps,
                   citations: result.citations,
@@ -511,6 +534,8 @@ export function useStudioState() {
               ? {
                   ...m,
                   text: streamedText,
+                  ...(streamedThinking && config.showThinking ? { thinking: streamedThinking } : {}),
+                  isThinking: false,
                   streaming: false,
                   error: message,
                 }

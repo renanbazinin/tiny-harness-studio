@@ -520,6 +520,27 @@ export function Sidebar({
         {/* Toggles */}
         <div className="switch-row">
           <div>
+            <div style={{ fontSize: 12, fontWeight: 500 }}>Show Thinking</div>
+            <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+              Stream live `&lt;think&gt;` &amp; SSE reasoning
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label="Toggle Show Thinking"
+            aria-checked={config.showThinking}
+            className={`switch ${config.showThinking ? "on" : ""}`}
+            onClick={() =>
+              onChangeConfig({ ...config, showThinking: !config.showThinking })
+            }
+          >
+            <span className="switch-knob" />
+          </button>
+        </div>
+
+        <div className="switch-row">
+          <div>
             <div style={{ fontSize: 12, fontWeight: 500 }}>JS Sandbox Tool</div>
             <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
               Isolated Web Worker (`run_js_sandbox`)

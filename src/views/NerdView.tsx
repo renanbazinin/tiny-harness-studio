@@ -184,6 +184,7 @@ export function NerdView({ studio }: NerdViewProps) {
             documents={documents}
             modelLabel={activeModelLabel}
             backendTab={backendTab}
+            showThinking={config.showThinking}
             bypassHarness={config.bypassHarness}
             isRunning={isRunning}
             inputText={inputText}

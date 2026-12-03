@@ -1,5 +1,12 @@
 import { ModelRequestError } from "../harness/errors.js";
+import {
+  createThinkStreamFilter,
+  extractThinkingAndText,
+  stripThinkTags,
+} from "../harness/thinking.js";
 import { parseToolCallsFromText } from "../harness/tool-parser.js";
+
+export { stripThinkTags };
 import type {
   GenerateText,
   ModelAdapter,
@@ -58,6 +65,39 @@ export const WEBLLM_PRESETS: readonly WebLlmPreset[] = [
     contextTokens: 4096,
     lowResource: true,
     description: "Fastest load and smoothest inference on laptops or integrated GPUs.",
+  },
+  {
+    id: "Qwen3.5-0.8B-q4f16_1-MLC",
+    label: "Qwen 3.5 0.8B (Ultra-Light Thinking)",
+    tag: "Thinking 0.8B",
+    vramLabel: "~1.6 GB VRAM",
+    sizeLabel: "~0.6 GB download",
+    vramMB: 1629,
+    contextTokens: 4096,
+    lowResource: true,
+    description: "Tiny Qwen 3.5 reasoning model with live <think> trace (language-locked by harness).",
+  },
+  {
+    id: "Qwen3.5-0.8B-q4f32_1-MLC",
+    label: "Qwen 3.5 0.8B (No-FP16 GPU)",
+    tag: "f32 Compat",
+    vramLabel: "~1.9 GB VRAM",
+    sizeLabel: "~0.6 GB download",
+    vramMB: 1894,
+    contextTokens: 4096,
+    lowResource: true,
+    description: "FP32-shader Qwen 3.5 0.8B for older GPUs without WebGPU shader-f16 support.",
+  },
+  {
+    id: "Qwen3.5-2B-q4f16_1-MLC",
+    label: "Qwen 3.5 2B (Compact Thinking)",
+    tag: "Thinking 2B",
+    vramLabel: "~2.2 GB VRAM",
+    sizeLabel: "~1.4 GB download",
+    vramMB: 2245,
+    contextTokens: 4096,
+    lowResource: false,
+    description: "Compact Qwen 3.5 2B reasoning model with live <think> stream.",
   },
   {
     id: "Hermes-3-Llama-3.2-3B-q4f16_1-MLC",
@@ -204,6 +244,8 @@ export type WebLlmAdapterOptions = {
   temperature?: number;
   maxOutputTokens?: number;
   repetitionPenalty?: number;
+  /** Enable `<think>` reasoning output on thinking-capable models (`Qwen3`, `Qwen3.5`, `SmolLM3`). Defaults to true. */
+  enableThinking?: boolean;
   /** Optional pre-built or mock engine for testing. */
   engine?: WebLlmEngineLike;
   /** Optional list of model IDs supporting native OpenAI `tools` parameter. */
@@ -227,60 +269,6 @@ type WebLlmMessage = {
   }>;
   tool_call_id?: string;
 };
-
-/** Removes `<think>...</think>` blocks emitted by reasoning-tuned weights. */
-export function stripThinkTags(text: string): string {
-  return text.replace(/<think>[\s\S]*?<\/think>\s*/gi, "").replace(/<\/?think>/gi, "").trimStart();
-}
-
-function createThinkStreamFilter(onEmit: (delta: string) => void) {
-  let insideThink = false;
-  let pending = "";
-
-  return {
-    push(chunk: string) {
-      pending += chunk;
-      while (pending.length > 0) {
-        if (insideThink) {
-          const closeIdx = pending.toLowerCase().indexOf("</think>");
-          if (closeIdx === -1) {
-            // Keep only tail in case `</think>` spans chunks
-            if (pending.length > 10) pending = pending.slice(-10);
-            break;
-          }
-          pending = pending.slice(closeIdx + 8).replace(/^\s+/, "");
-          insideThink = false;
-        } else {
-          const openIdx = pending.toLowerCase().indexOf("<think>");
-          if (openIdx === -1) {
-            // Hold up to 6 trailing chars if they could start `<think>`
-            const holdStart = pending.lastIndexOf("<");
-            if (holdStart !== -1 && pending.length - holdStart < 8 && "<think>".startsWith(pending.slice(holdStart).toLowerCase())) {
-              const safe = pending.slice(0, holdStart);
-              if (safe) onEmit(safe);
-              pending = pending.slice(holdStart);
-              break;
-            }
-            onEmit(pending);
-            pending = "";
-            break;
-          }
-          const before = pending.slice(0, openIdx);
-          if (before) onEmit(before);
-          pending = pending.slice(openIdx + 7);
-          insideThink = true;
-        }
-      }
-    },
-    flush() {
-      if (!insideThink && pending) {
-        const cleaned = stripThinkTags(pending);
-        if (cleaned) onEmit(cleaned);
-      }
-      pending = "";
-    },
-  };
-}
 
 function compactToolBlock(tools: readonly ToolDeclaration[]): string {
   const specs = tools.map((t) => {
@@ -415,6 +403,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
     Math.min(options.contextTokens ?? safeMaxContext, safeMaxContext),
   );
   const isThinkingModel = /qwen3|smollm3/i.test(modelId);
+  const enableThinking = options.enableThinking ?? true;
   const repetitionPenalty = options.repetitionPenalty ?? 1.08;
 
   let engine: WebLlmEngineLike | null = options.engine ?? null;
@@ -568,7 +557,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
         temperature: request.temperature ?? options.temperature ?? 0.2,
         max_tokens: request.maxOutputTokens ?? options.maxOutputTokens ?? 768,
         repetition_penalty: repetitionPenalty,
-        ...(isThinkingModel ? { extra_body: { enable_thinking: false } } : {}),
+        ...(isThinkingModel ? { extra_body: { enable_thinking: enableThinking } } : {}),
         ...(useNative && request.tools?.length
           ? {
               tools: request.tools.map((t) => ({ type: "function", function: t })),
@@ -584,11 +573,12 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
 
       try {
         let rawText = "";
+        let thinkingText = "";
         let finishReason: string | undefined;
         let usageRaw: unknown;
         const nativeCalls: ToolCall[] = [];
 
-        if (hooks.onText) {
+        if (hooks.onText || hooks.onThinking) {
           const stream = (await active.chat.completions.create({
             ...reqBody,
             stream: true,
@@ -597,6 +587,8 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
             choices?: Array<{
               delta?: {
                 content?: string | null;
+                reasoning_content?: string | null;
+                reasoning?: string | null;
                 tool_calls?: Array<{
                   id?: string;
                   function?: { name?: string; arguments?: string };
@@ -607,7 +599,16 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
             usage?: unknown;
           }>;
 
-          const thinkFilter = createThinkStreamFilter(hooks.onText);
+          const thinkFilter = createThinkStreamFilter(
+            (textDelta) => {
+              rawText += textDelta;
+              hooks.onText?.(textDelta);
+            },
+            (thinkDelta) => {
+              thinkingText += thinkDelta;
+              if (enableThinking) hooks.onThinking?.(thinkDelta);
+            },
+          );
 
           for await (const chunk of stream) {
             if (hooks.signal?.aborted) {
@@ -617,9 +618,20 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
             const choice = chunk.choices?.[0];
             if (!choice) continue;
             if (choice.finish_reason) finishReason = choice.finish_reason;
+
+            const reasoningPiece =
+              typeof choice.delta?.reasoning_content === "string"
+                ? choice.delta.reasoning_content
+                : typeof choice.delta?.reasoning === "string"
+                  ? choice.delta.reasoning
+                  : "";
+            if (reasoningPiece) {
+              thinkingText += reasoningPiece;
+              if (enableThinking) hooks.onThinking?.(reasoningPiece);
+            }
+
             const delta = choice.delta?.content;
             if (typeof delta === "string" && delta.length > 0) {
-              rawText += delta;
               thinkFilter.push(delta);
             }
             if (Array.isArray(choice.delta?.tool_calls)) {
@@ -652,6 +664,8 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
             choices?: Array<{
               message?: {
                 content?: string | null;
+                reasoning_content?: string | null;
+                reasoning?: string | null;
                 tool_calls?: Array<{
                   id?: string;
                   function?: { name?: string; arguments?: string };
@@ -662,7 +676,15 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
             usage?: unknown;
           };
           const first = completion.choices?.[0];
-          rawText = stripThinkTags(first?.message?.content ?? "");
+          const extracted = extractThinkingAndText(first?.message?.content ?? "");
+          const explicitReasoning =
+            typeof first?.message?.reasoning_content === "string"
+              ? first.message.reasoning_content
+              : typeof first?.message?.reasoning === "string"
+                ? first.message.reasoning
+                : "";
+          thinkingText = [explicitReasoning, extracted.thinking].filter(Boolean).join("\n\n");
+          rawText = extracted.text;
           finishReason = first?.finish_reason ?? undefined;
           usageRaw = completion.usage;
           for (const tc of first?.message?.tool_calls ?? []) {
@@ -692,6 +714,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
         const calls = parsed.calls.filter((c) => c.source !== "raw_json" || declaredNames.has(c.name));
         const finalText = calls.length > 0 ? parsed.cleanedText : rawText;
         const usage = extractUsage(usageRaw);
+        const trimmedThinking = enableThinking ? thinkingText.trim() : "";
 
         const finish: ModelReply["finish"] =
           finishReason === "length"
@@ -704,6 +727,7 @@ export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmA
 
         return {
           text: finalText,
+          ...(trimmedThinking ? { thinking: trimmedThinking } : {}),
           calls,
           ...(finishReason ? { finishReason } : {}),
           finish,

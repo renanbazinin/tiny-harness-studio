@@ -232,6 +232,7 @@ export type ModelUsage = {
 
 export type ModelReply = {
   text: string;
+  thinking?: string;
   calls: ToolCall[];
   raw?: unknown;
   finishReason?: string;
@@ -242,6 +243,7 @@ export type ModelReply = {
 
 export type SendHooks = {
   onText?: (delta: string) => void;
+  onThinking?: (delta: string) => void;
   signal?: AbortSignal;
 };
 
@@ -396,6 +398,7 @@ export type HarnessEvent =
       newKeepFullRounds?: number;
     }
   | { type: "coverage_update"; timestamp: number; coverage: CoverageMap }
+  | { type: "thinking_delta"; timestamp: number; turn: number; delta: string }
   | { type: "text_delta"; timestamp: number; turn: number; delta: string }
   | { type: "citations_verified"; timestamp: number; report: CitationReport }
   | { type: "complete"; timestamp: number; result: AskResult }
@@ -429,12 +432,14 @@ export type AskOptions = {
   /** Bypass harness cards/tools and send raw truncated document text for side-by-side comparison. */
   bypassHarness?: boolean;
   onText?: (delta: string) => void;
+  onThinking?: (delta: string) => void;
   onEvent?: (event: HarnessEvent) => void;
   signal?: AbortSignal;
 };
 
 export type AskResult = {
   text: string;
+  thinking?: string;
   answered: boolean;
   bypassed: boolean;
   plan: DocumentPlan;

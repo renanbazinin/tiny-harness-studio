@@ -300,6 +300,7 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
     emit({ type: "token_budget", timestamp: Date.now(), snapshot });
     emit({ type: "coverage_update", timestamp: Date.now(), coverage: { ...coverage } });
 
+    let bypassThinking = "";
     try {
       const reply = await withRetry(
         () =>
@@ -311,10 +312,20 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
                 options.onText?.(delta);
                 emit({ type: "text_delta", timestamp: Date.now(), turn: 1, delta });
               },
+              onThinking: (delta) => {
+                bypassThinking += delta;
+                options.onThinking?.(delta);
+                emit({ type: "thinking_delta", timestamp: Date.now(), turn: 1, delta });
+              },
             },
           ),
         { signal },
       );
+      if (!bypassThinking && reply.thinking) {
+        bypassThinking = reply.thinking;
+        options.onThinking?.(reply.thinking);
+        emit({ type: "thinking_delta", timestamp: Date.now(), turn: 1, delta: reply.thinking });
+      }
       recordUsage(totalSentTokens, reply);
       if (reply.usage?.inputTokens) snapshot.reportedInputTokens = reply.usage.inputTokens;
       budgetSnapshots.push(snapshot);
@@ -333,6 +344,7 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
 
       const result: AskResult = {
         text: reply.text,
+        ...(bypassThinking ? { thinking: bypassThinking } : {}),
         answered: reply.text.trim().length > 0,
         bypassed: true,
         plan,
@@ -504,6 +516,14 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
     };
   };
 
+  let thinkingText = "";
+  const appendThinking = (turn: number, delta: string) => {
+    if (!delta) return;
+    thinkingText += delta;
+    options.onThinking?.(delta);
+    emit({ type: "thinking_delta", timestamp: Date.now(), turn, delta });
+  };
+
   const sendWithRecovery = async (
     turn: number,
     phase: "tools" | "final",
@@ -551,6 +571,7 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
 
       let pendingStream = "";
       let sawToolTag = false;
+      let streamedThinkingThisTurn = false;
       const emitStreamChunk = (chunk: string) => {
         if (!chunk) return;
         options.onText?.(chunk);
@@ -569,6 +590,11 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
               },
               {
                 signal,
+                onThinking: (delta) => {
+                  if (!delta) return;
+                  streamedThinkingThisTurn = true;
+                  appendThinking(turn, delta);
+                },
                 onText: (delta) => {
                   if (phase === "final") {
                     emitStreamChunk(delta);
@@ -604,6 +630,9 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
         if (phase === "tools" && !sawToolTag && pendingStream) {
           emitStreamChunk(pendingStream);
           pendingStream = "";
+        }
+        if (!streamedThinkingThisTurn && reply.thinking) {
+          appendThinking(turn, reply.thinking);
         }
         recordUsage(snapshot.totalSentTokens, reply);
         if (reply.usage?.inputTokens) snapshot.reportedInputTokens = reply.usage.inputTokens;
@@ -849,6 +878,7 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
     const lastSnap = budgetSnapshots.at(-1);
     const partial: AskResult = {
       text: finalText,
+      ...(thinkingText ? { thinking: thinkingText } : {}),
       answered: false,
       bypassed: false,
       plan,
@@ -891,6 +921,7 @@ export async function askWithHarness(options: AskOptions): Promise<AskResult> {
   const lastSnap = budgetSnapshots.at(-1);
   const result: AskResult = {
     text: finalText,
+    ...(thinkingText ? { thinking: thinkingText } : {}),
     answered: finalText.trim().length > 0,
     bypassed: false,
     plan,

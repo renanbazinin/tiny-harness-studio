@@ -1,4 +1,5 @@
 import { ModelRequestError } from "../harness/errors.js";
+import { createThinkStreamFilter, extractThinkingAndText } from "../harness/thinking.js";
 import { parseToolCallsFromText } from "../harness/tool-parser.js";
 import type {
   GenerateText,
@@ -549,9 +550,18 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
     usageRaw: unknown,
     request: ModelRequest,
   ): ModelReply {
-    const rawText =
+    const rawContent =
       extractTextContent(msgObj.content) ||
       (typeof msgObj.refusal === "string" ? msgObj.refusal : "");
+    const extracted = extractThinkingAndText(rawContent);
+    const rawText = extracted.text;
+    const explicitReasoning =
+      typeof msgObj.reasoning_content === "string"
+        ? msgObj.reasoning_content
+        : typeof msgObj.reasoning === "string"
+          ? msgObj.reasoning
+          : "";
+    const thinking = [explicitReasoning.trim(), extracted.thinking].filter(Boolean).join("\n\n");
 
     const rawToolCalls = Array.isArray(msgObj.tool_calls) ? (msgObj.tool_calls as Array<Record<string, unknown>>) : [];
     const cutOffMsg =
@@ -595,6 +605,7 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
 
     return {
       text,
+      ...(thinking ? { thinking } : {}),
       calls,
       raw: msgObj,
       ...(typeof finishReason === "string" ? { finishReason } : {}),
@@ -636,7 +647,7 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
     generateText,
 
     async send(request: ModelRequest, hooks: SendHooks = {}): Promise<ModelReply> {
-      const wantStream = Boolean(hooks.onText) && options.stream !== false;
+      const wantStream = Boolean(hooks.onText || hooks.onThinking) && options.stream !== false;
       const useStreamOpts = wantStream && sendStreamOptions;
 
       let handle: Awaited<ReturnType<typeof postWithTimeout>>;
@@ -675,6 +686,7 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
           const first = choices[0] ?? {};
           const msgObj = (first.message ?? { role: "assistant", content: null }) as Record<string, unknown>;
           const reply = parseReplyFromMessage(msgObj, first.finish_reason, data.usage, request);
+          if (reply.thinking) hooks.onThinking?.(reply.thinking);
           if (reply.text) hooks.onText?.(reply.text);
           return reply;
         }
@@ -683,10 +695,22 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
         let text = "";
         let reasoningContent = "";
         let reasoningText = "";
+        let inlineThinking = "";
         let refusal = "";
         let finishReason: unknown;
         let usageRaw: unknown;
         let streamDone = false;
+
+        const thinkFilter = createThinkStreamFilter(
+          (cleanDelta) => {
+            text += cleanDelta;
+            hooks.onText?.(cleanDelta);
+          },
+          (thinkDelta) => {
+            inlineThinking += thinkDelta;
+            hooks.onThinking?.(thinkDelta);
+          },
+        );
 
         type StreamToolCall = {
           id: string;
@@ -721,13 +745,18 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
           }
 
           const delta = (choice.delta ?? {}) as Record<string, unknown>;
+          if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
+            reasoningContent += delta.reasoning_content;
+            hooks.onThinking?.(delta.reasoning_content);
+          }
+          if (typeof delta.reasoning === "string" && delta.reasoning) {
+            reasoningText += delta.reasoning;
+            hooks.onThinking?.(delta.reasoning);
+          }
           const piece = extractTextContent(delta.content);
           if (piece) {
-            text += piece;
-            hooks.onText?.(piece);
+            thinkFilter.push(piece);
           }
-          if (typeof delta.reasoning_content === "string") reasoningContent += delta.reasoning_content;
-          if (typeof delta.reasoning === "string") reasoningText += delta.reasoning;
           if (typeof delta.refusal === "string") refusal += delta.refusal;
 
           if (Array.isArray(delta.tool_calls)) {
@@ -759,7 +788,9 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
           }
         }
 
-        if (!streamDone && finishReason === undefined && !text && toolCalls.length === 0) {
+        thinkFilter.flush();
+
+        if (!streamDone && finishReason === undefined && !text && !reasoningContent && !reasoningText && !inlineThinking && toolCalls.length === 0) {
           throw new ModelRequestError("Stream ended before any response or finish reason arrived.", 0, {
             kind: "unreachable",
           });
@@ -771,13 +802,17 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
         }
 
         const compactCalls = toolCalls.filter(Boolean);
+        const combinedReasoning = reasoningContent || reasoningText || inlineThinking.trim();
         const rawMessage: Record<string, unknown> = {
           role: "assistant",
           content: text || null,
           ...(reasoningContent ? { reasoning_content: reasoningContent } : {}),
-          ...(reasoningText ? { reasoning: reasoningText } : {}),
+          ...(reasoningText || (!reasoningContent && inlineThinking.trim())
+            ? { reasoning: reasoningText || inlineThinking.trim() }
+            : {}),
           ...(compactCalls.length > 0 ? { tool_calls: compactCalls } : {}),
         };
+        void combinedReasoning;
 
         return parseReplyFromMessage(rawMessage, finishReason, usageRaw, request);
       } catch (err) {

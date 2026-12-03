@@ -22,6 +22,7 @@ import type { StudioState } from "../hooks/useStudioState";
 import { LinePreviewModal } from "../components/LinePreviewModal";
 import { MarkdownWithCitations } from "../components/MarkdownWithCitations";
 import { MinimalSettingsModal } from "../components/MinimalSettingsModal";
+import { ThinkingBlock } from "../components/ThinkingBlock";
 
 type MinimalViewProps = {
   studio: StudioState;
@@ -321,6 +322,10 @@ export function MinimalView({ studio }: MinimalViewProps) {
                           </div>
                         )}
 
+                        {msg.role === "assistant" && config.showThinking && msg.thinking && (
+                          <ThinkingBlock thinking={msg.thinking} isThinking={msg.isThinking} />
+                        )}
+
                         {msg.text ? (
                           msg.role === "user" ? (
                             <div dir="auto" style={{ whiteSpace: "pre-wrap" }}>
@@ -333,7 +338,7 @@ export function MinimalView({ studio }: MinimalViewProps) {
                               onJumpToCitation={(t) => setPreviewTarget(t)}
                             />
                           )
-                        ) : msg.streaming ? (
+                        ) : msg.streaming && !msg.isThinking ? (
                           <span style={{ color: "var(--text-muted)" }}>Thinking...</span>
                         ) : null}
                       </div>
