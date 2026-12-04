@@ -1,5 +1,5 @@
 /**
- * Modal detection for global keyboard handlers (spec §3.3): the chat view's stop-on-Esc listener must
+ * Modal detection for global keyboard handlers: the chat view's stop-on-Esc listener must
  * not act while a dialog is open. Every modal (the `Dialog` primitive) renders `aria-modal="true"`.
  */
 

@@ -1,10 +1,10 @@
 /**
- * File library (spec §6.3, §6.4, [ux#6]): every stored file, with "Attach to this chat" / "Remove from
+ * File library: every stored file, with "Attach to this chat" / "Remove from
  * this chat" and delete from the library (inline confirm). Opened from the sidebar footer "Files (n)"
  * and the attach menu's "From library (n)". The chat itself only ever shows its own files.
  * Mount it only while open.
  *
- * Focus (spec §3.3): a button busy with its own action (Delete while the file is deleted, Load
+ * Focus: a button busy with its own action (Delete while the file is deleted, Load
  * sample files while they load) looks disabled (aria-disabled) but keeps focus. When the action
  * ends, focus that went down with its button moves on: to the row that took the deleted row's
  * place (else Upload), or to Done once the samples are in the chat; a failed delete gives it back
@@ -83,7 +83,7 @@ function LibraryRow({ doc, attached, onToggle, onDelete }: RowProps): JSX.Elemen
 
   const onConfirmKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-    // Esc cancels the confirm, not the dialog (spec §3.3); once the delete runs there is nothing to cancel.
+    // Esc cancels the confirm, not the dialog; once the delete runs there is nothing to cancel.
     event.preventDefault();
     event.stopPropagation();
     if (!deleting) cancel();

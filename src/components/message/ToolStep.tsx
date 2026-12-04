@@ -1,5 +1,5 @@
 /**
- * A tool call in the thinking panel's timeline (spec §5.4): status (spinner / ✓ / ✗), translated
+ * A tool call in the thinking panel's timeline: status (spinner / ✓ / ✗), translated
  * label, duration, the harness's result summary and flags; expands to the arguments and result as
  * pretty JSON, stringified only while expanded (memoised per object, capped ~20K characters).
  */

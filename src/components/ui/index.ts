@@ -1,5 +1,5 @@
 /**
- * Shared UI primitives (spec §8). Use these instead of building your own dialogs, menus, popovers,
+ * Shared UI primitives. Use these instead of building your own dialogs, menus, popovers,
  * switches, icon buttons, spinners or tabs. All are keyboard and screen-reader friendly, mirror in
  * right-to-left languages and take translated strings from the caller (or from `common` / `ui`).
  * Styles: ./ui.css (class prefix `ui-`), imported by each component.

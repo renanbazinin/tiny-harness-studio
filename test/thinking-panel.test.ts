@@ -1,5 +1,5 @@
 /**
- * The thinking panel's pure behaviour (spec §5.4, critique render#8 / ux#8, render MISSING IDEAS 5):
+ * The thinking panel's pure behaviour:
  * the open / collapse state machine, the header choice, and what the timeline shows.
  */
 import { describe, expect, it } from "vitest";

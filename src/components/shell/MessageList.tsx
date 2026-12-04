@@ -1,5 +1,5 @@
 /**
- * Message list with smart scrolling (spec §5.5, §6, [state#7]).
+ * Message list with smart scrolling.
  *
  * - Stick to bottom: while the view is at the bottom, growing content (a streaming reply, an
  *   expanding panel, a smaller viewport when the keyboard opens) keeps the newest text in view.

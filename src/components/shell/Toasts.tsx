@@ -1,10 +1,10 @@
 /**
- * Toast stack (spec §6.5): bottom-centre above the composer, newest 3, auto-hide after 5 s (errors
+ * Toast stack: bottom-centre above the composer, newest 3, auto-hide after 5 s (errors
  * 8 s), paused while the pointer is over the stack or focus is inside it, `aria-live="polite"`.
  * Items come from the state hook's `toasts` and from local UI toasts (`useLocalToasts`), built by
  * `useStudioToastViews` (studioToasts.tsx) for the chat view and Nerd Mode.
  *
- * Focus (spec §3.3): a toast that goes away with focus in it (its close button, its action, a newer
+ * Focus: a toast that goes away with focus in it (its close button, its action, a newer
  * toast pushing it out or replacing it) hands focus to the close button of the toast now in its
  * place, or, with none left, to the host (`onFocusLost`), instead of dropping it to <body>. Close,
  * not the action, which a second Enter would run. Only while focus is lost and no dialog is open: an

@@ -1,5 +1,5 @@
 /**
- * Grapheme-safe truncation (critique render MISSING IDEA 10): cutting a string by UTF-16 units can
+ * Grapheme-safe truncation: cutting a string by UTF-16 units can
  * split an emoji, a ZWJ sequence or a letter with its combining marks. Uses `Intl.Segmenter` when
  * the runtime has it, else whole code points.
  */

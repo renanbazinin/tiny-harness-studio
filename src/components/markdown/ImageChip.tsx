@@ -1,5 +1,5 @@
 /**
- * Markdown images never load (spec §7 Safety, critique render#1): an attached file could make the
+ * Markdown images never load: an attached file could make the
  * model write an image URL that carries document text, and the browser would fetch it silently.
  * Instead an inert chip shows the alt text and the host; it is a link that opens the image in a new
  * tab only when clicked. Without a usable URL (relative, data:, javascript:) it is plain text.

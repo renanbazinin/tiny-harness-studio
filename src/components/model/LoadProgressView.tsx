@@ -26,7 +26,7 @@ export type LoadProgressViewProps = {
 };
 
 /**
- * Progress of the in-browser model load (spec §4.2, [ux#5]): one bar that only moves forward,
+ * Progress of the in-browser model load: one bar that only moves forward,
  * "Downloading · 512 MB of 1.4 GB · ~2 min left" / "Loading into GPU memory…" / "Preparing GPU…",
  * elapsed time, and "Stop download" (parts are kept) or Cancel. Renders nothing when no model loads.
  * Owns its 1 s ticker so only this component re-renders every second.

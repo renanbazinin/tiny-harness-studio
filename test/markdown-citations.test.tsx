@@ -1,5 +1,5 @@
 /**
- * Citation chips (spec §7, critique render#5): the grammar (mirroring src/harness/citations.ts),
+ * Citation chips: the grammar (mirroring src/harness/citations.ts),
  * where citations are never looked for, the private-use markers that carry them through the
  * Markdown parser, how a chip reads its status from the harness's citation report, and agreement
  * with the harness on Instant Demo replies in every UI language.
@@ -95,7 +95,7 @@ describe("citation grammar", () => {
     expect(groups.map((group) => text.slice(group.start, group.end))).toEqual(["(app.log L1)", "[data.csv row 2]"]);
   });
 
-  // Forms small models write instead of "(file L12)" (review finding: the harness verified them, no chip showed).
+  // Forms small models write instead of "(file L12)" (the harness verifies them, but they used to show no chip).
   it.each<[string, CitationRef[]]>([
     ["(see app.log L3)", [line("app.log", 3, 3, "app.log L3")]],
     ["(See also app.log L3)", [line("app.log", 3, 3, "app.log L3")]],

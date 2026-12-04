@@ -1,5 +1,5 @@
 /**
- * Markdown for model replies, reasoning steps and other model text (spec §7).
+ * Markdown for model replies, reasoning steps and other model text.
  *
  * The text goes through the pure pipeline (pipeline.ts: cleanup → markup strip → quirk fixes →
  * math → citation markers → tail repair → blocks → size cap → parse-cost guard), then each

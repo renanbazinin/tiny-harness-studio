@@ -1,5 +1,5 @@
 /**
- * "Paste text" from the attach menu (spec §6.1): a file name and a text area; Attach saves the text
+ * "Paste text" from the attach menu: a file name and a text area; Attach saves the text
  * as a file in the library and attaches it to the open chat. Mount it only while open (fresh state).
  * While the text saves, Attach looks disabled but keeps focus; a failed save leaves the dialog open
  * with focus there, to try again.

@@ -31,7 +31,7 @@ export type DialogProps = {
 };
 
 /**
- * Modal dialog (spec §3.3, §8): rendered in a portal on `document.body` with `role="dialog"`,
+ * Modal dialog: rendered in a portal on `document.body` with `role="dialog"`,
  * `aria-modal="true"`, labelled by its title and described by `description`.
  *
  * - Focus: moves to `initialFocusRef` or the first control on open, is trapped inside (Tab / Shift+Tab

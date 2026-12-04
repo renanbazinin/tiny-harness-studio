@@ -2,9 +2,9 @@
  * Nerd Mode chat column (src/components/ChatPane.tsx) rendered with react-dom/server: messages
  * through the shared MessageItem in compact density with the Nerd strip under replies, the empty
  * states, the demo banner, the composer notes and buttons, Hebrew chrome, the composer keys and
- * the Escape rule of spec §3.3.
+ * the Escape rule (`escapeStopsReply`).
  *
- * Workstream A's Markdown renderer and normaliser are replaced by small stand-ins (as in
+ * The Markdown renderer and normaliser are replaced by small stand-ins (as in
  * test/message-item.test.tsx), so these tests only check the chat column's own markup.
  */
 import { isValidElement, type ReactElement, type ReactNode } from "react";
@@ -419,7 +419,7 @@ describe("composer", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Escape (spec §3.3)
+// Escape
 // ---------------------------------------------------------------------------
 
 describe("escapeStopsReply", () => {

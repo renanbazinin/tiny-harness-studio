@@ -1,6 +1,6 @@
 /**
- * Inline editor for a user message (spec §5.1): textarea + Cancel / Send, and the note that the
- * replies after it will be replaced (ux#13). Esc cancels and is consumed here first (spec §3.3:
+ * Inline editor for a user message: textarea + Cancel / Send, and the note that the
+ * replies after it will be replaced. Esc cancels and is consumed here first (the order is
  * inline editor → menu → dialog → drawer → stop). Enter follows the composer's rules
  * (`editorKeyAction`): sends on fine pointers (Shift/Alt+Enter = new line); on touch screens Enter
  * adds a line and Ctrl/Cmd+Enter sends; nothing fires while an IME composition is open.

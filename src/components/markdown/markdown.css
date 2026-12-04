@@ -1,5 +1,5 @@
 /*
- * Markdown (spec §7, §8): class prefix `md-`, logical properties only, dark theme tokens from
+ * Markdown: class prefix `md-`, logical properties only, dark theme tokens from
  * :root. Rules are written as `.md-body.md-root …` so they win over the legacy `.md-body` rules in
  * styles.css while those still exist. Font size and line height inherit from the message (set
  * `--md-font-size` / `--md-line-height` to override, e.g. in the Nerd Mode pane).
@@ -174,7 +174,7 @@
   border-radius: 10px;
   background: #0a0e15;
   direction: ltr;
-  /* Code always reads left to right (spec §7), also inside Hebrew / Arabic replies. */
+  /* Code always reads left to right, also inside Hebrew / Arabic replies. */
   text-align: left;
   unicode-bidi: isolate;
 }

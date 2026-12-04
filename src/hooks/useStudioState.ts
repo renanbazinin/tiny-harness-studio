@@ -49,10 +49,11 @@ import {
   type WebLlmInitProgress,
   type WebLlmPreset,
 } from "../adapters";
-import { buildSampleFiles } from "../samples";
+import { buildSampleFiles, SAMPLE_FILE_IDS } from "../samples";
 import { createJsSandboxTool } from "../sandbox";
 import { buildCustomExtraTools } from "../sandbox/custom-tools";
 import { useI18n } from "../i18n/I18nProvider";
+import { markAppUpdated } from "../lib/appUpdate";
 import { downloadText } from "../lib/clipboard";
 import {
   conversationToMarkdown,
@@ -124,6 +125,7 @@ import {
   isOpenAiConfigured,
   isOpenAiVerified,
   joinDraftText,
+  libraryCarryover,
   LOAD_GUARD_BEAT_MS,
   LOAD_GUARD_STORAGE_KEY,
   loadErrorAfterDownload,
@@ -224,6 +226,8 @@ const SIDEBAR_STORAGE_KEY = "tiny-harness.sidebar-open.v1";
 const AUTO_LOAD_STORAGE_KEY = "tiny-harness.auto-load.v1";
 /** Set once `navigator.storage.persist()` was requested (it may show a browser prompt: ask once). */
 const STORAGE_PERSIST_STORAGE_KEY = "tiny-harness.storage-persist.v1";
+/** Set once the previous version's library has nothing left to carry over (see `libraryCarryover`). */
+const LIBRARY_CARRYOVER_STORAGE_KEY = "tiny-harness.library-carryover.v1";
 
 const STREAM_FLUSH_MS = 40;
 const SAVE_DEBOUNCE_MS = 500;
@@ -272,6 +276,25 @@ function readRawStorage(key: string): string | null {
     return typeof window === "undefined" ? null : window.localStorage.getItem(key);
   } catch {
     return null;
+  }
+}
+
+/** A once-per-browser flag: whether it is stored, or null when localStorage cannot be read. */
+function readStoredFlag(key: string): boolean | null {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    return window.localStorage.getItem(key) !== null;
+  } catch {
+    return null;
+  }
+}
+
+/** Store a once-per-browser flag (not stored when localStorage is blocked, full or missing). */
+function storeFlag(key: string): void {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) window.localStorage.setItem(key, "true");
+  } catch {
+    // Blocked or full: a later start decides again.
   }
 }
 
@@ -582,6 +605,13 @@ export function useStudioState() {
   // -------------------------------------------------------------------------
   const [documents, setDocuments, documentsRef] = useRefState<DocumentMeta[]>(() => []);
   const [storedDocsMap, setStoredDocsMap] = useState<Record<string, StoredDocument>>({});
+  /**
+   * Lists of the whole library applied so far (read again after a file was added or deleted, or
+   * emptied by Clear). The startup read can land after one of them, and must not replace it.
+   */
+  const libraryListsRef = useRef(0);
+  /** The startup carry-over of the previous version's library waits for the demo to end. */
+  const carryoverWaitsForDemoRef = useRef(false);
 
   // -------------------------------------------------------------------------
   // Backends
@@ -1287,6 +1317,8 @@ export function useStudioState() {
           setCoverage(result.coverage);
         }
         if (backend === "webgpu" && final.errorCode === "gpu-lost") releaseLostEngine(adapter, final.error);
+        // The reply needed code a newer deploy removed: the whole page is out of date (banner).
+        if (final.errorCode === "app-updated") markAppUpdated();
         if (
           endpointKey !== null &&
           final.errorCode === undefined &&
@@ -1619,6 +1651,8 @@ export function useStudioState() {
       const stillLoaded = webLlmAdapterRef.current !== null && loadedPresetIdRef.current !== null;
       // "Failed to fetch" before any weights arrived: the download server was never reached.
       const error = loadErrorAfterDownload(classifyLoadError(err), fetchedMB);
+      // The model engine's code is gone after a newer deploy: the whole page is out of date (banner).
+      if (error.code === "app-updated") markAppUpdated();
       setLoadingPresetId(null);
       setWebLlmStatus(stillLoaded ? "ready" : "error");
       setLoadError(error, id);
@@ -1629,7 +1663,7 @@ export function useStudioState() {
         !stillLoaded && args.previousPresetId !== null && args.previousPresetId !== id ? args.previousPresetId : null,
       );
       endLoadGuard();
-      raiseToast("load-failed", { model: preset.shortName });
+      raiseToast("load-failed", { model: preset.shortName, code: error.code });
       restoreQueuedPrompt();
       void refreshCachedModels();
       return "error";
@@ -1899,8 +1933,10 @@ export function useStudioState() {
   // -------------------------------------------------------------------------
   // Documents
   // -------------------------------------------------------------------------
+  /** List the whole library again (after a file was added or deleted). */
   const refreshDocsFromStore = async (): Promise<void> => {
     const metas = await store.list();
+    libraryListsRef.current += 1;
     setDocuments(metas);
   };
 
@@ -1917,6 +1953,34 @@ export function useStudioState() {
       const next = withDocumentsAttached(current, ids);
       return next === current && c.documentIds ? c : { ...c, documentIds: next };
     });
+  };
+
+  /**
+   * Once the library has loaded at startup: the files the previous version left (it sent the whole
+   * library with every question and saved no chats) go to the new-chat draft, so the first chat
+   * still uses them, and a toast says so. `libraryCarryover` decides. Attaching them leaves its flag
+   * unset, as drafts are not saved: a reload before the first message brings them back. The flag is
+   * stored once nothing is left to carry, here or when the first chat appears (see `hasChats`).
+   */
+  const carryOverLibrary = (libraryIds: readonly string[]): void => {
+    const demo = backendTabRef.current === "demo";
+    const attach = libraryCarryover({
+      ended: readStoredFlag(LIBRARY_CARRYOVER_STORAGE_KEY),
+      libraryIds,
+      sampleIds: SAMPLE_FILE_IDS,
+      savedChats: startup.conversations.length + startup.evictedCount,
+      chats: conversationsRef.current.length,
+      demo,
+    });
+    // The demo's draft is for its sample files alone: decide again once the demo ends (see below).
+    carryoverWaitsForDemoRef.current = attach === null && demo;
+    if (attach === null) return;
+    if (attach.length === 0) {
+      storeFlag(LIBRARY_CARRYOVER_STORAGE_KEY);
+      return;
+    }
+    attachToChat(null, attach);
+    raiseToast("library-attached", { count: attach.length });
   };
 
   const addToLibrary = async (docs: readonly StoredDocument[]): Promise<void> => {
@@ -2024,6 +2088,7 @@ export function useStudioState() {
     setConversations((prev) => clearConversationDocuments(prev));
     setDraftDocumentIds([]);
     setStoredDocsMap({});
+    libraryListsRef.current += 1;
     setDocuments([]);
     setCoverage({});
     await store.clear();
@@ -2420,12 +2485,13 @@ export function useStudioState() {
     // Once per mount (raiseToast only uses stable setters).
   }, [startup]);
 
-  // WebGPU probe and the document library.
+  // WebGPU probe and the document library (then the previous version's library: carryOverLibrary).
   useEffect(() => {
     let cancelled = false;
     void ensureWebGpuSupport();
     void (async () => {
       try {
+        const listsBefore = libraryListsRef.current;
         const metas = await store.list();
         if (cancelled) return;
         const loadedMap: Record<string, StoredDocument> = {};
@@ -2434,16 +2500,47 @@ export function useStudioState() {
           if (full) loadedMap[m.id] = full;
         }
         if (cancelled) return;
-        setDocuments(metas);
-        setStoredDocsMap(loadedMap);
+        // Adding or deleting a file lists the whole library again (Clear empties the list). A list
+        // applied while this read ran is newer than this one and stays. It can lack a file of this
+        // read: adding a file lists the old files too, so one can be deleted before this read lands.
+        // This read then only adds the documents of files still listed (keeping any stored since),
+        // and carries over only those.
+        if (libraryListsRef.current === listsBefore) setDocuments(metas);
+        const listed = new Set(documentsRef.current.map((d) => d.id));
+        setStoredDocsMap((prev) => {
+          const next = { ...prev };
+          for (const [id, doc] of Object.entries(loadedMap)) {
+            if (listed.has(id) && !Object.prototype.hasOwnProperty.call(next, id)) next[id] = doc;
+          }
+          return next;
+        });
+        carryOverLibrary(metas.map((m) => m.id).filter((id) => listed.has(id)));
       } catch {
-        // IndexedDB unavailable: the library stays empty.
+        // IndexedDB unavailable: the library stays empty (a later start decides the carry-over).
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [store]);
+
+  // Once a chat exists, the previous version's library has nothing left to carry over, so its flag is
+  // stored and no later start attaches the library again, even after every chat is deleted. A chat
+  // only comes from storage at startup, from a send (the new-chat draft becomes the first chat) or
+  // from another tab.
+  const hasChats = conversations.length > 0;
+  useEffect(() => {
+    if (hasChats && readStoredFlag(LIBRARY_CARRYOVER_STORAGE_KEY) === false) storeFlag(LIBRARY_CARRYOVER_STORAGE_KEY);
+  }, [hasChats]);
+
+  // The library loaded while the demo was on, so the carry-over waited: once the demo ends, decide
+  // with the library as it is now. A chat asked in the demo was this browser's first chat and ended
+  // the carry-over (above); otherwise the files go to the new-chat draft before the first real chat.
+  useEffect(() => {
+    if (backendTab === "demo" || !carryoverWaitsForDemoRef.current) return;
+    carryoverWaitsForDemoRef.current = false;
+    carryOverLibrary(documentsRef.current.map((d) => d.id));
+  }, [backendTab]);
 
   // Cache probe: right away when a model may auto-load, otherwise when the browser is idle.
   useEffect(() => {

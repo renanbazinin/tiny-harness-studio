@@ -9,6 +9,7 @@ import { focusIsLost } from "../components/model/modelHooks";
 import { ModelPickerModal } from "../components/model/ModelPickerModal";
 import { ModelPill } from "../components/model/ModelPill";
 import { SettingsModal } from "../components/settings/SettingsModal";
+import { AppUpdateBanner } from "../components/shell/AppUpdateBanner";
 import { useRunChangeFocus } from "../components/shell/runChangeFocus";
 import { useStudioToastViews } from "../components/shell/studioToasts";
 import { Toasts, useLocalToasts } from "../components/shell/Toasts";
@@ -39,7 +40,7 @@ const PANES: ReadonlyArray<{ id: NerdPane; icon: ReactNode }> = [
 /**
  * Nerd Mode: setup (model, files, harness, tools), the chat and the inspector side by side. Shares
  * the model picker and settings dialogs with the chat view through the hook's state, and shows the
- * same toast stack (spec §6.5) at the bottom centre.
+ * same toast stack at the bottom centre.
  */
 export function NerdView({ studio }: NerdViewProps): JSX.Element {
   const { t, dir, locale } = useI18n();
@@ -182,6 +183,7 @@ export function NerdView({ studio }: NerdViewProps): JSX.Element {
         <IconButton label={t("common.settings")} icon={<Settings size={16} aria-hidden />} onClick={() => setSettingsOpen(true)} />
         <LanguageMenu compact align="end" />
       </header>
+      <AppUpdateBanner busy={studio.isRunning} onFocusLost={placeLostFocus} />
 
       <div className="nerd-pane-switcher" role="group" aria-label={t("nerd.panes.label")}>
         {PANES.map((item) => (

@@ -1,6 +1,7 @@
 /*
  * Shared UI primitives (src/components/ui). Class prefix "ui-".
- * Logical properties only (they mirror in RTL); horizontal motion uses var(--dir-sign).
+ * Logical properties only (they mirror in RTL); horizontal motion uses var(--dir-sign). Padding by
+ * the safe-area insets, which are left and right, uses left and right (.ui-dialog-root).
  * Tokens come from :root in src/styles.css (--surface-*, --ink-*, --line*, --accent, --ease, --z-*).
  */
 
@@ -518,7 +519,13 @@
   display: grid;
   place-items: center;
   padding-block: 24px;
-  padding-inline: 16px;
+  /*
+   * A wide dialog on a phone in landscape would reach under the notch and the rounded corners
+   * (viewport-fit=cover): each side clears the safe-area inset on its side, at least 16px. The insets
+   * are left and right, not start and end, so these properties are too.
+   */
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
   overflow-y: auto;
 }
 

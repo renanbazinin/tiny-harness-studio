@@ -1,5 +1,5 @@
 /*
- * Model UI (workstream C): pill, model bar, launcher, cards, progress, errors, server form,
+ * Model UI: pill, model bar, launcher, cards, progress, errors, server form,
  * downloads, picker. Prefix `ml-`. Logical properties only; horizontal transforms use
  * var(--dir-sign). Motion ≤ 180 ms (attention pulse aside) and off under reduced motion.
  */

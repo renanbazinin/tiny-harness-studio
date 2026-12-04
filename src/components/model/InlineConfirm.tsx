@@ -29,7 +29,7 @@ export type InlineConfirmProps = {
  * Inline "Are you sure?" row: the question, a confirm button and Cancel. Cancel takes focus when it
  * opens (the safe default) and the row is a group named by the question, so screen readers read it
  * on the way in. Esc cancels (not while `busy`), handled here with `preventDefault()` +
- * `stopPropagation()` so a surrounding dialog stays open (spec §3.3).
+ * `stopPropagation()` so a surrounding dialog stays open.
  */
 export function InlineConfirm({
   message,

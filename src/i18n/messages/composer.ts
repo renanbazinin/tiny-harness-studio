@@ -1,7 +1,7 @@
 /**
  * Composer (src/components/shell/Composer, AttachMenu, PasteTextDialog): input, placeholders, attach
  * menu, file chips, Think toggle, queued / busy / waiting notices, hints, paste-as-file and the
- * context meter. Owned by workstream D. Terms follow src/i18n/GLOSSARY.md.
+ * context meter. Terms follow src/i18n/GLOSSARY.md.
  *
  * Placeholders: {model} is a model name in Latin script ("Gemma 2 2B"); {host} a server host
  * ("localhost:11434"); {name} a file name; {title} a chat title (user text); {enter} / {shiftEnter}

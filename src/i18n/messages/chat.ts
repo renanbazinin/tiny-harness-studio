@@ -1,6 +1,6 @@
 /**
  * Chat shell (src/views/ChatView, src/components/shell): message list, empty states (greeting, demo
- * intro), suggestion chips, drag and drop, toasts raised by the shell. Owned by workstream D.
+ * intro), suggestion chips, drag and drop, toasts raised by the shell.
  * Terms follow src/i18n/GLOSSARY.md.
  *
  * Placeholders: {model} is a model name in Latin script ("Gemma 2 2B"); {file} is a file name.
@@ -8,8 +8,8 @@
  * model loads meanwhile; the percent and the size (`model.progress.amount`, "560 MB of 1.4 GB")
  * follow as separate segments, joined by "·" in the layout.
  * `chat.suggest.*` are prompts the user sends to the model, written in the UI language (a Russian
- * user gets Russian prompts). `chat.suggest.multilingual` is shown in Hebrew to English users of a
- * multilingual model (see suggestionChips in src/components/shell/logic.ts).
+ * user gets Russian prompts). `chat.suggest.multilingual` is the extra prompt for a model trained on
+ * many languages (see suggestionChips in src/components/shell/logic.ts).
  * `chat.suggest.sample.*` name the sample files literally so the scripted demo recognises them.
  */
 import { defineMessages } from "./define";

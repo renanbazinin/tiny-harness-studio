@@ -1,5 +1,5 @@
 /**
- * The message, thinking and tools namespaces (workstream B) follow the catalog rules of
+ * The message, thinking and tools namespaces follow the catalog rules of
  * test/i18n.test.ts and the glossary: the same keys in every language, every placeholder kept,
  * Russian plural forms keep the number, Hebrew / Arabic messages start with a right-to-left letter.
  */
@@ -39,7 +39,7 @@ function entries(): Array<{ ns: string; locale: Locale; key: string; value: Mess
   return out;
 }
 
-describe("workstream B catalogs", () => {
+describe("message, thinking and tool catalogs", () => {
   it("have the English keys in every language, all prefixed with their namespace", () => {
     for (const [ns, catalog] of Object.entries(NAMESPACES)) {
       const keys = Object.keys(catalog.en).sort();
@@ -100,7 +100,7 @@ describe("workstream B catalogs", () => {
   });
 });
 
-describe("workstream B wording", () => {
+describe("message, thinking and tool wording", () => {
   const ru = createTranslator("ru");
   const he = createTranslator("he");
   const ar = createTranslator("ar");

@@ -485,6 +485,17 @@ function makeSpec(
 }
 
 /**
+ * Ids of the sample documents, in `buildSampleFiles` order, for code that only needs to recognise
+ * them: building the files generates about 200,000 characters of text.
+ */
+export const SAMPLE_FILE_IDS: readonly string[] = [
+  "sample-prod-outage",
+  "sample-sales-2026",
+  "sample-arch-handbook",
+  "sample-tiny-note",
+];
+
+/**
  * Builds the 4 deterministic sample documents demonstrating the 5,000-token
  * inline-vs-card split across logs, CSV tables, Markdown handbooks, and short notes.
  */
@@ -520,5 +531,3 @@ export function buildSampleFiles(): SampleFileSpec[] {
     ),
   ];
 }
-
-export const SAMPLE_DOCUMENTS: SampleFileSpec[] = buildSampleFiles();

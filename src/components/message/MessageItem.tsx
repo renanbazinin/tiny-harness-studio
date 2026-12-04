@@ -1,5 +1,5 @@
 /**
- * One chat message (spec §5.1–5.2, §5.5).
+ * One chat message.
  *
  * - User: a bubble on the inline-end side (automatic text direction, pre-wrap), with Edit (inline
  *   editor) and Copy under it.
@@ -85,7 +85,7 @@ export type MessageItemProps = {
   onInspect?: () => void;
   /**
    * User messages: replies come after this one, so the inline editor warns that they will be
-   * replaced (spec §5.1). Default true.
+   * replaced. Default true.
    */
   hasLaterMessages?: boolean;
 };
@@ -351,7 +351,7 @@ function AssistantMessage({
 
   // The callout and the empty state carry their own Regenerate; the footer does not repeat it.
   const footerRegenerate = canRegenerate && error === null && !emptyAnswer;
-  // Without a thinking panel the metrics grid sits behind the info button (spec §5.3).
+  // Without a thinking panel the metrics grid sits behind the info button.
   const showInfo = useMemo(
     () => !streaming && metrics !== undefined && panelContent !== "panel" && buildMetricRows(metrics, t, fmt).length > 0,
     [streaming, metrics, panelContent, t, fmt],

@@ -7,7 +7,7 @@ import { ChatView } from "./views/ChatView";
 import { NerdView } from "./views/NerdView";
 
 /**
- * Dev-only Markdown fixtures page (spec §3): `?md-fixtures` in development renders
+ * Dev-only Markdown fixtures page: `?md-fixtures` in development renders
  * `src/dev/MarkdownFixtures.tsx` instead of the app. The glob is empty when the file does not exist,
  * and production builds drop it (the branch is dead code there).
  */

@@ -141,13 +141,13 @@ describe("loading with a queued message", () => {
 });
 
 describe("ready, empty chat (greeting)", () => {
-  it("shows the greeting, the model and four chips, one of them in Hebrew for a multilingual model", () => {
+  it("shows the greeting, the model and four chips in the UI language", () => {
     const markup = view(readyEmpty);
     expect(markup).toContain(tr("en", "chat.greeting"));
     expect(markup).toContain('<bdi dir="ltr">Gemma 2 2B</bdi>');
     expect(count(markup, /class="cv-chip-btn"/)).toBe(4);
-    expect(markup).toMatch(/<button type="button" class="cv-chip-btn" lang="he"/);
-    expect(markup).toContain(tr("he", "chat.suggest.multilingual"));
+    expect(markup.match(/<button[^>]*class="cv-chip-btn"[^>]*>/g)?.join("")).not.toContain("lang=");
+    expect(markup).toContain(tr("en", "chat.suggest.general.rainbow"));
     expect(markup).toContain(`placeholder="${esc(createTranslator("en")("composer.placeholder.ready", { model: "⁨Gemma 2 2B⁩" }))}"`);
   });
 
@@ -158,7 +158,7 @@ describe("ready, empty chat (greeting)", () => {
       // No chip is marked as another language (the view root carries the UI language).
       expect(markup.match(/<button[^>]*class="cv-chip-btn"[^>]*>/g)?.join("")).not.toContain("lang=");
       expect(markup).toContain(`<div class="cv-app" dir="${locale === "ru" ? "ltr" : "rtl"}" lang="${locale}">`);
-      expect(markup).toContain(tr(locale, "chat.suggest.multilingual"));
+      expect(markup).toContain(tr(locale, "chat.suggest.general.rainbow"));
     }
   });
 
@@ -223,7 +223,7 @@ describe("demo", () => {
   });
 });
 
-describe("demo while a real model loads or fails (spec §4.2, §4.6)", () => {
+describe("demo while a real model loads or fails", () => {
   /** The demo banner: its <section>, up to the sample questions. */
   function banner(markup: string): string {
     const start = markup.indexOf('<section class="cv-demo__banner"');
@@ -366,6 +366,29 @@ describe("server and failure states", () => {
     const markup = view(loadFailed);
     expect(markup).toContain("cv-toast cv-toast--error");
     expect(markup).toContain(tr("en", "chat.toast.chooseModel"));
+  });
+
+  it("offers Reload page instead when the load failed because the app was updated (no model can load)", () => {
+    const [failed] = loadFailed.toasts;
+    if (!failed) throw new Error("no load-failed toast");
+    const action = (locale: Locale, key: MessageKey): string =>
+      `<button type="button" class="cv-toast__action">${tr(locale, key)}</button>`;
+    const updated = mockStudioState({
+      ...loadFailed,
+      webLlmError: { code: "app-updated", detail: "TypeError: Importing a module script failed." },
+      toasts: [{ ...failed, params: { ...failed.params, code: "app-updated" } }],
+    });
+    for (const locale of SUPPORTED_LOCALES) {
+      const markup = view(updated, locale);
+      expect(markup, locale).toContain(action(locale, "common.reloadPage"));
+      expect(markup, locale).not.toContain(action(locale, "chat.toast.chooseModel"));
+    }
+    // Any other failure (here out of memory): another model may load.
+    const outOfMemory = mockStudioState({
+      ...loadFailed,
+      toasts: [{ ...failed, params: { ...failed.params, code: "out-of-memory" } }],
+    });
+    expect(view(outOfMemory)).toContain(action("en", "chat.toast.chooseModel"));
   });
 
   it("opens a return visit with the sidebar but no chat open", () => {

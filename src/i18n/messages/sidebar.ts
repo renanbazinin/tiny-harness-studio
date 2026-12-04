@@ -1,7 +1,7 @@
 /**
  * Conversation sidebar (src/components/shell/ConversationSidebar) and the file library dialog
  * (src/components/shell/LibraryDialog): new chat, search, chat rows and their menu, inline rename and
- * delete, footer (files, settings, language, Nerd Mode). Owned by workstream D.
+ * delete, footer (files, settings, language, Nerd Mode).
  * Terms follow src/i18n/GLOSSARY.md. Date-group headings come from `time.group.*`.
  *
  * Placeholders: {query} is the search text and {title} a chat title (user text); {name} a file name;

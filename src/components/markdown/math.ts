@@ -1,5 +1,5 @@
 /**
- * Math delimiters → remark-math syntax (spec §7, critique render#4). remark-math runs with
+ * Math delimiters → remark-math syntax. remark-math runs with
  * `singleDollarTextMath: false`, so inline math must be written `$$x$$` and display math as a
  * `$$` fenced block:
  *

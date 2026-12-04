@@ -25,6 +25,7 @@ import {
   isOpenAiConfigured,
   isOpenAiVerified,
   joinDraftText,
+  libraryCarryover,
   LOAD_GUARD_BEAT_MS,
   LOAD_GUARD_STALE_MS,
   LOAD_GUARD_STORAGE_KEY,
@@ -74,6 +75,7 @@ import {
   withDraft,
   withoutEvents,
   type AutoLoadInput,
+  type LibraryCarryoverInput,
   type ModelStatusInput,
 } from "../src/hooks/studioLogic";
 import {
@@ -429,6 +431,7 @@ describe("toasts", () => {
     expect(toastTone("storage-full")).toBe("error");
     expect(toastTone("load-failed")).toBe("error");
     expect(toastTone("synced-from-other-tab")).toBe("info");
+    expect(toastTone("library-attached")).toBe("info");
   });
 
   it("keeps at most four, newest last, without duplicate codes", () => {
@@ -601,6 +604,56 @@ describe("files per chat", () => {
     expect(next[2]).toBe(legacy);
     const untouched = [empty, legacy];
     expect(clearConversationDocuments(untouched)).toBe(untouched);
+  });
+});
+
+describe("the previous version's library (libraryCarryover)", () => {
+  /** A start after the update, before the first chat: a library, no chat, the flag not stored. */
+  const upgrader: LibraryCarryoverInput = {
+    ended: false,
+    libraryIds: ["notes", "sample-tiny-note", "errors"],
+    sampleIds: ["sample-prod-outage", "sample-tiny-note"],
+    savedChats: 0,
+    chats: 0,
+    demo: false,
+  };
+
+  it("attaches every file of the library except the demo's sample files", () => {
+    expect(libraryCarryover(upgrader)).toEqual(["notes", "errors"]);
+    expect(libraryCarryover({ ...upgrader, libraryIds: ["a", "", "a", "b"] })).toEqual(["a", "b"]);
+  });
+
+  it("only stores the flag when there is nothing to carry over", () => {
+    // A new user's empty library (files added later stay in their chat), or only sample files.
+    expect(libraryCarryover({ ...upgrader, libraryIds: [] })).toEqual([]);
+    expect(libraryCarryover({ ...upgrader, libraryIds: ["sample-tiny-note", "sample-prod-outage"] })).toEqual([]);
+    // Chats stored (this version was used already, also when the storage migration dropped them all)
+    // or started before the library loaded.
+    expect(libraryCarryover({ ...upgrader, savedChats: 3 })).toEqual([]);
+    expect(libraryCarryover({ ...upgrader, chats: 1 })).toEqual([]);
+    // The same with the demo on: storing the flag then takes nothing from a later start.
+    expect(libraryCarryover({ ...upgrader, demo: true, chats: 1 })).toEqual([]);
+    expect(libraryCarryover({ ...upgrader, demo: true, savedChats: 1 })).toEqual([]);
+    expect(libraryCarryover({ ...upgrader, demo: true, libraryIds: ["sample-tiny-note"] })).toEqual([]);
+  });
+
+  it("leaves the files and the flag to a later start while the demo is on", () => {
+    // The demo's draft is for its sample files alone, and the next start never restores the demo.
+    expect(libraryCarryover({ ...upgrader, demo: true })).toBeNull();
+  });
+
+  it("changes nothing once the flag is stored, or when localStorage cannot be read", () => {
+    expect(libraryCarryover({ ...upgrader, ended: true })).toBeNull();
+    expect(libraryCarryover({ ...upgrader, ended: null })).toBeNull();
+    expect(libraryCarryover({ ...upgrader, ended: null, libraryIds: [] })).toBeNull();
+    expect(libraryCarryover({ ...upgrader, ended: null, chats: 1 })).toBeNull();
+  });
+
+  it("leaves its input alone", () => {
+    const libraryIds = Object.freeze(["notes", "sample-tiny-note"]);
+    const sampleIds = Object.freeze(["sample-tiny-note"]);
+    expect(libraryCarryover({ ...upgrader, libraryIds, sampleIds })).toEqual(["notes"]);
+    expect(libraryIds).toEqual(["notes", "sample-tiny-note"]);
   });
 });
 
@@ -863,8 +916,8 @@ describe("queued prompt", () => {
     expect(retargetQueueEntry(server, "b")).toBe(server);
   });
 
-  // Review finding: a prompt queued for a WebGPU model stalled forever after a switch to a server
-  // (it only fires on its own backend), then fired out of order once WebGPU came back.
+  // A prompt queued for a WebGPU model used to stall forever after a switch to a server
+  // (it only fires on its own backend), then fire out of order once WebGPU came back.
   it("is stranded by a switch to another real backend, not by the demo standing in", () => {
     const queued = { backend: "webgpu" as const };
     expect(queueStrandedBy(queued, "openai")).toBe(true);

@@ -1,5 +1,5 @@
 /**
- * Pure helpers of the chat shell (spec §3, §4.5–4.6, §6): composer keys, placeholders and hints,
+ * Pure helpers of the chat shell: composer keys, placeholders and hints,
  * send results and send-when-ready, suggestion chips, the demo banner's real model, sidebar
  * visibility and search, toasts, paste-as-file and the context meter. No React, no DOM, no clock:
  * callers pass `now` / dates.
@@ -34,7 +34,7 @@ export function stripBidiMarks(text: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Composer keys (spec §6.1, §3.2)
+// Composer keys
 // ---------------------------------------------------------------------------
 
 /** The parts of a keyboard event the composer looks at. */
@@ -67,7 +67,7 @@ export function composerKeyAction(event: ComposerKeyEvent, options: { coarsePoin
 }
 
 // ---------------------------------------------------------------------------
-// Placeholders and hints (spec §6.1)
+// Placeholders and hints
 // ---------------------------------------------------------------------------
 
 /** A message key with its variables, translated by the caller. */
@@ -119,7 +119,7 @@ export function endpointHost(baseUrl: string): EndpointHost | null {
   return { host: url.host, local: isLocalHostname(url.hostname) };
 }
 
-/** The privacy hint under the composer (spec §6.1): where messages are processed. */
+/** The privacy hint under the composer: where messages are processed. */
 export type BackendHint =
   | { kind: "device" }
   | { kind: "demo" }
@@ -136,7 +136,7 @@ export function backendHint(backendTab: ModelBackendTab, baseUrl: string): Backe
 }
 
 // ---------------------------------------------------------------------------
-// Runs and sending (spec §6.2, critique ux MISSING 1, state MISSING 3)
+// Runs and sending
 // ---------------------------------------------------------------------------
 
 /** Where the one running reply is, seen from the open chat. */
@@ -169,7 +169,7 @@ export function shouldArmAutoSend(result: SendResult): boolean {
 }
 
 /**
- * Model to start when Enter is pressed with no model at all (critique ux MISSING 1): the last-used
+ * Model to start when Enter is pressed with no model at all: the last-used
  * in-browser model, only when it is already downloaded (no surprise multi-GB download), WebGPU works,
  * the previous session's load did not crash and no other tab is loading a model (the model bar's
  * "Continue with … [Start & send]" then asks first). Null → regular send (the hook asks for a model).
@@ -240,7 +240,7 @@ export function queuedModelName(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Suggestion chips (spec §4.5, §4.6, critique ux MISSING 10)
+// Suggestion chips
 // ---------------------------------------------------------------------------
 
 /** A starter prompt: translate `key` with `vars`, in `locale` when given (else the UI language). */
@@ -284,11 +284,9 @@ function fileChip(doc: ChipDocument): SuggestionChip {
 
 /** What the greeting's chips are chosen from. */
 export type SuggestionInput = {
-  /** UI language. */
-  locale: Locale;
   /** The model reasons (Qwen 3.5…): one reasoning puzzle. */
   thinking: boolean;
-  /** The model is multilingual (Gemma…): one prompt in the UI language, Hebrew for English users. */
+  /** The model was trained on many languages (Gemma 4): one writing prompt, in the UI language like every chip. */
   multilingual: boolean;
   /** The model is code-tuned: a coding prompt when there is room. */
   code: boolean;
@@ -299,7 +297,7 @@ export type SuggestionInput = {
 };
 
 /**
- * Chips for the ready greeting (spec §4.5): file starters first (leaving room for the model chips),
+ * Chips for the ready greeting: file starters first (leaving room for the model chips),
  * then the model chips (puzzle / multilingual), then a coding prompt for code models, then general
  * prompts. Always `max` chips; order and ids are stable for the same input.
  */
@@ -307,13 +305,7 @@ export function suggestionChips(input: SuggestionInput): SuggestionChip[] {
   const max = Math.max(1, Math.floor(input.max ?? 4));
   const modelChips: SuggestionChip[] = [];
   if (input.thinking) modelChips.push({ id: "puzzle", key: "chat.suggest.puzzle" });
-  if (input.multilingual) {
-    modelChips.push({
-      id: "multilingual",
-      key: "chat.suggest.multilingual",
-      ...(input.locale === "en" ? { locale: "he" as const } : {}),
-    });
-  }
+  if (input.multilingual) modelChips.push({ id: "multilingual", key: "chat.suggest.multilingual" });
   const fileSlots = Math.max(0, max - modelChips.length);
   const out: SuggestionChip[] = [...input.documents.slice(0, fileSlots).map(fileChip), ...modelChips];
   if (input.code && out.length < max) out.push({ id: "code", key: "chat.suggest.code" });
@@ -325,7 +317,7 @@ export function suggestionChips(input: SuggestionInput): SuggestionChip[] {
 }
 
 /**
- * Starter prompts of the scripted demo (spec §4.6): the sample-file prompts for the attached sample
+ * Starter prompts of the scripted demo: the sample-file prompts for the attached sample
  * files (in sample order), then file starters for other attached files. Empty without files.
  */
 export function demoSuggestions(documents: readonly ChipDocument[], max = 4): SuggestionChip[] {
@@ -362,7 +354,7 @@ export function chipPrompt(chip: SuggestionChip, uiLocale: Locale): ChipPrompt {
 }
 
 // ---------------------------------------------------------------------------
-// Demo banner (spec §4.6 with §4.2)
+// Demo banner
 // ---------------------------------------------------------------------------
 
 /** A real (in-browser) model while the scripted demo is on screen. */
@@ -402,7 +394,7 @@ export function demoRealModel(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Sidebar (spec §3.1, §6.3)
+// Sidebar
 // ---------------------------------------------------------------------------
 
 /**
@@ -473,7 +465,7 @@ export function nextRowIndex(current: number, count: number, key: string): numbe
 }
 
 // ---------------------------------------------------------------------------
-// Toasts (spec §6.5)
+// Toasts
 // ---------------------------------------------------------------------------
 
 export type ToastTone = StudioToast["tone"];
@@ -517,7 +509,7 @@ export function uploadToast(outcome: UploadOutcome): UploadToast | null {
 }
 
 // ---------------------------------------------------------------------------
-// Paste as a file (spec §6.1)
+// Paste as a file
 // ---------------------------------------------------------------------------
 
 /** Pastes longer than this offer "Attach as a file instead". */
@@ -552,7 +544,7 @@ export function removePastedText(value: string, pasted: string): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Context meter (critique state MISSING 4)
+// Context meter
 // ---------------------------------------------------------------------------
 
 /** Context window of the next request: the configured size, capped by the in-browser model's limit. */

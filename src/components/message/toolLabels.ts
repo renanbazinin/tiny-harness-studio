@@ -1,12 +1,12 @@
 /**
- * Translated labels for tool steps in the thinking panel (spec §5.4), as pure data: which
+ * Translated labels for tool steps in the thinking panel, as pure data: which
  * `tools.*` message to show and with which values. Rendering (bidi isolation of the file name and
  * query) happens in ToolStep.tsx (ToolLabelText).
  *
  * The harness's built-in tools (src/harness/tools.ts) get a translated label in two forms: one for a
  * finished step ("Searched {file} for “{query}”") and one for the running step and the live panel
  * header ("Searching {file} for “{query}”"). Unknown tools (user-defined custom tools) fall back to
- * the harness's English `describe` line, as the spec asks.
+ * the harness's English `describe` line.
  *
  * Tool arguments carry a `document_id`, not the file name, so the name is recovered from the tool
  * result (`result.document`), then from the `describe` line the harness wrote with the resolved

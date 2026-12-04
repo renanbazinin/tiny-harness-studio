@@ -1,5 +1,5 @@
 /**
- * A button busy with the action it started keeps keyboard focus (spec §3.3: focus is never dropped
+ * A button busy with the action it started keeps keyboard focus (focus is never dropped
  * to the page). A disabled button loses focus to <body> (the focus fixup rule), so such a button is
  * aria-disabled instead: it looks disabled (the CSS checks at the end) and ignores presses, and when
  * the action ends focus moves on only if it went down with the button. Rendered with

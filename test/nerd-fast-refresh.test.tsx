@@ -12,10 +12,8 @@ import * as EventTrace from "../src/components/EventTrace";
 import * as eventTraceLogic from "../src/components/eventTraceLogic";
 import * as ExecutionTimeline from "../src/components/ExecutionTimeline";
 import * as LinePreviewModal from "../src/components/LinePreviewModal";
-import * as MarkdownWithCitations from "../src/components/MarkdownWithCitations";
 import * as nerdFileActions from "../src/components/nerdFileActions";
 import * as Sidebar from "../src/components/Sidebar";
-import * as ThinkingBlock from "../src/components/ThinkingBlock";
 import * as TokenBudgetMeter from "../src/components/TokenBudgetMeter";
 import * as VisualizerPane from "../src/components/VisualizerPane";
 import * as NerdView from "../src/views/NerdView";
@@ -62,8 +60,6 @@ const COMPONENT_MODULES: Record<string, Record<string, unknown>> = {
   "components/DocumentHeatmap.tsx": DocumentHeatmap,
   "components/TokenBudgetMeter.tsx": TokenBudgetMeter,
   "components/LinePreviewModal.tsx": LinePreviewModal,
-  "components/ThinkingBlock.tsx": ThinkingBlock,
-  "components/MarkdownWithCitations.tsx": MarkdownWithCitations,
 };
 
 describe("Nerd Mode modules and Fast Refresh", () => {

@@ -26,7 +26,7 @@ type SettingsTab = "general" | "model" | "chat" | "data";
 /** Props of the settings tab panels (exported for tests). */
 export type SettingsSectionProps = { studio: StudioState };
 
-/** General: the interface language (native names), switched instantly (spec §2 rule 10). */
+/** General: the interface language (native names), switched instantly. */
 export function SettingsGeneral(): JSX.Element {
   const { t, locale, setLocale } = useI18n();
   const id = useId();
@@ -143,7 +143,7 @@ export function SettingsModel({ studio, onOpenModelPicker }: SettingsSectionProp
   );
 }
 
-/** Chat: Think (config.showThinking), custom instructions, and the collapsed Advanced section ([ux#9]). */
+/** Chat: Think (config.showThinking), custom instructions, and the collapsed Advanced section. */
 export function SettingsChat({ studio, onClose }: SettingsSectionProps & { onClose: () => void }): JSX.Element {
   const { t, dir } = useI18n();
   const id = useId();

@@ -52,7 +52,8 @@ import {
 } from "../src/components/shell/logic";
 import type { DocumentFormat, DocumentPlan } from "../src/harness/types";
 import { estimateTokens } from "../src/harness/tokens";
-import { createTranslator, SUPPORTED_LOCALES, type Locale } from "../src/i18n";
+import { createTranslator, SUPPORTED_LOCALES } from "../src/i18n";
+import { buildSampleFiles, SAMPLE_FILE_IDS } from "../src/samples";
 import { loadProgressDisplay } from "../src/state/loadProgress";
 import { GEMMA_2B, loading, MOCK_DOCUMENTS, QWEN_08B, QWEN_2B } from "./helpers/mockStudioState";
 
@@ -279,7 +280,7 @@ const samples: Doc[] = [MOCK_DOCUMENTS.outageLog, MOCK_DOCUMENTS.salesCsv, MOCK_
 const ids = (chips: SuggestionChip[]): string[] => chips.map((chip) => chip.id);
 
 describe("suggestionChips", () => {
-  const plain = { locale: "en" as Locale, thinking: false, multilingual: false, code: false, documents: [] as Doc[] };
+  const plain = { thinking: false, multilingual: false, code: false, documents: [] as Doc[] };
 
   it("gives four general prompts for a plain model without files", () => {
     const chips = suggestionChips(plain);
@@ -293,14 +294,10 @@ describe("suggestionChips", () => {
     expect(chips).toHaveLength(4);
   });
 
-  it("adds one multilingual prompt: Hebrew for English users, the UI language otherwise", () => {
-    const en = suggestionChips({ ...plain, multilingual: true });
-    expect(en.find((chip) => chip.id === "multilingual")?.locale).toBe("he");
-    for (const locale of ["ru", "he", "ar"] as const) {
-      const chip = suggestionChips({ ...plain, locale, multilingual: true }).find((c) => c.id === "multilingual");
-      expect(chip).toBeDefined();
-      expect(chip?.locale).toBeUndefined();
-    }
+  it("adds one multilingual prompt, in the UI language like every chip", () => {
+    const chip = suggestionChips({ ...plain, multilingual: true }).find((c) => c.id === "multilingual");
+    expect(chip).toBeDefined();
+    expect(chip?.locale).toBeUndefined();
   });
 
   it("puts file starters first, sample prompts for the sample files, and keeps room for model chips", () => {
@@ -346,6 +343,12 @@ describe("demo suggestions and samples", () => {
     expect(hasAllSamples(samples.map((doc) => doc.id))).toBe(true);
     expect(hasAllSamples(samples.slice(1).map((doc) => doc.id))).toBe(false);
     expect(hasAllSamples([])).toBe(false);
+  });
+
+  it("uses the ids of the sample files the demo stores, in their order", () => {
+    // SAMPLE_FILE_IDS spares the state hook generating the files' text just to know their ids.
+    expect(buildSampleFiles().map((spec) => spec.id)).toEqual(SAMPLE_FILE_IDS);
+    expect(SAMPLE_DOCUMENT_IDS).toEqual(SAMPLE_FILE_IDS);
   });
 });
 
@@ -408,9 +411,8 @@ describe("chip translations", () => {
     "sample-tiny-note": "tiny-note.txt",
   };
   const allChips: SuggestionChip[] = [
-    ...suggestionChips({ locale: "en", thinking: true, multilingual: true, code: true, documents: [], max: 8 }),
+    ...suggestionChips({ thinking: true, multilingual: true, code: true, documents: [], max: 8 }),
     ...suggestionChips({
-      locale: "en",
       thinking: false,
       multilingual: false,
       code: false,
@@ -437,7 +439,6 @@ describe("chip translations", () => {
     const files = ["2026-03-01.log", "(old) data.csv", "_build.log", "#42 notes.md"];
     for (const name of files) {
       const [chip] = suggestionChips({
-        locale: "en",
         thinking: false,
         multilingual: false,
         code: false,
@@ -459,15 +460,10 @@ describe("chip translations", () => {
     }
   });
 
-  it("translates a chip in its own language (the Hebrew prompt for English users) and leaves chips without files as they are", () => {
-    const multilingual = suggestionChips({ locale: "en", thinking: false, multilingual: true, code: false, documents: [] }).find(
-      (chip) => chip.id === "multilingual",
-    );
-    expect(multilingual).toBeDefined();
-    if (multilingual) {
-      expect(chipPrompt(multilingual, "en")).toEqual({ text: createTranslator("he")(multilingual.key), locale: "he" });
-    }
-    const [general] = suggestionChips({ locale: "ar", thinking: false, multilingual: false, code: false, documents: [] });
+  it("translates a chip in its own language when it names one, else in the UI language, and leaves chips without files as they are", () => {
+    const hebrew: SuggestionChip = { id: "multilingual", key: "chat.suggest.multilingual", locale: "he" };
+    expect(chipPrompt(hebrew, "en")).toEqual({ text: createTranslator("he")(hebrew.key), locale: "he" });
+    const [general] = suggestionChips({ thinking: false, multilingual: false, code: false, documents: [] });
     expect(general).toBeDefined();
     if (general) expect(chipPrompt(general, "ar")).toEqual({ text: createTranslator("ar")(general.key, general.vars), locale: "ar" });
   });
@@ -681,7 +677,8 @@ describe("context meter", () => {
 
 describe("presets used by the chips", () => {
   it("still describe the featured models' features", () => {
-    expect(getWebLlmPreset(GEMMA_2B)?.features).toContain("multilingual");
+    // Trained mostly on English and weak in Hebrew: no language badge, no extra language prompt.
+    expect(getWebLlmPreset(GEMMA_2B)?.features).toEqual([]);
     expect(getWebLlmPreset(QWEN_2B)?.features).toContain("thinking");
     expect(getWebLlmPreset(QWEN_08B)?.features).toContain("thinking");
   });

@@ -1,5 +1,5 @@
 /*
- * The thinking panel (spec §5.3–5.4, §8). Prefix: tp-. Logical properties only; the timeline rail
+ * The thinking panel. Prefix: tp-. Logical properties only; the timeline rail
  * sits on the inline-start side and mirrors in RTL. Quiet text uses --msg-quiet (#8a93a2).
  */
 
@@ -550,7 +550,7 @@
 
 /* ---------------------------------------------------------------- Arabic */
 
-/* More room for tall letters and diacritics (spec §2.8); the header label clips its overflow. */
+/* More room for tall letters and diacritics; the header label clips its overflow. */
 .tp-panel:lang(ar),
 .tp-notes:lang(ar),
 .tp-metrics:lang(ar),

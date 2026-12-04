@@ -1,5 +1,5 @@
 /**
- * Tail repair (spec §7, critique render#11) for text that ends mid-syntax: a reply that is still
+ * Tail repair for text that ends mid-syntax: a reply that is still
  * streaming, or one that was stopped or cut at the length limit. Only the last paragraph is
  * touched, and never code.
  *

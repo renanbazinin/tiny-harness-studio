@@ -1,5 +1,5 @@
 /**
- * Tool steps in the thinking panel (spec §5.4): translated labels with the file name and query,
+ * Tool steps in the thinking panel: translated labels with the file name and query,
  * the fallback to the harness's English description, pretty JSON details, and the rendered step.
  */
 import type { ReactNode } from "react";

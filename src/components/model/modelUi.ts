@@ -87,9 +87,12 @@ export function errorSuggestsSmaller(code: LoadErrorCode | null | undefined): bo
   return code === "out-of-memory" || code === "device-lost";
 }
 
-/** Load errors a plain retry cannot fix (the browser or GPU cannot run the build at all). */
+/**
+ * Load errors a plain retry cannot fix: the browser or GPU cannot run the build at all, or the app
+ * was updated and only a reload of the page brings back the code that loads models.
+ */
 export function errorAllowsRetry(code: LoadErrorCode | null | undefined): boolean {
-  return code !== "webgpu-unsupported" && code !== "shader-f16-unsupported";
+  return code !== "webgpu-unsupported" && code !== "shader-f16-unsupported" && code !== "app-updated";
 }
 
 /** A preset id worth comparing: null for a missing or blank one. */
@@ -218,7 +221,7 @@ export type SelectionInput = CrashInput & {
 };
 
 /**
- * The card highlighted until the user picks one (spec §4.1, [ux#3]): the model loading; after an
+ * The card highlighted until the user picks one: the model loading; after an
  * out-of-memory / lost-GPU failure a smaller one; after a crashed load a model smaller than the one
  * that crashed (the lightest suggested one when that is unknown); else the loaded model, the last
  * loaded one, the recommendation, then the first featured preset that can run.
@@ -339,7 +342,7 @@ export function actionDownloadMB(action: PrimaryAction): number {
 }
 
 /**
- * The model for "Continue with {model} · on this device [Start]" ([ux#1]): the in-browser model
+ * The model for "Continue with {model} · on this device [Start]": the in-browser model
  * that is loaded while another backend is active, else the last loaded model when it is fully
  * downloaded and can run here (also while the GPU check runs; the button waits for it). Null while
  * a model loads.
@@ -487,7 +490,7 @@ export type ModelBarView =
   | { kind: "choose" };
 
 /**
- * What the bar above the composer shows in a non-empty chat (spec §4.7): the progress while an
+ * What the bar above the composer shows in a non-empty chat: the progress while an
  * in-browser model loads — also while another backend answers meanwhile ("Try the demo while you
  * wait"), so the download stays in sight — else hidden when a model is ready, the load error,
  * "Continue with …" (after a crashed load, not with the model that crashed, nor with any model
@@ -516,7 +519,7 @@ export function modelBarView(
 // Downloads on metered connections
 // ---------------------------------------------------------------------------
 
-/** Downloads above this size ask once on a metered connection (spec §4.1, [ux MISSING 9]). */
+/** Downloads above this size ask once on a metered connection. */
 export const LARGE_DOWNLOAD_MB = 1000;
 
 /** `navigator.connection`, as far as it is read here. */
@@ -590,7 +593,7 @@ export function isLocalServerUrl(url: string): boolean {
 export type ConnectHintKey = "ollama" | "lmstudio" | "llamacpp" | "cors" | "localNetwork";
 
 /**
- * Hints under a failed connection ([ux#4]): only when the server could not be reached. The
+ * Hints under a failed connection: only when the server could not be reached. The
  * provider's own fix for Ollama / LM Studio / llama.cpp, else the CORS hint for a local server;
  * plus the local-network permission hint for local addresses.
  */
@@ -622,7 +625,7 @@ export function connectErrorField(code: ConnectErrorCode | null | undefined, key
 export type ShellCommand = { shell: "unix" | "windows"; command: string };
 
 /**
- * How to start Ollama so this page may call it ([ux#4]): `OLLAMA_ORIGINS` set to the page's origin,
+ * How to start Ollama so this page may call it: `OLLAMA_ORIGINS` set to the page's origin,
  * then `ollama serve` — in sh syntax (macOS, Linux) and PowerShell syntax (Windows), the reader's
  * own system first.
  */

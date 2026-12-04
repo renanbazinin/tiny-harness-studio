@@ -4,7 +4,7 @@
  *
  * Params (see ToastCode in src/state/types.ts): model-ready { model, seconds } — the UI adds
  * {duration} (`fmt.duration` of the seconds, e.g. "41s", "1m 05s") and the template shows that;
- * storage-trimmed { count } (plural), load-failed { model }.
+ * storage-trimmed { count } (plural), load-failed { model }, library-attached { count } (plural).
  */
 import type { ToastCode } from "../../state/types";
 import { defineMessages, prefixed, type CodeMessages } from "./define";
@@ -21,6 +21,10 @@ export const toasts = defineMessages({
     "load-cancelled": "Loading stopped. Parts already downloaded are kept for next time.",
     "load-failed": "Couldn't load {model}.",
     "synced-from-other-tab": "Chats were updated in another tab.",
+    "library-attached": {
+      one: "{count} file from your library is attached to this chat. Remove it if you don't need it.",
+      other: "{count} files from your library are attached to this chat. Remove any you don't need.",
+    },
   } satisfies CodeMessages<ToastCode>),
   ru: prefixed("toasts.", {
     "model-ready": "Модель {model} готова · загрузка заняла {duration}",
@@ -34,6 +38,12 @@ export const toasts = defineMessages({
     "load-cancelled": "Загрузка остановлена. Уже скачанные части сохранены до следующего раза.",
     "load-failed": "Не удалось загрузить {model}.",
     "synced-from-other-tab": "Чаты обновлены в другой вкладке.",
+    "library-attached": {
+      one: "К этому чату прикреплён {count} файл из библиотеки. Уберите ненужное.",
+      few: "К этому чату прикреплены {count} файла из библиотеки. Уберите ненужные.",
+      many: "К этому чату прикреплено {count} файлов из библиотеки. Уберите ненужные.",
+      other: "К этому чату прикреплено {count} файла из библиотеки. Уберите ненужные.",
+    },
   } satisfies CodeMessages<ToastCode>),
   he: prefixed("toasts.", {
     "model-ready": "המודל {model} מוכן · נטען תוך {duration}",
@@ -45,6 +55,10 @@ export const toasts = defineMessages({
     "load-cancelled": "הטעינה הופסקה. החלקים שכבר הורדו נשמרים לפעם הבאה.",
     "load-failed": "לא ניתן היה לטעון את {model}.",
     "synced-from-other-tab": "הצ׳אטים עודכנו בכרטיסייה אחרת.",
+    "library-attached": {
+      one: "קובץ אחד מהספרייה צורף לצ׳אט הזה. אפשר להסיר אותו אם אין בו צורך.",
+      other: "{count} קבצים מהספרייה צורפו לצ׳אט הזה. אפשר להסיר את אלה שאין בהם צורך.",
+    },
   } satisfies CodeMessages<ToastCode>),
   ar: prefixed("toasts.", {
     "model-ready": "النموذج {model} جاهز · استغرق التحميل {duration}",
@@ -59,5 +73,12 @@ export const toasts = defineMessages({
     "load-cancelled": "توقف التحميل. الأجزاء التي نُزّلت تبقى محفوظة للمرة القادمة.",
     "load-failed": "تعذّر تحميل {model}.",
     "synced-from-other-tab": "حُدّثت المحادثات في علامة تبويب أخرى.",
+    "library-attached": {
+      one: "تم إرفاق ملف واحد من المكتبة بهذه المحادثة. أزِله إن لم تكن بحاجة إليه.",
+      two: "تم إرفاق ملفين من المكتبة بهذه المحادثة. أزِل ما لا تحتاج إليه.",
+      few: "تم إرفاق {count} ملفات من المكتبة بهذه المحادثة. أزِل ما لا تحتاج إليه.",
+      many: "تم إرفاق {count} ملفًا من المكتبة بهذه المحادثة. أزِل ما لا تحتاج إليه.",
+      other: "تم إرفاق {count} ملف من المكتبة بهذه المحادثة. أزِل ما لا تحتاج إليه.",
+    },
   } satisfies CodeMessages<ToastCode>),
 });

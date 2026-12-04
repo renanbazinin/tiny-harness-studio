@@ -37,7 +37,7 @@ export type ServerConnectFormProps = {
 const isProviderId = (value: string): value is OpenAiProviderPresetId =>
   value === "custom" || OPENAI_PROVIDER_PRESETS.some((p) => p.id === value);
 
-/** "Runs on {host}" (this computer / local network) or "Messages go to {host}" (spec §4.4, [ux#12]). */
+/** "Runs on {host}" (this computer / local network) or "Messages go to {host}". */
 function PrivacyLine({ url, id }: { url: string; id?: string }): JSX.Element | null {
   const { rich } = useI18n();
   const host = serverHost(url);
@@ -85,7 +85,7 @@ function CommandRow({ shell, command }: ShellCommand): JSX.Element {
 }
 
 /**
- * What to do when Ollama blocks this page ([ux#4]): one sentence, then the whole command as one
+ * What to do when Ollama blocks this page: one sentence, then the whole command as one
  * copyable line per shell (PowerShell first on Windows), so nothing has to be pieced together.
  */
 export function OllamaSetupHint({ origin, windowsFirst = prefersWindowsShell() }: { origin: string; windowsFirst?: boolean }): JSX.Element {
@@ -101,7 +101,7 @@ export function OllamaSetupHint({ origin, windowsFirst = prefersWindowsShell() }
 }
 
 /**
- * Connect an OpenAI-compatible server (spec §4.4, [ux#4]): provider, address, API key (when the
+ * Connect an OpenAI-compatible server: provider, address, API key (when the
  * provider needs one) and an optional model live in local state until Connect, which calls
  * `connectOpenAi` (validates, lists models, commits, switches backend). On success the served
  * models are offered in a dropdown; on failure the translated error, the provider's fix for

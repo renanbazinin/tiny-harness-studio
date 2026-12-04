@@ -1,5 +1,5 @@
 /**
- * Citation chips (spec §7, critique render#5). Citations are found on the normalised Markdown
+ * Citation chips. Citations are found on the normalised Markdown
  * *before* parsing, so forms that Markdown would split across nodes still match: a backticked or
  * bold file name, `__init__.py`, names with spaces (from `knownFileNames`), RLM / LRM marks around a
  * name. Each citation group is replaced with private-use markers that a remark plugin turns into

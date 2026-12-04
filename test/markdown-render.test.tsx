@@ -1,5 +1,5 @@
 /**
- * Markdown rendered on the server (spec §7, critique render MISSING IDEA 2): GFM structures,
+ * Markdown rendered on the server: GFM structures,
  * footnote ids per message, every citation form, direction attributes, link / image / raw HTML
  * safety, the lazy extras (after `preloadMarkdownExtras()`), the compact variant and the size cap.
  */
@@ -7,7 +7,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CodeBlock } from "../src/components/markdown/CodeBlock";
 import { Markdown, expandMarkdown, preloadMarkdownExtras, type MarkdownProps } from "../src/components/markdown/Markdown";
-import { MarkdownWithCitations } from "../src/components/MarkdownWithCitations";
 import { cellAlignClass } from "../src/components/markdown/plugins";
 import type { CitationReport } from "../src/harness/types";
 import { I18nProvider } from "../src/i18n/I18nProvider";
@@ -215,10 +214,10 @@ describe("citations", () => {
     expect(chipLabels(withChips("(בקובץ דוח.csv שורה 4)"))).toEqual(["דוח.csv שורה 4"]);
   });
 
-  it("keeps the old MarkdownWithCitations props working", () => {
-    const html = renderToStaticMarkup(<MarkdownWithCitations text="See (app.log L12)." onJumpToCitation={noop} />);
-    expect(html).toContain('class="md-body md-root"');
+  it("renders a chip for a file name when no file names are known", () => {
+    const html = render("See (app.log L12).", { onJumpToCitation: noop });
     expect(chipLabels(html)).toEqual(["app.log L12"]);
+    expect(html).toContain('<button type="button" class="md-cite md-cite--neutral" dir="ltr" data-status="neutral"');
   });
 });
 

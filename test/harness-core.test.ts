@@ -215,8 +215,8 @@ describe("MemoryDocumentStore & IndexedDbDocumentStore fallback", () => {
     }
   });
 
-  // Review finding (upload errors): a full quota aborts the write transaction when it commits, with
-  // an "abort" event and no "error" event, so put() never settled and the upload hung.
+  // A full quota aborts the write transaction when it commits, with an "abort" event and no
+  // "error" event. put() used to ignore "abort", so it never settled and the upload hung.
   it("rejects a write the browser aborts for a full quota, and does not serve it from the line cache", async () => {
     const quota = new DOMException("The quota has been exceeded.", "QuotaExceededError");
     type Handlers = { result?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void };

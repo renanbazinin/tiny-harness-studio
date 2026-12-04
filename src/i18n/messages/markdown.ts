@@ -1,7 +1,7 @@
 /**
  * Markdown rendering (src/components/markdown): code blocks, citation chips, image chips, links,
  * footnotes, task lists, tables, the plain-text fallback for very long replies, and the dev-only
- * `?md-fixtures` page. Owned by workstream A.
+ * `?md-fixtures` page.
  */
 import { defineMessages } from "./define";
 

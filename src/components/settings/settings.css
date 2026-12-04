@@ -1,5 +1,5 @@
 /*
- * Settings dialog (workstream C). Prefix `st-`; buttons, fields and rows reuse the model UI's
+ * Settings dialog. Prefix `st-`; buttons, fields and rows reuse the model UI's
  * `ml-` classes (../model/model.css). Logical properties only.
  */
 

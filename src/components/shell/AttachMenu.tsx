@@ -1,5 +1,5 @@
 /**
- * The composer's "+" menu (spec §6.1): Upload files · Paste text · Sample files · From library (n).
+ * The composer's "+" menu: Upload files · Paste text · Sample files · From library (n).
  * Uses the shared `Menu` primitive (keyboard, RTL arrows, Esc, focus restore).
  */
 import { ClipboardPaste, FlaskConical, Library, Plus, Upload } from "lucide-react";

@@ -1,5 +1,5 @@
 /*
- * Chat messages (spec §5.1–5.2, §5.5, §8). Prefix: msg-. Logical properties only.
+ * Chat messages. Prefix: msg-. Logical properties only.
  *
  * Quiet text uses --msg-quiet (#8a93a2, ≥ 5.9:1 on --surface-0/1); --ink-3 is decorative only
  * (≈ 4.1:1). Motion stays within 120–180 ms and switches off under prefers-reduced-motion.
@@ -22,7 +22,7 @@
   color: var(--ink-1);
 }
 
-/* Finished rows skip layout and paint while off screen (spec §5.5). */
+/* Finished rows skip layout and paint while off screen. */
 .msg-item--settled {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
@@ -521,7 +521,7 @@
 
 /* ---------------------------------------------------------------- Arabic */
 
-/* More room for tall letters and diacritics in the UI text around a message (spec §2.8). */
+/* More room for tall letters and diacritics in the UI text around a message. */
 .msg-item:lang(ar) :is(.msg-meta-line, .msg-note, .msg-callout, .msg-empty, .msg-waiting, .msg-editor__note, .msg-editor__hint, .msg-btn, .msg-tag) {
   line-height: 1.75;
 }

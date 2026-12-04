@@ -1,5 +1,5 @@
 /**
- * Leaf timers for live replies (spec §5.4: "Live timers use a leaf <LiveTimer since />"). Each one
+ * Leaf timers for live replies. Each one
  * owns a 250 ms interval and re-renders only itself, so the Markdown body and the timeline above it
  * never re-render because a clock ticked.
  */
@@ -50,7 +50,7 @@ export type WaitingIndicatorProps = {
 
 /**
  * Pulsing dots while a model that does not reason prepares its first token; after 2 s also
- * "Reading your message… 3s" (ux#7).
+ * "Reading your message… 3s".
  */
 export function WaitingIndicator({ since }: WaitingIndicatorProps): JSX.Element {
   const { t, rich, fmt } = useI18n();

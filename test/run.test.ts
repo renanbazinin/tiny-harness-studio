@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiAdapter, listOpenAiModels, type TextRetractHooks } from "../src/adapters/openai";
 import { ModelRequestError } from "../src/harness/errors";
 import { askWithHarness, MemoryDocumentStore } from "../src/harness/index.js";
@@ -44,6 +44,7 @@ import {
   type RunState,
 } from "../src/state/run";
 import type { ActivityStep } from "../src/state/types";
+import { stubOnLine } from "./helpers/offline";
 
 // ---------------------------------------------------------------------------
 // Fixture helpers (real HarnessEvent / AskResult shapes, fixed timestamps)
@@ -1687,6 +1688,65 @@ describe("chatErrorFromUnknown", () => {
     expect(chatErrorFromUnknown("weird failure")).toEqual({ code: "unknown", detail: "weird failure" });
     expect(chatErrorFromUnknown({ reason: 1 })).toEqual({ code: "unknown", detail: '{"reason":1}' });
     expect(chatErrorFromUnknown(null)).toEqual({ code: "unknown", detail: "" });
+  });
+
+  it("reads the app's own code failing to load as app-updated, whatever kind a wrapper gave it", () => {
+    const chunk = "Failed to fetch dynamically imported module: https://example.test/assets/demo-Ab12Cd.js";
+    // As the import throws it (a bare TypeError would otherwise read as "unreachable").
+    expect(chatErrorFromUnknown(new TypeError(chunk))).toEqual({ code: "app-updated", detail: chunk });
+    // Wrapped by a model load error: kind "invalid" ("invalid-request" otherwise), the import as `cause`.
+    const loadError = new ModelRequestError(`Loading Qwen3-0.6B failed: TypeError: ${chunk}`, 0, {
+      kind: "invalid",
+      cause: new TypeError(chunk),
+    });
+    expect(chatErrorFromUnknown(loadError)).toEqual({ code: "app-updated", detail: loadError.message });
+    // As the harness's "error" event carries it.
+    expect(chatErrorFromUnknown({ message: loadError.message, kind: "invalid" }).code).toBe("app-updated");
+    // Only in the cause chain; Firefox and Safari wording.
+    expect(chatErrorFromUnknown(new Error("Could not start the demo", { cause: new TypeError(chunk) })).code).toBe("app-updated");
+    expect(chatErrorFromUnknown(new TypeError("error loading dynamically imported module: https://example.test/a.js")).code).toBe(
+      "app-updated",
+    );
+    expect(chatErrorFromUnknown(new TypeError("Importing a module script failed.")).code).toBe("app-updated");
+    // Other network failures stay network failures.
+    expect(chatErrorFromUnknown(new TypeError("NetworkError when attempting to fetch resource.")).code).toBe("unreachable");
+  });
+
+  describe("offline", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    // Browsers word a chunk they could not fetch without a network as they word one a deploy
+    // removed: offline, it is no update (a reload would show the browser's offline page).
+    it("reads the app's own code failing to load as unreachable, in every browser's words and wrapper", () => {
+      stubOnLine(false);
+      for (const message of [
+        "Failed to fetch dynamically imported module: https://example.test/assets/demo-Ab12Cd.js",
+        "error loading dynamically imported module: https://example.test/assets/demo-Ab12Cd.js",
+        "Importing a module script failed.",
+      ]) {
+        expect(chatErrorFromUnknown(new TypeError(message)), message).toEqual({ code: "unreachable", detail: message });
+        const loadError = new ModelRequestError(`Loading Qwen3-0.6B failed: TypeError: ${message}`, 0, {
+          kind: "invalid",
+          cause: new TypeError(message),
+        });
+        expect(chatErrorFromUnknown(loadError).code, message).toBe("unreachable");
+        expect(chatErrorFromUnknown({ message: loadError.message, kind: "invalid" }).code, message).toBe("unreachable");
+        expect(chatErrorFromUnknown(new Error("Could not start the demo", { cause: new TypeError(message) })).code, message).toBe(
+          "unreachable",
+        );
+      }
+      // Everything else reads as it does online.
+      expect(chatErrorFromUnknown(new TypeError("Failed to fetch")).code).toBe("unreachable");
+      expect(chatErrorFromUnknown(new ModelRequestError("Internal error", 500)).code).toBe("server");
+      expect(chatErrorFromUnknown("weird failure").code).toBe("unknown");
+    });
+
+    it("is not assumed: a browser that says it is online reads the failure as an app update", () => {
+      stubOnLine(true);
+      expect(chatErrorFromUnknown(new TypeError("Importing a module script failed.")).code).toBe("app-updated");
+    });
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Pure pipeline steps (spec §7, critique render MISSING IDEA 1): cleanup, code regions, markup
+ * Pure pipeline steps: cleanup, code regions, markup
  * strip, quirk fixes, math, tail repair, block splitting, direction and grapheme helpers. All of
  * them must leave code alone.
  */
@@ -414,7 +414,7 @@ describe("parse-cost guard", () => {
   const measure = (text: string) => measureBlock(text, 0, text.length, scanCodeRegions(text).filter((r) => r.kind !== "inline"));
   const wideTable = (rows: number) => `|${"a|".repeat(1_000)}${NL}|-|${NL}${lines(rows, () => "|x|")}`;
 
-  it("shows the review's adversarial replies as plain text, capped or full", () => {
+  it("shows adversarial replies as plain text, capped or full", () => {
     const hostile: Array<[string, string]> = [
       ["*a_ x20000", "*a_ ".repeat(20_000)],
       ["[ a_ x20000", "[ a_".repeat(20_000)],

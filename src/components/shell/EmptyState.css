@@ -25,7 +25,7 @@
   max-inline-size: none;
 }
 
-/* Greeting (spec §4.5) */
+/* Greeting */
 
 .cv-greeting__title {
   margin: 0;
@@ -141,7 +141,7 @@
   }
 }
 
-/* Demo intro (spec §4.6) */
+/* Demo intro */
 
 .cv-demo {
   align-items: stretch;
@@ -199,7 +199,7 @@
   gap: 8px;
 }
 
-/* A real model loading meanwhile (spec §4.2): one status line over a thin bar. */
+/* A real model loading meanwhile: one status line over a thin bar. */
 .cv-demo__progress {
   display: flex;
   flex: 1 1 240px;

@@ -1,5 +1,5 @@
 /**
- * Streaming tolerance (spec §7, critique render#11 and MISSING IDEA 3): every prefix of every
+ * Streaming tolerance: every prefix of every
  * fixture, in 1–5 character steps, renders with `streaming: true` without throwing, in under 50 ms,
  * with exactly one caret that is never inside code, a code block or a chip, without leaked model
  * markup, and without a heading that the finished reply does not have.

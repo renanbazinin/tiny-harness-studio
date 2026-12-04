@@ -1,6 +1,6 @@
 /**
  * Chat messages (src/components/message): user bubble, assistant body, footer actions and
- * metadata, inline editor, waiting state. Owned by workstream B.
+ * metadata, inline editor, waiting state.
  *
  * Error headlines live in `errors.chat.*`, finish reasons in `common.finish.*`, shared verbs
  * (Copy, Edit, Regenerate, Retry, Details) in `common.*`.

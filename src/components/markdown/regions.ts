@@ -1,5 +1,5 @@
 /**
- * Code regions of Markdown source (spec §7): fenced blocks (``` and ~~~, including one left open at
+ * Code regions of Markdown source: fenced blocks (``` and ~~~, including one left open at
  * the end, inside list items and block quotes, 4-backtick fences that contain ``` lines), indented
  * code blocks and inline code spans of any backtick length. Every text transform of the pipeline
  * (markup strip, quirk fixes, math, citations, tail repair) leaves these regions alone, so a user

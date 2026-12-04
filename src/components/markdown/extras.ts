@@ -1,12 +1,14 @@
 /**
- * Lazy Markdown extras (spec §7, critique render#6 / MISSING IDEA 9): the highlight.js core with
+ * Lazy Markdown extras: the highlight.js core with
  * its curated grammars and KaTeX (JS + CSS) live in their own chunks and load on first use. Their
  * modules are kept in a synchronous cache so a render can use them directly, and components
  * subscribe through `useMarkdownExtras()` (`useSyncExternalStore` with a server snapshot, so
  * `renderToStaticMarkup` works) to re-render once a module arrives. Tests and SSR call
- * `preloadMarkdownExtras()` first.
+ * `preloadMarkdownExtras()` first. A chunk that a newer deploy removed marks the page out of date
+ * (`importAppChunk`), so the UI offers a reload; code and math stay unformatted until the reload.
  */
 import { useSyncExternalStore } from "react";
+import { importAppChunk } from "../../lib/appUpdate";
 import type { HighlightModule } from "./highlight";
 import type { KatexModule } from "./katexRender";
 
@@ -46,7 +48,7 @@ export function getKatex(): KatexModule | null {
 /** Load the highlight.js chunk once (safe to call often; failures are retried on the next call). */
 export function loadHighlighter(): Promise<void> {
   if (highlightModule) return Promise.resolve();
-  highlightPromise ??= import("./highlight").then(
+  highlightPromise ??= importAppChunk(() => import("./highlight")).then(
     (mod) => {
       highlightModule = mod;
       notify();
@@ -61,7 +63,7 @@ export function loadHighlighter(): Promise<void> {
 /** Load the KaTeX chunk (JS and its CSS) once (safe to call often; failures are retried). */
 export function loadKatex(): Promise<void> {
   if (katexModule) return Promise.resolve();
-  katexPromise ??= import("./katexRender").then(
+  katexPromise ??= importAppChunk(() => import("./katexRender")).then(
     (mod) => {
       katexModule = mod;
       notify();

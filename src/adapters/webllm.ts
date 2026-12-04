@@ -5,6 +5,7 @@ import {
   stripThinkTags,
 } from "../harness/thinking.js";
 import { parseToolCallsFromText } from "../harness/tool-parser.js";
+import { importAppChunk, isChunkLoadError, isOffline } from "../lib/appUpdate.js";
 import type { CodedError, LoadErrorCode } from "../state/types.js";
 
 export { stripThinkTags };
@@ -72,8 +73,9 @@ export type WebLlmPreset = {
 };
 
 /**
- * Default browser model: Google Gemma 2 2B (256K multilingual vocabulary, strong Hebrew & English,
- * no Chinese drift, light ~1.9 GB VRAM with _cs1k WebGPU chunks).
+ * Default browser model: Google Gemma 2 2B, a light all-rounder (~1.9 GB VRAM with _cs1k WebGPU
+ * chunks). It was trained mostly on English. Like every in-browser model here it is weak in Hebrew
+ * (Hebrew benchmarks put it far behind 7-9B models), so no label offers it as a Hebrew model.
  */
 export const DEFAULT_WEBLLM_MODEL = "gemma-2-2b-it-q4f16_1-MLC";
 
@@ -102,19 +104,19 @@ const PRESET_SPECS: readonly Omit<WebLlmPreset, "fit">[] = [
     shortName: "Gemma 2 2B",
     downloadMB: 1400,
     featured: true,
-    pitch: "Best all-rounder · great Hebrew & English",
-    features: ["multilingual"],
+    pitch: "All-rounder · works best in English",
+    features: [],
     f32VariantId: "gemma-2-2b-it-q4f32_1-MLC",
     f32VramMB: 2509,
     label: "Gemma 2 2B Instruct (Recommended)",
-    tag: "Hebrew + EN",
+    tag: "All-Rounder",
     vramLabel: "~1.9 GB VRAM",
     sizeLabel: "~1.4 GB download",
     vramMB: 1895,
     contextTokens: 4096,
     lowResource: true,
     recommended: true,
-    description: "256K multilingual vocab: strong Hebrew & English with zero Chinese drift.",
+    description: "Light general-purpose model, trained mostly on English.",
   },
   {
     id: "gemma3-1b-it-q4f16_1-MLC",
@@ -204,7 +206,7 @@ const PRESET_SPECS: readonly Omit<WebLlmPreset, "fit">[] = [
     id: "gemma-4-E2B-it-q4f16_1-MLC",
     shortName: "Gemma 4 E2B",
     downloadMB: 2300,
-    pitch: "Newest Gemma edge model · strong multilingual",
+    pitch: "Newest Gemma edge model · trained on many languages",
     features: ["multilingual"],
     f32VariantId: "gemma-4-E2B-it-q4f32_1-MLC",
     f32VramMB: 3863,
@@ -215,7 +217,7 @@ const PRESET_SPECS: readonly Omit<WebLlmPreset, "fit">[] = [
     vramMB: 3387,
     contextTokens: 4096,
     lowResource: false,
-    description: "Newer Gemma 4 edge model with strong multilingual reasoning (_cs512 safe chunks).",
+    description: "Newer Gemma 4 edge model, trained on many languages (_cs512 safe chunks).",
   },
   {
     id: "Llama-3.2-3B-Instruct-q4f16_1-MLC",
@@ -297,8 +299,8 @@ export const WEBLLM_PRESETS: readonly WebLlmPreset[] = PRESET_SPECS.map((spec) =
 export const VISIBLE_WEBLLM_PRESETS: readonly WebLlmPreset[] = WEBLLM_PRESETS.filter((p) => !p.hidden);
 
 /**
- * The launcher's three picks in display order: Gemma 2 2B (recommended; Hebrew + English),
- * Qwen 3.5 2B (shows its thinking) and Qwen 3.5 0.8B (lightest).
+ * The launcher's three picks in display order: Gemma 2 2B (recommended all-rounder), Qwen 3.5 2B
+ * (shows its thinking) and Qwen 3.5 0.8B (lightest).
  */
 export const FEATURED_WEBLLM_PRESET_IDS: readonly string[] = [
   DEFAULT_WEBLLM_MODEL,
@@ -508,7 +510,7 @@ async function probeOneModel(cache: CacheLike, keys: ReadonlySet<string>, modelI
 
 /** Remove a model's weights, wasm and config from the browser cache (uses WebLLM's own helper). */
 export async function deleteModelFromCache(modelId: string): Promise<void> {
-  const webllm = await import("@mlc-ai/web-llm");
+  const webllm = await importAppChunk(() => import("@mlc-ai/web-llm"));
   await webllm.deleteModelAllInfoInCache(modelId);
 }
 
@@ -646,13 +648,16 @@ const LOAD_ERROR_KIND: Record<LoadErrorCode, ModelErrorKind> = {
   unreachable: "unreachable",
   "storage-full": "invalid",
   "worker-failed": "server",
+  // The runtime's files are gone from the server: loading again in this page fails again.
+  "app-updated": "invalid",
   unknown: "server",
 };
 
 /**
  * Patterns tried in order against an error's name, message and causes. Specific causes come
  * before generic ones: web-llm's DeviceLostError also mentions "out of memory", and its
- * shader-f16 error mentions "WebGPU".
+ * shader-f16 error mentions "WebGPU". The app's own code failing to load is checked before all of
+ * them (`loadErrorCodeOf`).
  */
 const LOAD_ERROR_PATTERNS: ReadonlyArray<readonly [LoadErrorCode, RegExp]> = [
   ["shader-f16-unsupported", /shader[-_ ]?f16|ShaderF16|\bf16 (?:is )?not supported/i],
@@ -701,6 +706,12 @@ function describeError(err: unknown): string {
 }
 
 function loadErrorCodeOf(err: unknown): LoadErrorCode {
+  // The app's own code failing to load comes first: its message holds a URL, which could contain
+  // any of the words the patterns look for. After a deploy it would otherwise read as a network
+  // failure ("Failed to fetch…"), whose advice (check the connection, try again) cannot help: only
+  // a reload does. Offline, browsers word a chunk they could not fetch the same way, and then it
+  // is a network failure.
+  if (isChunkLoadError(err)) return isOffline() ? "network" : "app-updated";
   const parts: string[] = [];
   let current: unknown = err;
   for (let depth = 0; depth < 4 && current !== null && current !== undefined; depth++) {
@@ -872,7 +883,7 @@ export type WebLlmRuntime = {
 };
 
 async function importWebLlmRuntime(): Promise<WebLlmRuntime> {
-  const webllm = await import("@mlc-ai/web-llm");
+  const webllm = await importAppChunk(() => import("@mlc-ai/web-llm"));
   return {
     createWorkerEngine: async (worker, modelId, engineConfig, chatOpts) =>
       (await webllm.CreateWebWorkerMLCEngine(worker, modelId, engineConfig, chatOpts)) as unknown as WebLlmEngineLike,

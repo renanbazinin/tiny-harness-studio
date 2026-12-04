@@ -32,7 +32,7 @@ export function useMountedRef(): RefObject<boolean> {
 const PULSE_MS = 1_600;
 
 /**
- * Attention pulse for `modelAttention` (spec §3.1, §4.7): 0 normally; 1 or 2 (alternating, so the CSS
+ * Attention pulse for `modelAttention`: 0 normally; 1 or 2 (alternating, so the CSS
  * animation restarts) for a moment after each change. Never pulses for the initial value.
  */
 export function useAttentionPulse(signal: number): 0 | 1 | 2 {

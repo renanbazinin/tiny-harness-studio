@@ -1,5 +1,5 @@
 /**
- * Conversation sidebar (spec §6.3, §3.1–3.3): New chat, search, chats grouped by date
+ * Conversation sidebar: New chat, search, chats grouped by date
  * (`time.group.*`), a "⋯" menu per chat (Rename inline · Export as Markdown · Delete with an inline
  * confirm), and the footer (Files, Settings, language, Nerd Mode). Rows come from
  * `conversationSummaries` (stable while a reply streams), so the list does not re-render per token.
@@ -129,7 +129,7 @@ function ChatRow({
                 event.preventDefault();
                 finish(event.currentTarget.value, true);
               } else if (event.key === "Escape") {
-                // Inline editors handle Esc first (spec §3.3).
+                // Inline editors handle Esc first.
                 event.preventDefault();
                 event.stopPropagation();
                 finish(null, true);
@@ -411,7 +411,7 @@ export type SidebarDrawerProps = {
 };
 
 /**
- * Overlay drawer for narrow screens (spec §3.1–3.3): a modal layer (`aria-modal`, focus trap,
+ * Overlay drawer for narrow screens: a modal layer (`aria-modal`, focus trap,
  * first control focused, focus restored to the opener), closed by Esc (handled here with
  * preventDefault + stopPropagation), the backdrop or the content's own actions.
  */
