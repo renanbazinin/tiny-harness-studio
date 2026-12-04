@@ -1,5 +1,5 @@
 /**
- * A formula (spec §7, critique render#4): typeset by the lazily loaded KaTeX (cached output,
+ * A formula: typeset by the lazily loaded KaTeX (cached output,
  * `trust: false`), shown as its TeX source in code style until KaTeX has loaded, and as code when it
  * is longer than 4K characters. Always left-to-right and isolated, also inside Hebrew / Arabic text.
  */

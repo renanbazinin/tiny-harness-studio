@@ -1,5 +1,5 @@
 /**
- * Dev-only Markdown fixtures page (`?md-fixtures`, spec §3 / §7, critique render MISSING IDEA 6):
+ * Dev-only Markdown fixtures page (`?md-fixtures`):
  * every file in test/fixtures/markdown rendered the way the chat renders replies, for the manual QA
  * pass. "Simulate streaming" replays each fixture in small chunks (like the 40 ms flushes of a live
  * reply), "Compact" shows the reasoning-step variant and "Simulate a citation report" marks the

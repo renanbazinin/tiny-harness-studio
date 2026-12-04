@@ -318,6 +318,7 @@ const CHAT_ERROR_CODES: Record<ChatErrorCode, true> = {
   "gpu-lost": true,
   "invalid-request": true,
   repetition: true,
+  "app-updated": true,
   unknown: true,
 };
 

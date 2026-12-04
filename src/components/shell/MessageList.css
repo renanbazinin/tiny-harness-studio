@@ -11,7 +11,7 @@
 }
 
 /* No content-visibility here: the message inside does that (.msg-item--settled), with room for
-   focus rings that this wrapper's paint containment would clip (spec §5.5). */
+   focus rings that this wrapper's paint containment would clip. */
 .cv-msg-row {
   min-inline-size: 0;
 }

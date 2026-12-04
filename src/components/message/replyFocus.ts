@@ -1,6 +1,5 @@
 /**
- * Focus hand-off for message actions that remove their own control (spec §3.3: focus is never
- * dropped).
+ * Focus hand-off for message actions that remove their own control (focus is never dropped).
  *
  * Regenerate, Retry and Edit → Send start a new reply and take away what had focus: the old reply's
  * row (with the focused button) is replaced by a new row, or the inline editor closes while Edit

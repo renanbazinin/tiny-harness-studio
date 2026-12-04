@@ -1,5 +1,5 @@
 /**
- * Parse-cost guard (spec §7 Performance). The 80K-character / 3K-line cap limits a reply's size,
+ * Parse-cost guard. The 80K-character / 3K-line cap limits a reply's size,
  * not what it costs to parse. micromark is quadratic on some inputs: an emphasis closer walks back
  * over the paragraph's events to its opener (to the start when there is none), so does "]" to its
  * "[", and an unclosed code span, `$$` math span or `<!--` scans to the end of the paragraph. Deep

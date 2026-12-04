@@ -3,7 +3,12 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { installAppUpdateListener } from "./lib/appUpdate";
 import "./styles.css";
+
+// Before the first render, so a lazy chunk that fails during it already counts: after a deploy the
+// page says it is out of date and offers a reload.
+installAppUpdateListener();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

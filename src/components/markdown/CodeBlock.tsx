@@ -1,5 +1,5 @@
 /**
- * A code block (spec §7): header with the language and a Copy button (check-mark feedback),
+ * A code block: header with the language and a Copy button (check-mark feedback),
  * horizontal scrolling, always left-to-right. Colours come from the lazily loaded highlight.js
  * (cached; never for an unclosed fence while streaming or for code over 20K characters). Every
  * fallback renders the code as a text child; only highlight.js output is inserted as HTML.

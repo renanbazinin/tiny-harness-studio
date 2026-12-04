@@ -1,5 +1,5 @@
 /**
- * Nerd Mode (workstream E): the three-pane view, its setup column, chat column and inspector
+ * Nerd Mode: the three-pane view, its setup column, chat column and inspector
  * (execution flow, context budget, line coverage, event trace) and the citation line preview.
  *
  * Technical identifiers stay English and Latin in every language: event badges ("TURN 2"),

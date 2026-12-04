@@ -1,5 +1,5 @@
 /**
- * Top-level block splitting for per-block memoisation (spec §7 Performance, critique render#7):
+ * Top-level block splitting for per-block memoisation:
  * the prepared Markdown is cut at blank lines that CommonMark also treats as block boundaries, so
  * each block parses to the same output on its own and, while a reply streams, only the last block
  * changes and re-renders.

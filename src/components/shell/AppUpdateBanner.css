@@ -1,0 +1,51 @@
+/*
+ * "This page is out of date" banner (AppUpdateBanner.tsx), below the chat view's header and Nerd
+ * Mode's top bar. Prefix cv-. Logical properties, except the side margins: like the header, the
+ * banner clears the safe-area inset on each side, and those insets are left and right, not start
+ * and end (right in RTL as well).
+ */
+
+/* The status region: always there, empty (no height) until the app was updated. */
+.cv-update-region {
+  flex: none;
+}
+
+.cv-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-block: 8px 0;
+  margin-left: max(12px, env(safe-area-inset-left));
+  margin-right: max(12px, env(safe-area-inset-right));
+  padding-block: 8px;
+  padding-inline: 12px 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 10px;
+  background: var(--accent-dim);
+  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Next to the chat view's sidebar column, the inline-start side is away from the screen edge. */
+.cv-app--sidebar .cv-update {
+  margin-inline-start: 12px;
+}
+
+.cv-update__icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.cv-update__message {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-update__reload,
+.cv-update__close {
+  flex: none;
+}

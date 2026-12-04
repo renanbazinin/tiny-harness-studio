@@ -1,5 +1,5 @@
 /**
- * Chat header (spec §3.1, §3.2, [ux#9]): ☰ (sidebar / drawer) · model pill · spacer · New chat.
+ * Chat header: ☰ (sidebar / drawer) · model pill · spacer · New chat.
  * New chat shows only when the sidebar's own button is not on screen and the open chat is not
  * already the empty draft. No Settings / Nerd Mode buttons here (they live in the sidebar footer).
  */

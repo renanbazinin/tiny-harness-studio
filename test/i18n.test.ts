@@ -106,6 +106,7 @@ const LOAD_CODES = Object.keys({
   unreachable: true,
   "storage-full": true,
   "worker-failed": true,
+  "app-updated": true,
   unknown: true,
 } satisfies Record<LoadErrorCode, true>) as LoadErrorCode[];
 
@@ -136,6 +137,7 @@ const CHAT_CODES = Object.keys({
   "gpu-lost": true,
   "invalid-request": true,
   repetition: true,
+  "app-updated": true,
   unknown: true,
 } satisfies Record<ChatErrorCode, true>) as ChatErrorCode[];
 
@@ -164,6 +166,7 @@ const TOAST_CODES = Object.keys({
   "load-cancelled": true,
   "load-failed": true,
   "synced-from-other-tab": true,
+  "library-attached": true,
 } satisfies Record<ToastCode, true>) as ToastCode[];
 
 const FINISH_CODES = Object.keys({
@@ -329,7 +332,7 @@ describe("message catalogs", () => {
     );
   });
 
-  // Review finding: the shader-f16 error told people to pick a model "marked as compatible",
+  // The shader-f16 error used to tell people to pick a model "marked as compatible",
   // a tag the model picker never shows. It now quotes the picker's real tag.
   it("names the picker's real “not supported” tag in the shader-f16 error", () => {
     for (const locale of SUPPORTED_LOCALES) {
@@ -369,7 +372,7 @@ describe("message catalogs", () => {
     }
   });
 
-  // Review finding: "… TinyHarness Studio · 3.12.2026" in Hebrew and Arabic put the date's digits
+  // "… TinyHarness Studio · 3.12.2026" in Hebrew and Arabic used to put the date's digits
   // after a Latin word, so they joined its left-to-right run and the line came out scrambled.
   it("puts a right-to-left word right before the export date in Hebrew and Arabic", () => {
     for (const locale of ["he", "ar"] as const) {
@@ -720,7 +723,7 @@ describe("formatters", () => {
     expect(ru.relative(now - 86_400_000, now)).toBe("вчера");
   });
 
-  // Review finding: Hebrew sizes such as "1.4 GB" showed as "GB 1.4" because the number and its
+  // Hebrew sizes such as "1.4 GB" used to show as "GB 1.4" because the number and its
   // Latin unit were separate runs inside right-to-left text. Such outputs are now one isolated
   // left-to-right run, wherever they are placed.
   it("isolates Hebrew outputs that carry Latin units as one left-to-right run", () => {

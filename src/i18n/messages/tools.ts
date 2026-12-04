@@ -1,6 +1,5 @@
 /**
- * Tool steps in the thinking panel: translated tool labels and the expanded details. Owned by
- * workstream B.
+ * Tool steps in the thinking panel: translated tool labels and the expanded details.
  *
  * `tools.<toolName>` labels a finished step, `tools.live.<toolName>` the running step (also used in
  * the live panel header "{tool}… 3s"). Placeholders: `{file}` (file name, isolated), `{query}`

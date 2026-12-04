@@ -1,5 +1,5 @@
 /**
- * Empty-chat states (spec §4.1, §4.5, §4.6):
+ * Empty-chat states:
  * - no model ready (or loading / failed) → the model launcher hero (`ModelLauncher variant="hero"`);
  * - a model is ready → the greeting: "What can I help with?", the model name and four suggestion
  *   chips that fit the model, the language and the attached files, plus Attach files · Load sample files;
@@ -93,7 +93,7 @@ export type GreetingProps = {
   samplesBusy: boolean;
 };
 
-/** Ready, empty chat (spec §4.5). */
+/** Ready, empty chat. */
 export function Greeting({ modelName, chips, onPick, onAttach, onLoadSamples, samplesBusy }: GreetingProps): JSX.Element {
   const { t, rich } = useI18n();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -170,7 +170,7 @@ export type DemoIntroProps = {
   samplesBusy: boolean;
 };
 
-/** The scripted demo in an empty chat (spec §4.6; a model loading meanwhile, §4.2). */
+/** The scripted demo in an empty chat, also while a real model loads. */
 export function DemoIntro({
   chips,
   onPick,
@@ -253,7 +253,7 @@ export type LauncherHeroProps = {
   onBlur?: FocusEventHandler<HTMLDivElement>;
 };
 
-/** No model ready in an empty chat: the launcher hero (spec §4.1). */
+/** No model ready in an empty chat: the launcher hero. */
 export function LauncherHero({ studio, heroRef, onFocus, onBlur }: LauncherHeroProps): JSX.Element {
   return (
     <div ref={heroRef} className="cv-empty cv-hero" onFocus={onFocus} onBlur={onBlur}>

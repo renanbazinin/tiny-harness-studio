@@ -1,12 +1,12 @@
 /**
- * The chat screen (uiMode "minimal"; user-facing name "Chat"), spec §3–§6.
+ * The chat screen (uiMode "minimal"; user-facing name "Chat").
  *
  * Layout: conversation sidebar (a 264px column on wide screens, an overlay drawer below 900px) ·
  * header (☰ · model pill · New chat) · message list or empty state (launcher hero | greeting |
  * demo intro) · model bar (non-empty chat without a ready model) · composer · toasts.
  * Owns the shell's local UI state: drawer, library and paste dialogs, citation preview, toasts.
  *
- * Keyboard (spec §3.3): one global listener. Esc stops a reply in this chat only when nothing else
+ * Keyboard: one global listener. Esc stops a reply in this chat only when nothing else
  * handled it, no `[aria-modal="true"]` is open and focus is in the chat column (or on body).
  * Shift+Esc focuses the composer; Ctrl/Cmd+Shift+O starts a new chat. The first Tab stop is a
  * "Skip to message box" link (visible while focused) that also shows the Shift+Esc shortcut.
@@ -20,6 +20,7 @@ import { ModelBar } from "../components/model/ModelBar";
 import { focusIsLost } from "../components/model/modelHooks";
 import { ModelPickerModal } from "../components/model/ModelPickerModal";
 import { SettingsModal } from "../components/settings/SettingsModal";
+import { AppUpdateBanner } from "../components/shell/AppUpdateBanner";
 import { Composer } from "../components/shell/Composer";
 import { ConversationSidebar, SidebarDrawer } from "../components/shell/ConversationSidebar";
 import { DropOverlay, useFileDrop, usePreventFileNavigation } from "../components/shell/DropZone";
@@ -55,7 +56,7 @@ import "../components/shell/ChatLayout.css";
 
 export type ChatViewProps = { studio: StudioState };
 
-/** Below this width the sidebar becomes an overlay drawer (spec §3.1). */
+/** Below this width the sidebar becomes an overlay drawer. */
 const NARROW_QUERY = "(max-width: 899.98px)";
 
 export function ChatView({ studio }: ChatViewProps): JSX.Element {
@@ -83,7 +84,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
   const mainRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<MessageListHandle | null>(null);
 
-  // Handlers from the hook are stable (spec §5.5): safe in memoised children and effect deps.
+  // Handlers from the hook are stable: safe in memoised children and effect deps.
   const {
     selectConversation,
     newConversation,
@@ -243,7 +244,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
     if (!coarse && !isModalOpen()) focusComposer();
   }, [chatKey, coarse, focusComposer]);
 
-  // A send needed a model (spec §6.2): in an empty chat focus the launcher's main button. In a chat
+  // A send needed a model: in an empty chat focus the launcher's main button. In a chat
   // with messages the model bar focuses its own button.
   const attention = studio.modelAttention;
   const previousAttention = useRef(attention);
@@ -318,7 +319,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
   // (gone when that reply ends). Focus continues as placeLostFocus places it.
   const runChange = useRunChangeFocus(studio.isRunning, placeLostFocus);
 
-  // Global keys (spec §3.3).
+  // Global keys.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing) return;
@@ -391,7 +392,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
               : undefined
           }
           // A download started from the launcher keeps going in the demo ("Try the demo while you
-          // wait"): its progress, or its failure, replaces "Load a real model" (spec §4.2, §4.6).
+          // wait"): its progress, or its failure, replaces "Load a real model".
           realModel={demoRealModel({
             loadingPresetId: studio.loadingPresetId,
             loadProgress: studio.loadProgress,
@@ -409,7 +410,6 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
       studio.backendTab === "webgpu" ? getWebLlmPreset(studio.pillPresetId ?? studio.loadedPresetId ?? "") : undefined;
     const features = preset?.features ?? [];
     const chips = suggestionChips({
-      locale,
       thinking: studio.backendTab === "openai" ? isThinkingModelId(studio.openAiConfig.model) : features.includes("thinking"),
       multilingual: features.includes("multilingual"),
       code: features.includes("code"),
@@ -487,6 +487,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
           onOpenModelPicker={openPicker}
           onNewChat={newChat}
         />
+        <AppUpdateBanner busy={studio.isRunning} onFocusLost={placeLostFocus} />
 
         <div className="cv-body">
           {body}

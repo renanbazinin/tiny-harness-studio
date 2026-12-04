@@ -49,12 +49,14 @@ import {
   withRetry,
   type ModelRequest,
 } from "../src/harness/index.js";
+import { loadErrorAfterDownload } from "../src/hooks/studioLogic.js";
 import { chatErrorFromUnknown } from "../src/state/run.js";
 import type { Locale } from "../src/i18n/locales.js";
 import { createTranslator } from "../src/i18n/translate.js";
 import { truncateAtWord } from "../src/lib/graphemes.js";
 import { buildSampleFiles } from "../src/samples/index.js";
 import type { LoadErrorCode } from "../src/state/types.js";
+import { stubOnLine } from "./helpers/offline.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -492,6 +494,23 @@ describe("WebLLM load lifecycle", () => {
     expect(createWorker).not.toHaveBeenCalled();
   });
 
+  it("reports a runtime chunk a newer deploy removed as app-updated, from load() and from a reply that loads", async () => {
+    const failure = new TypeError(
+      "Failed to fetch dynamically imported module: https://example.test/tiny-harness-studio/assets/index-Ab12Cd.js",
+    );
+    const createWorker = vi.fn(() => new FakeWorker().asWorker());
+    const adapter = createWebLlmAdapter({ checkWebGpu: async () => GPU_F16, loadRuntime: () => Promise.reject(failure), createWorker });
+
+    const err = await rejectionOf(adapter.load());
+    expect(classifyLoadError(err)).toEqual({ code: "app-updated", detail: `TypeError: ${failure.message}` });
+    expect(createWorker).not.toHaveBeenCalled();
+    // A reply that loads the model inside the harness fails the same way. The chat error reads it as
+    // an app update, thrown as it is and as the harness's error event carries it (message and kind).
+    const replyErr = await rejectionOf(adapter.send(userRequest("hello")));
+    expect(chatErrorFromUnknown(replyErr).code).toBe("app-updated");
+    expect(chatErrorFromUnknown({ message: messageOf(replyErr), kind: undefined }).code).toBe("app-updated");
+  });
+
   it("wraps engine failures with a code, keeps web-llm's raw text, and lets the next load() retry", async () => {
     const raw =
       "ShaderF16SupportError: This model requires WebGPU extension shader-f16, which is not enabled in this browser.";
@@ -544,7 +563,36 @@ describe("classifyLoadError", () => {
       "storage-full",
     ],
     ["a failed fetch", new TypeError("Failed to fetch"), "network"],
+    ["Firefox's failed fetch", new TypeError("NetworkError when attempting to fetch resource."), "network"],
     ["being offline", new Error("net::ERR_INTERNET_DISCONNECTED"), "network"],
+    [
+      "Chrome's failed import of an app chunk",
+      new TypeError("Failed to fetch dynamically imported module: https://example.test/assets/index-Ab12Cd.js"),
+      "app-updated",
+    ],
+    [
+      "Firefox's failed import of an app chunk",
+      new TypeError("error loading dynamically imported module: https://example.test/assets/index-Ab12Cd.js"),
+      "app-updated",
+    ],
+    ["Safari's failed import of an app chunk", new TypeError("Importing a module script failed."), "app-updated"],
+    [
+      "a chunk's stylesheet that Vite could not preload",
+      new Error("Unable to preload CSS for /tiny-harness-studio/assets/katexRender-Ef56.css"),
+      "app-updated",
+    ],
+    [
+      "a failed import whose file name reads like another error",
+      new TypeError("Failed to fetch dynamically imported module: https://example.test/assets/allocation-quota-Ab12.js"),
+      "app-updated",
+    ],
+    [
+      "a failed import as the cause",
+      new Error("Could not start the engine", {
+        cause: new TypeError("Failed to fetch dynamically imported module: https://example.test/assets/index-Ab12Cd.js"),
+      }),
+      "app-updated",
+    ],
     [
       "missing WebGPU",
       new Error(
@@ -600,6 +648,68 @@ describe("classifyLoadError", () => {
     expect(new WebLlmLoadError("shader-f16-unsupported", "x").kind).toBe("invalid");
     expect(new WebLlmLoadError("out-of-memory", "x").kind).toBe("server");
     expect(new WebLlmLoadError("worker-failed", "x", { kind: "unreachable" }).kind).toBe("unreachable");
+    // Not retried: the files are gone from the server until the page reloads.
+    expect(new WebLlmLoadError("app-updated", "x").kind).toBe("invalid");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Offline: the app's own code the browser could not fetch
+// ---------------------------------------------------------------------------
+
+// A page opened online can load a downloaded model with no network, but the WebLLM runtime's chunk
+// loads only then. Browsers word a chunk they could not fetch offline as they word one a deploy
+// removed: offline it is a network failure, never "app-updated" (whose only way out, a reload,
+// would show the browser's offline page).
+describe("offline, a chunk of the app that could not be fetched", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const chunkErrors: Array<[string, unknown]> = [
+    ["Chrome's failed import", new TypeError("Failed to fetch dynamically imported module: https://example.test/assets/index-Ab12Cd.js")],
+    ["Firefox's failed import", new TypeError("error loading dynamically imported module: https://example.test/assets/index-Ab12Cd.js")],
+    ["Safari's failed import", new TypeError("Importing a module script failed.")],
+    ["a stylesheet Vite could not preload", new Error("Unable to preload CSS for /tiny-harness-studio/assets/katexRender-Ef56.css")],
+    [
+      "a failed import whose file name reads like another error",
+      new TypeError("Failed to fetch dynamically imported module: https://example.test/assets/allocation-quota-Ab12.js"),
+    ],
+    [
+      "a failed import as the cause",
+      new Error("Could not start the engine", {
+        cause: new TypeError("Failed to fetch dynamically imported module: https://example.test/assets/index-Ab12Cd.js"),
+      }),
+    ],
+  ];
+
+  it.each(chunkErrors)("is a network failure of the load: %s", (_label, err) => {
+    stubOnLine(false);
+    const coded = classifyLoadError(err);
+    expect(coded.code).toBe("network");
+    // Before any weights arrived, the app says the download server was out of reach.
+    expect(loadErrorAfterDownload(coded, 0).code).toBe("unreachable");
+    expect(loadErrorAfterDownload(coded, 31).code).toBe("network");
+  });
+
+  it("is unreachable from load() and from a reply that loads, and app-updated again online", async () => {
+    stubOnLine(false);
+    const failure = new TypeError(
+      "Failed to fetch dynamically imported module: https://example.test/tiny-harness-studio/assets/index-Ab12Cd.js",
+    );
+    const adapter = createWebLlmAdapter({ checkWebGpu: async () => GPU_F16, loadRuntime: () => Promise.reject(failure) });
+
+    const err = await rejectionOf(adapter.load());
+    const detail = `TypeError: ${failure.message}`;
+    expect(classifyLoadError(err)).toEqual({ code: "network", detail });
+    expect(loadErrorAfterDownload(classifyLoadError(err), 0)).toEqual({ code: "unreachable", detail });
+    const replyErr = await rejectionOf(adapter.send(userRequest("hello")));
+    expect(chatErrorFromUnknown(replyErr).code).toBe("unreachable");
+    expect(chatErrorFromUnknown({ message: messageOf(replyErr), kind: undefined }).code).toBe("unreachable");
+
+    // A browser that says it is online: the runtime's file is gone after a deploy.
+    stubOnLine(true);
+    expect(classifyLoadError(await rejectionOf(adapter.load())).code).toBe("app-updated");
   });
 });
 
@@ -1272,7 +1382,7 @@ describe("Instant Demo scenarios in Russian, Hebrew and Arabic", () => {
     expect(res.text).not.toContain("NVMe controller firmware stall");
   });
 
-  // Review finding: the scripted replies told people to flip "Harness ON" / the "JS Sandbox"
+  // The scripted replies used to tell people to flip "Harness ON" / the "JS Sandbox"
   // setting, controls that do not exist. They now name the real switches, from the catalogs.
   it.each(["en", "ru", "he", "ar"] as const)(
     "points to the real File harness and Calculation tool switches in %s",
@@ -1304,7 +1414,7 @@ describe("Instant Demo scenarios in Russian, Hebrew and Arabic", () => {
     },
   );
 
-  // Review finding: the first outage answer cut the precursor log line at 140 characters,
+  // The first outage answer used to cut the precursor log line at 140 characters,
   // mid-word and inside its quoted msg ("…3 consecutive interv").
   it("quotes the precursor log line whole, as code", async () => {
     const { store, ids } = await loadSampleStore();
@@ -1482,8 +1592,9 @@ describe("demo adapter loaded on demand", () => {
       return loads === 1 ? Promise.reject(failure) : Promise.resolve(createEagerDemoAdapter);
     });
     await expect(lazy.send(userRequest("hello"))).rejects.toBe(failure);
-    // The chat error path reads it like a network failure, with the raw message as the detail.
-    expect(chatErrorFromUnknown(failure)).toEqual({ code: "unreachable", detail: failure.message });
+    // The chat error path reads it as an app update (only a reload brings the chunk back), with the
+    // raw message as the detail.
+    expect(chatErrorFromUnknown(failure)).toEqual({ code: "app-updated", detail: failure.message });
     await expect(lazy.send(userRequest("hello"))).resolves.toMatchObject({ finishReason: "stop" });
     expect(loads).toBe(2);
   });

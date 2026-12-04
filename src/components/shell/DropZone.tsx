@@ -1,5 +1,5 @@
 /**
- * Drag and drop of files onto the chat column (spec §6.1): `useFileDrop` gives the handlers for the
+ * Drag and drop of files onto the chat column: `useFileDrop` gives the handlers for the
  * drop target and whether files are being dragged over it; `DropOverlay` is the "Drop files to
  * attach" cover. Only drags that carry files react (not text or links), and never while a dialog
  * is open. `usePreventFileNavigation` stops the browser from opening a file dropped elsewhere.

@@ -1,6 +1,6 @@
 /**
  * Settings dialog (src/components/settings): General, Model, Chat (+ Advanced) and Data tabs.
- * Owned by workstream C. Model rows, sizes and storage lines reuse the `model` namespace.
+ * Model rows, sizes and storage lines reuse the `model` namespace.
  *
  * Placeholders: {size} a size from `fmt.bytes` / a token count from `common.tokens`;
  * {value} an already formatted option label; {count} a number of chats (plural messages).

@@ -1,8 +1,8 @@
 /**
- * The metrics grid of a reply (spec §5.3): time to first token, speed, tokens (reported vs "~"),
+ * The metrics grid of a reply: time to first token, speed, tokens (reported vs "~"),
  * context used, turns, requests, model, outcome. Shown in the expanded thinking panel, or in the
  * message's info popover when there is no panel. Every estimate starts with "~" and says
- * "estimated" in its tooltip; WebLLM's input tokens are never shown as the context size (render#9).
+ * "estimated" in its tooltip; WebLLM's input tokens are never shown as the context size.
  */
 import type { JSX } from "react";
 import { Ltr, useI18n, type Formatters, type Translator } from "../../i18n";

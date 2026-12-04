@@ -32,7 +32,7 @@ export type PresetChoicesProps = {
 };
 
 /**
- * Model choices as a radio group (spec §4.1, [ux#11]): name, "Recommended for this device", role
+ * Model choices as a radio group: name, "Recommended for this device", role
  * line, feature tags, download size (or "Downloaded" / "412 MB of 1.4 GB saved · Resume"), and a
  * plain fit label with the GPU memory in a tooltip. Selecting only highlights; the launcher's
  * primary button commits. Roving tabindex: arrows move and select (Left / Right follow the visual
@@ -59,7 +59,7 @@ export function PresetChoices({
     const availability = presetAvailability(preset, support);
     return !availability.ok && availability.reason !== "checking";
   };
-  // The GPU adapter name only as a tooltip on the recommendation ([ux#9]).
+  // The GPU adapter name only as a tooltip on the recommendation.
   const gpuName = support?.supported ? support.adapterName?.trim() : undefined;
   const enabled = presets.filter((p) => !disabledOf(p));
   const selectedHere = enabled.some((p) => p.id === selectedId);

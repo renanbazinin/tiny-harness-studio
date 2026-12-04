@@ -76,7 +76,8 @@
  * model.css, shell/*.css, …) are imported by their components.
  *
  * Logical properties only, so layouts mirror in right-to-left pages; a horizontal transform uses
- * var(--dir-sign). Motion stays within 120–180 ms and the reduced-motion rule below shortens it.
+ * var(--dir-sign). Padding by the safe-area insets, which are left and right, uses left and right.
+ * Motion stays within 120–180 ms and the reduced-motion rule below shortens it.
  */
 
 /* ==========================================================================
@@ -485,7 +486,7 @@ html {
 }
 
 /*
- * Toast stack (spec §6.5): bottom centre, clear of the chat pane's composer (one line high), above
+ * Toast stack: bottom centre, clear of the chat pane's composer (one line high), above
  * dialogs. The stack itself is shell/Toasts.css.
  */
 .nerd-toasts {
@@ -512,6 +513,12 @@ html {
 
 /* ---------------------------------------------------------------- Top bar */
 
+/*
+ * The shell runs under the notch and the rounded corners of a phone in landscape (viewport-fit=cover):
+ * the top bar, the pane switcher and the panes clear the safe-area inset on each side, keeping their
+ * own spacing where there is none. The insets are left and right, not start and end, so these
+ * properties are too: each side takes its own inset in RTL as well.
+ */
 .nerd-topbar {
   display: flex;
   flex-shrink: 0;
@@ -519,7 +526,8 @@ html {
   gap: 8px;
   min-block-size: 52px;
   padding-block: 8px;
-  padding-inline: 12px;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
   border-block-end: 1px solid var(--line);
   background: var(--surface-1);
 }
@@ -642,11 +650,15 @@ html {
   min-block-size: 0;
 }
 
+/* Side insets: see .nerd-topbar. On the panes, not the grid, so the setup pane, which scrolls
+   itself, still scrolls from a swipe at the screen edge. */
 .nerd-pane {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
   min-block-size: 0;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   overflow: hidden;
   border-inline-end: 1px solid var(--line);
 }
@@ -2378,7 +2390,8 @@ html {
     display: grid;
     flex-shrink: 0;
     margin-block: 8px 0;
-    margin-inline: 12px;
+    margin-left: max(12px, env(safe-area-inset-left));
+    margin-right: max(12px, env(safe-area-inset-right));
   }
 
   .nerd-grid {
@@ -2405,7 +2418,8 @@ html {
 @media (max-width: 599.98px) {
   .nerd-topbar {
     gap: 6px;
-    padding-inline: 8px;
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
   }
 
   .nerd-topbar__product {

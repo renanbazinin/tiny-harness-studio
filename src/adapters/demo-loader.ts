@@ -10,6 +10,7 @@
 import { until } from "../harness/errors.js";
 import type { ModelAdapter, ModelCapabilities } from "../harness/types.js";
 import type { Locale } from "../i18n/locales.js";
+import { importAppChunk } from "../lib/appUpdate.js";
 
 /** Options for `createDemoHarnessAdapter`. */
 export type DemoAdapterOptions = {
@@ -49,11 +50,12 @@ let loading: Promise<DemoAdapterFactory> | null = null;
 
 /**
  * Load the demo's code once and share it. A failed load is forgotten, so the next call tries again
- * (the network may be back, or the page reloaded onto a new build).
+ * (the network may be back, or the page reloaded onto a new build). A failure because a newer build
+ * replaced the chunk marks the page out of date (`importAppChunk`), so the UI offers a reload.
  */
 export function loadDemoAdapterFactory(): Promise<DemoAdapterFactory> {
   if (loading) return loading;
-  const attempt = import("./demo.js").then((mod) => mod.createDemoHarnessAdapter);
+  const attempt = importAppChunk(() => import("./demo.js")).then((mod) => mod.createDemoHarnessAdapter);
   loading = attempt;
   attempt.catch(() => {
     if (loading === attempt) loading = null;

@@ -11,7 +11,7 @@ import "../ui/ui.css";
 import "./model.css";
 
 /**
- * Header pill (spec §3.1): status dot + the current model; opens the model picker.
+ * Header pill: status dot + the current model; opens the model picker.
  * none → grey "Choose model" · loading → amber pulsing "Gemma 2 2B · 34%" · ready → green name ·
  * unverified (server not tested) → amber name, "Not tested yet" · error → red "Load failed" ·
  * demo → blue "Demo" ("Demo · Gemma 2 2B 34%", pulsing, while a model loads in the background).

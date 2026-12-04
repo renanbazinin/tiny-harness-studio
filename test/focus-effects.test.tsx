@@ -1,5 +1,5 @@
 /**
- * Where keyboard focus goes when the control that had it goes away (spec §3.3: focus is never
+ * Where keyboard focus goes when the control that had it goes away (focus is never
  * dropped to the page), rendered with react-dom/client into the fake DOM of test/helpers/fakeDom.ts:
  * focus() does nothing on disabled, hidden or non-focusable elements, focus falls back to <body>
  * when the focused element is removed or disabled, and focusin / focusout reach React's onFocus /

@@ -26,7 +26,7 @@ The developer view. Open it from the sidebar footer, from Settings → Advanced,
 
 ## Models
 
-1. **First visit:** the launcher suggests three models: **Gemma 2 2B** (best for Hebrew and English), **Qwen 3.5 2B** (shows its thinking) and **Qwen 3.5 0.8B** (lightest, for older laptops and phones). A GPU check marks the one *recommended for this device*. **Download & start** downloads the model once into browser storage. **All models** lists the other presets.
+1. **First visit:** the launcher suggests three models: **Gemma 2 2B** (an all-rounder that works best in English), **Qwen 3.5 2B** (shows its thinking) and **Qwen 3.5 0.8B** (lightest, for older laptops and phones). A GPU check marks the one *recommended for this device*. **Download & start** downloads the model once into browser storage. **All models** lists the other presets.
 2. **Return visits** start from the device: **Continue with Gemma 2 2B**, or automatically when *Load the last model at startup* is on.
 3. **While a model loads** you can type and send. The message waits and goes out when the model is ready (cancel it in the composer). Stopping a download keeps the parts already downloaded.
 4. **The model pill** in the header opens the model picker:
@@ -45,6 +45,7 @@ English, Russian (Русский), Hebrew (עברית) and Arabic (العربي�
 - Hebrew and Arabic mirror the whole layout. Messages, file names and code keep their own direction: a Hebrew question in the English UI reads right to left, and an English answer in the Arabic UI reads left to right.
 - Numbers, sizes, durations and dates follow the language. Arabic uses Latin digits.
 - Suggested prompts are written in the UI language, and the model replies in the language you write in.
+- The browser models are small and trained mostly on English. They are weak in Hebrew: expect mistakes and awkward wording. For Hebrew, a larger model under **Server or API** works better.
 
 ## Keyboard shortcuts
 

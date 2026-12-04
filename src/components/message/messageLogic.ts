@@ -1,5 +1,5 @@
 /**
- * Pure helpers behind MessageItem (spec §5.1–5.3): error callout content, footer metadata, the
+ * Pure helpers behind MessageItem: error callout content, footer metadata, the
  * "answer is visible" rule, the empty-answer state, what the inline editor does with a send result
  * and its keys, and the status a finished reply announces. No React, no DOM, no clock.
  */
@@ -11,7 +11,7 @@ import { composerKeyAction, type ComposerKeyEvent } from "../shell/logic";
 
 /**
  * `answerVisible` for the thinking panel: the message shows non-whitespace answer text and no
- * tool is running (render#3: text written before a tool call is moved out of the answer).
+ * tool is running (text written before a tool call is moved out of the answer).
  */
 export function isAnswerVisible(answerText: string, toolRunning: boolean): boolean {
   return !toolRunning && answerText.trim() !== "";
@@ -27,8 +27,11 @@ export type ErrorView = {
   /** Raw English detail for the "Details" disclosure. */
   detail?: string;
   tone: ErrorTone;
-  /** Label of the action button (both call `onRegenerate`). */
-  action: "retry" | "regenerate";
+  /**
+   * The action button. "retry" and "regenerate" are labels (both call `onRegenerate`); "reload"
+   * (the app was updated) reloads the page while it is out of date, see ErrorCallout.
+   */
+  action: "retry" | "regenerate" | "reload";
 };
 
 const NEUTRAL_CODES: ReadonlySet<ChatErrorCode> = new Set(["stopped-before-answer"]);
@@ -49,7 +52,7 @@ export function errorViewOf(message: Pick<ChatUiMessage, "role" | "errorCode" | 
     ...(message.errorParams ? { params: message.errorParams } : {}),
     ...(detail ? { detail } : {}),
     tone: NEUTRAL_CODES.has(code) ? "neutral" : WARN_CODES.has(code) ? "warn" : "error",
-    action: REGENERATE_CODES.has(code) ? "regenerate" : "retry",
+    action: code === "app-updated" ? "reload" : REGENERATE_CODES.has(code) ? "regenerate" : "retry",
   };
 }
 
@@ -135,7 +138,7 @@ export type EditSubmitOutcome = {
 };
 
 /**
- * Edit → Send outcome (spec §5.1, §6.2). Only a started reply ("sent") or a taken edit ("queued")
+ * Edit → Send outcome. Only a started reply ("sent") or a taken edit ("queued")
  * closes the editor with the new text; "needs-model" keeps it open with its text and a hint (the
  * hook already asked for a model), "busy" keeps it open as it is. "empty" (the message no longer
  * exists) and a handler that returns nothing close it, as before.
@@ -157,7 +160,7 @@ export function editSubmitOutcome(result: SendResult | void): EditSubmitOutcome 
 export type EditorKeyAction = "send" | "cancel" | "default";
 
 /**
- * Keys of the inline editor: Esc cancels; Enter follows the composer (spec §6.1) — sends on fine
+ * Keys of the inline editor: Esc cancels; Enter follows the composer — sends on fine
  * pointers, Shift/Alt+Enter add a line, Ctrl/Cmd+Enter always sends, plain Enter adds a line on
  * touch screens. Neither key acts while an IME composition is open, including Safari's
  * composition-ending keydown (isComposing false, keyCode 229).

@@ -35,7 +35,7 @@ import { OtherTabConfirm, OtherTabNote } from "./OtherTabNote";
 import "./model.css";
 
 /**
- * Bar above the composer in a non-empty chat while no model is ready (spec §4.7, [ux#1]):
+ * Bar above the composer in a non-empty chat while no model is ready:
  * "Continue with Gemma 2 2B · on this device [Start]" (or "Start & send" with a draft), else
  * "No model loaded [Choose model]"; compact progress with Cancel while loading (also while the
  * demo answers meanwhile); the error with Try again / Back to … / Details after a failure. Pulses

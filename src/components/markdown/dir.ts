@@ -1,5 +1,5 @@
 /**
- * Text direction for Markdown (spec §7 RTL, critique render#12): the direction of the first strong
+ * Text direction for Markdown: the direction of the first strong
  * character, skipping code, math, citation chips and the caret. Used for the explicit `dir` of
  * lists, tables and block quotes (whose items would otherwise each pick their own side), for the
  * `dir="auto"` decision on paragraphs, headings and cells, and for plain-text fallbacks.

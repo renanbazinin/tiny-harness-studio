@@ -13,6 +13,8 @@
  * prompt when the backend changes, the failed preset, the code of a fetch failure before or after
  * weights arrived, what a shader-f16 failure teaches, another tab's load, the report of files that
  * could not be added, the Think setting while a reply runs, and the demo's code loaded on demand.
+ * Code a newer deploy removed (the engine's, the demo's) marks the page out of date, but not code
+ * the browser could not fetch offline; the flag is page-wide, so it is reset after every test.
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +30,8 @@ import {
 } from "../src/hooks/studioLogic";
 import { ModelRequestError } from "../src/harness";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
+import { isAppUpdated, resetAppUpdate } from "../src/lib/appUpdate";
+import { stubOnLine } from "./helpers/offline";
 
 const lab = vi.hoisted(() => {
   type Gate = { promise: Promise<void>; open: () => void };
@@ -332,6 +336,7 @@ afterEach(async () => {
     app.root.unmount();
     await sleep(20);
   }
+  resetAppUpdate();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -783,8 +788,8 @@ describe("a queued prompt when the backend changes", () => {
     return { loading };
   }
 
-  // Review finding: the prompt only fires on the backend it waits for, so after a switch to a server
-  // it stalled with no way to send it, and fired out of order once WebGPU was chosen again.
+  // The prompt only fires on the backend it waits for, so after a switch to a server
+  // it used to stall with no way to send it, and fire out of order once WebGPU was chosen again.
   it("goes back to its draft on a switch to a server, and never fires later", async () => {
     const app = await mount();
     const { loading } = await queueDuringLoad(app, "hello");
@@ -905,8 +910,36 @@ describe("a failed load", () => {
     expect(app.studio().failedPresetId).toBe(OTHER);
   }, SLOW);
 
-  // Review finding: the shader-f16 error sends people to a model without the "Not supported on this
-  // GPU" tag, but when the WebGPU check had not reported the missing feature no preset carried it.
+  // After a deploy the engine's code is gone from the server: no load works until the page reloads.
+  // Not "unreachable" (no weights arrived either), whose advice is to check the connection.
+  it("calls the engine's code missing after a deploy 'app-updated' and marks the page out of date", async () => {
+    const app = await mount();
+    const failure = "Failed to fetch dynamically imported module: http://localhost/assets/index-x.js";
+    lab.state.loadError = () => new TypeError(failure);
+    expect(isAppUpdated()).toBe(false);
+    await expect(app.studio().handleLoadWebLlm(OTHER)).resolves.toBe("error");
+    await waitUntil(() => expect(app.studio().webLlmError).toEqual({ code: "app-updated", detail: `TypeError: ${failure}` }));
+    expect(app.studio().failedPresetId).toBe(OTHER);
+    expect(isAppUpdated()).toBe(true);
+    // The toast carries the code, so it can offer Reload page instead of another model.
+    expect(app.studio().toasts.at(-1)).toMatchObject({ code: "load-failed", params: { code: "app-updated" } });
+  }, SLOW);
+
+  // Offline, browsers word a chunk they could not fetch the same way: the network is to blame, and a
+  // reload would only show the browser's offline page. Nothing was downloaded: "unreachable".
+  it("calls the engine's code that could not be fetched offline 'unreachable', and the page stays up to date", async () => {
+    const app = await mount();
+    const failure = "Failed to fetch dynamically imported module: http://localhost/assets/index-x.js";
+    lab.state.loadError = () => new TypeError(failure);
+    stubOnLine(false);
+    await expect(app.studio().handleLoadWebLlm(OTHER)).resolves.toBe("error");
+    await waitUntil(() => expect(app.studio().webLlmError).toEqual({ code: "unreachable", detail: `TypeError: ${failure}` }));
+    expect(app.studio().toasts.at(-1)).toMatchObject({ code: "load-failed", params: { code: "unreachable" } });
+    expect(isAppUpdated()).toBe(false);
+  }, SLOW);
+
+  // The shader-f16 error sends people to a model without the "Not supported on this GPU" tag, but
+  // no preset used to carry that tag when the WebGPU check had not reported the missing feature.
   it("learns from a shader-f16 failure that the GPU has no f16 shaders, so the next load uses FP32", async () => {
     const app = await mount();
     await waitUntil(() => expect(app.studio().webGpuSupport).toEqual({ supported: true, hasShaderF16: true }));
@@ -1080,15 +1113,18 @@ describe("the demo's code, loaded on demand", () => {
     const answered = app.studio().messages.at(-1);
     expect(answered?.errorCode).toBeUndefined();
     expect(answered?.text).toContain("**Instant Demo**");
+    expect(isAppUpdated()).toBe(false);
 
-    // The code fails to load: the reply ends with the usual chat error, the raw message as its detail.
+    // The code fails to load (a newer deploy removed its chunk): the reply ends with the chat error
+    // that asks for a reload, the raw message as its detail, and the page is marked out of date.
     const failure = "Failed to fetch dynamically imported module: http://localhost/assets/demo-x.js";
     lab.state.demoLoad = () => Promise.reject(new TypeError(failure));
     expect(app.studio().handleSend("hello again")).toBe("sent");
     await waitForIdle(app);
     const failed = app.studio().messages.at(-1);
-    expect(failed).toMatchObject({ role: "assistant", errorCode: "unreachable", error: failure });
+    expect(failed).toMatchObject({ role: "assistant", errorCode: "app-updated", error: failure });
     expect(failed?.streaming).toBeFalsy();
+    expect(isAppUpdated()).toBe(true);
 
     // Trying again loads the code again.
     lab.state.demoLoad = null;
@@ -1097,5 +1133,18 @@ describe("the demo's code, loaded on demand", () => {
     const retried = app.studio().messages.at(-1);
     expect(retried?.errorCode).toBeUndefined();
     expect(retried?.text).toContain("**Instant Demo**");
+  }, SLOW);
+
+  it("offline, a reply whose code could not be fetched fails as 'unreachable', and the page stays up to date", async () => {
+    const app = await mount();
+    // Safari's words, without the "fetch" that makes a TypeError a network failure otherwise.
+    const failure = "Importing a module script failed.";
+    lab.state.demoLoad = () => Promise.reject(new TypeError(failure));
+    stubOnLine(false);
+    app.studio().setBackendTab("demo");
+    expect(app.studio().handleSend("hello demo")).toBe("sent");
+    await waitForIdle(app);
+    expect(app.studio().messages.at(-1)).toMatchObject({ role: "assistant", errorCode: "unreachable", error: failure });
+    expect(isAppUpdated()).toBe(false);
   }, SLOW);
 });

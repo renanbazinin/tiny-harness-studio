@@ -1,4 +1,4 @@
-/* Composer (spec §6.1, §6.2). Prefix cv-. Logical properties only; motion ≤ 180 ms. */
+/* Composer. Prefix cv-. Logical properties only; motion ≤ 180 ms. */
 
 .cv-composer-wrap {
   display: flex;
@@ -400,7 +400,7 @@
   }
 
   /* Text actions in the notices and chips ("View", "Cancel", "Attach as a file instead"): a 40px
-     tall target (spec §8). The negative margins let it overhang the pill's padding, so the pill
+     tall target. The negative margins let it overhang the pill's padding, so the pill
      itself grows only a little. */
   .cv-notice .cv-link,
   .cv-queued .cv-link,

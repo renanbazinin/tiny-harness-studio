@@ -1,5 +1,5 @@
 /**
- * The "thinking bubble" (spec §5.3–5.4): a quiet collapsible header with the live status or a
+ * The "thinking bubble": a quiet collapsible header with the live status or a
  * one-line summary, and a timeline of reasoning, tool calls, narration and notices with the
  * reply's metrics underneath. Open / closed behaviour is the pure state machine in
  * thinkingPanelState.ts; live counters are leaf <LiveTimer>s.
@@ -213,7 +213,7 @@ function NoticeStepImpl({ step }: { step: NoticeStep }): JSX.Element {
 
 const NoticeStepItem = memo(NoticeStepImpl);
 
-/** React keys: ActivityStep.id only (state#11); a repeated id (corrupt data) gets its index appended. */
+/** React keys: ActivityStep.id only; a repeated id (corrupt data) gets its index appended. */
 function stepKeys(steps: ActivityStep[]): string[] {
   const seen = new Set<string>();
   return steps.map((step, index) => {

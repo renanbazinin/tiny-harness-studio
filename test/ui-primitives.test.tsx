@@ -494,7 +494,7 @@ describe("cx", () => {
 });
 
 describe("i18n wiring", () => {
-  it("registers the ui namespace and the workstream namespaces", () => {
+  it("registers the ui namespace and the feature namespaces", () => {
     const names = Object.keys(NAMESPACES);
     for (const name of ["ui", "markdown", "message", "thinking", "tools", "model", "settings", "chat", "composer", "sidebar", "nerd"]) {
       expect(names).toContain(name);
@@ -539,7 +539,7 @@ describe("ui.css colors", () => {
     return (light! + 0.05) / (dark! + 0.05);
   };
 
-  // Review finding: var(--rose) text on the focused item's --surface-3 was 4.28:1.
+  // var(--rose) text on the focused item's --surface-3 used to be 4.28:1.
   it("keeps danger menu items at WCAG AA contrast on the menu and on the focused item", () => {
     const start = uiCss.indexOf(".ui-menu__item--danger,");
     expect(start).toBeGreaterThanOrEqual(0);

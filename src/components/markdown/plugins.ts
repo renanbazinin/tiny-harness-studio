@@ -1,5 +1,5 @@
 /**
- * remark (mdast) and rehype (hast) plugins of the Markdown pipeline (spec §7):
+ * remark (mdast) and rehype (hast) plugins of the Markdown pipeline:
  *
  *   remarkHtmlBreaks     `<br>` written as raw HTML (common in table cells) → a line break
  *   remarkCitationChips  citation markers → `span.md-cite-marker[data-cite]` (rendered as chips);
@@ -44,7 +44,7 @@ export function remarkHtmlBreaks() {
 }
 
 /**
- * Raw HTML is never rendered (spec §7 Safety): every remaining `html` node becomes plain text, in a
+ * Raw HTML is never rendered: every remaining `html` node becomes plain text, in a
  * paragraph when it stands on its own line, so it is escaped, wraps and gets a direction like prose.
  * Runs after `remarkHtmlBreaks` and `remarkCitationChips` (which restores citation text inside it).
  */

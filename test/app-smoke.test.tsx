@@ -89,7 +89,7 @@ const toastsB: StudioState = mockStudioState({
   ],
 });
 
-/** Sending needed a model: the launcher / model bar pulse and take focus (spec §6.2). */
+/** Sending needed a model: the launcher / model bar pulse and take focus. */
 const needsModel: StudioState = mockStudioState({
   ...mockModelFields({ backendTab: "webgpu", lastLoadedPresetId: GEMMA_2B }),
   ...mockConversationFields([MOCK_CONVERSATIONS.outage], MOCK_CONVERSATIONS.outage.id),

@@ -1,7 +1,7 @@
 /**
  * Arrow-key navigation for horizontal roving-tabindex widgets (tabs, segmented controls, radio
  * cards laid out in a row). Arrow keys follow the visual direction: in a right-to-left page
- * ArrowLeft moves to the next item (spec §2 rule 9).
+ * ArrowLeft moves to the next item.
  */
 
 /**

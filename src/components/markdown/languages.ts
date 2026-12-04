@@ -1,5 +1,5 @@
 /**
- * Fence languages → highlight.js grammars (critique render MISSING IDEA 9). This map lives in the
+ * Fence languages → highlight.js grammars. This map lives in the
  * main chunk so the pipeline can decide whether to load the highlighter at all; the grammars
  * themselves are in the lazy `highlight.ts` chunk. `plaintext` means "known, nothing to colour".
  */

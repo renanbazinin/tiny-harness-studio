@@ -1,5 +1,6 @@
 /**
- * App-shell messages: the error-boundary fallback, model labels the state hook builds
+ * App-shell messages: the error-boundary fallback, the banner shown when this page is out of date
+ * because the app was updated (`app.update.banner`), model labels the state hook builds
  * (`modelShortLabel`, `activeModelLabel`, the label stored in a reply's metrics), the words
  * `conversationToMarkdown` uses for export / download, per-chat file actions and the
  * "send when ready" queue, and the browser tab title (`app.documentTitle`, set by src/App.tsx; RTL
@@ -20,6 +21,7 @@ export const app = defineMessages({
     "app.error.title": "Something went wrong",
     "app.error.body": "This part of the app stopped working. Try again — if it keeps happening, reload the page.",
     "app.error.tryAgain": "Try again",
+    "app.update.banner": "This page is out of date: the app was updated.",
     "app.model.demo": "Demo",
     "app.model.demoLong": "Scripted demo",
     "app.model.none": "No model",
@@ -45,6 +47,7 @@ export const app = defineMessages({
     "app.error.title": "Что-то пошло не так",
     "app.error.body": "Эта часть приложения перестала работать. Попробуйте ещё раз, а если ошибка повторится, перезагрузите страницу.",
     "app.error.tryAgain": "Попробовать снова",
+    "app.update.banner": "Эта страница устарела: приложение обновилось.",
     "app.model.demo": "Демо",
     "app.model.demoLong": "Демо по сценарию",
     "app.model.none": "Нет модели",
@@ -68,8 +71,9 @@ export const app = defineMessages({
   },
   he: {
     "app.error.title": "משהו השתבש",
-    "app.error.body": "החלק הזה של האפליקציה הפסיק לעבוד. אפשר לנסות שוב, ואם זה חוזר על עצמו – לטעון מחדש את הדף.",
+    "app.error.body": "החלק הזה של האפליקציה הפסיק לעבוד. אפשר לנסות שוב, ואם זה חוזר על עצמו – לרענן את הדף.",
     "app.error.tryAgain": "לנסות שוב",
+    "app.update.banner": "הדף הזה לא מעודכן: האפליקציה עודכנה.",
     "app.model.demo": "הדגמה",
     "app.model.demoLong": "הדגמה מתוסרטת",
     "app.model.none": "אין מודל",
@@ -95,6 +99,7 @@ export const app = defineMessages({
     "app.error.title": "حدث خطأ ما",
     "app.error.body": "توقف هذا الجزء من التطبيق عن العمل. حاول مجددًا، وإذا تكرر الأمر فأعد تحميل الصفحة.",
     "app.error.tryAgain": "إعادة المحاولة",
+    "app.update.banner": "هذه الصفحة قديمة: تم تحديث التطبيق.",
     "app.model.demo": "عرض توضيحي",
     "app.model.demoLong": "عرض توضيحي مُعدّ مسبقًا",
     "app.model.none": "لا يوجد نموذج",

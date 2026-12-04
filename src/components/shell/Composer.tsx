@@ -1,5 +1,5 @@
 /**
- * Message composer (spec §6.1, §6.2, §3.2, [ux#7], [ux#9], [ux#10], [ux#13]).
+ * Message composer.
  *
  * - Autosizing textarea (1–10 rows); its direction follows the typed text and is the UI direction
  *   while there is none (so he/ar placeholders read right to left); Enter sends on fine pointers, Shift+Enter is a
@@ -175,7 +175,7 @@ export function Composer({
   const formRef = useRef<HTMLFormElement | null>(null);
   const filesRef = useRef<HTMLUListElement | null>(null);
 
-  // Send when ready: a message typed with no model goes out once a model starts (spec §6.2).
+  // Send when ready: a message typed with no model goes out once a model starts.
   useEffect(() => {
     if (!armed) return;
     const decision = autoSendDecision({ armed, chatKey, inputText, modelStatus, place });

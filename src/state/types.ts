@@ -132,6 +132,12 @@ export type LoadErrorCode =
   | "unreachable"
   | "storage-full"
   | "worker-failed"
+  /**
+   * The app's own code for loading models could not be fetched: a newer version was deployed since
+   * this page opened, and the old files are gone. Trying again in this page fails again; reloading
+   * the page helps (see src/lib/appUpdate.ts).
+   */
+  | "app-updated"
   | "unknown";
 
 /** Why testing / connecting to an OpenAI-compatible server failed. */
@@ -168,6 +174,8 @@ export type ChatErrorCode =
   | "gpu-lost"
   | "invalid-request"
   | "repetition"
+  /** The app's own code could not be fetched (a newer version was deployed): reload the page. */
+  | "app-updated"
   | "unknown";
 
 /** Harness / run notices shown inside the activity timeline. */
@@ -215,10 +223,12 @@ export type ToastCode =
   /** Saving failed even after trimming. */
   | "storage-full"
   | "load-cancelled"
-  /** params: { model } */
+  /** params: { model, code } — code is the load's LoadErrorCode ("app-updated": the toast offers Reload page). */
   | "load-failed"
   /** Another tab changed the chat list. */
-  | "synced-from-other-tab";
+  | "synced-from-other-tab"
+  /** params: { count } — the files the previous version left in the library went to the new chat (once). */
+  | "library-attached";
 
 export type StudioToast = {
   id: string;

@@ -18,7 +18,7 @@ export type DownloadedModelsProps = {
 };
 
 /**
- * Downloaded-model management (spec §4.8, [ux MISSING 4, 5]): each downloaded (or partly
+ * Downloaded-model management: each downloaded (or partly
  * downloaded) listed model with its size and Remove (asks first; disabled for the model that is
  * loading or loaded), plus the browser storage in use. Announces removals politely. Focus stays on
  * the confirming Remove while the model is removed; when its row goes, focus that went down with it

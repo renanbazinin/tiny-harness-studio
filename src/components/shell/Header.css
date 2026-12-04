@@ -1,4 +1,4 @@
-/* Chat header. Prefix cv-. Logical properties only. */
+/* Chat header. Prefix cv-. Logical properties, except the side padding (see .cv-header). */
 
 .cv-header {
   display: flex;
@@ -7,9 +7,21 @@
   flex: none;
   min-block-size: 52px;
   padding-block: 8px;
-  padding-inline: 10px;
+  /*
+   * The page runs under the notch and the rounded corners of a phone in landscape (viewport-fit=cover),
+   * so each side clears the safe-area inset on its side, keeping 10px where there is none. The insets
+   * are left and right, not start and end, so these properties are too, and each side gets its own
+   * inset in RTL as well.
+   */
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
   padding-block-start: max(8px, env(safe-area-inset-top));
   color: var(--ink-2);
+}
+
+/* Next to the sidebar column, the inline-start side is away from the screen edge: no inset there. */
+.cv-app--sidebar .cv-header {
+  padding-inline-start: 10px;
 }
 
 .cv-header__pill {
@@ -25,6 +37,11 @@
 @media (pointer: coarse) {
   .cv-header {
     gap: 4px;
-    padding-inline: 6px;
+    padding-left: max(6px, env(safe-area-inset-left));
+    padding-right: max(6px, env(safe-area-inset-right));
+  }
+
+  .cv-app--sidebar .cv-header {
+    padding-inline-start: 6px;
   }
 }

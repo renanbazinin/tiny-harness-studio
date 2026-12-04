@@ -1,5 +1,5 @@
 /**
- * Lazy chunk: highlight.js core with the curated grammars (critique render MISSING IDEA 9). Only
+ * Lazy chunk: highlight.js core with the curated grammars. Only
  * `highlightCode` output may be inserted as HTML; it is produced by highlight.js, which escapes the
  * code. `ignoreIllegals` is on and `highlightAuto` is never used.
  */

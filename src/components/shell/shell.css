@@ -1,11 +1,12 @@
 /*
- * Shared pieces of the chat shell (spec §8): text buttons and inline links. Prefix cv-.
- * Logical properties only; motion ≤ 180 ms (the global reduced-motion rule shortens it).
+ * Shared pieces of the chat shell: the muted text colour, text buttons, the chat column's scroller and
+ * inline links. Prefix cv-. Logical properties, except the scroller's side padding (see .cv-scroll);
+ * motion ≤ 180 ms (the global reduced-motion rule shortens it).
  */
 
 :root {
   /*
-   * Muted text of the shell: ~6:1 or better on every surface (spec §8 asks ≥ 4.5:1). --ink-3
+   * Muted text of the shell: ~6:1 or better on every surface (text needs at least 4.5:1). --ink-3
    * (4.7:1 to 5.8:1) is used for icons, borders, placeholders and disabled controls.
    */
   --cv-ink-muted: color-mix(in srgb, var(--ink-2) 55%, var(--ink-3));
@@ -115,14 +116,27 @@
   font-size: 12.5px;
 }
 
-/* The chat column's scroller (message list and empty states). */
+/*
+ * The chat column's scroller (message list and empty states). On a phone in landscape the page runs
+ * under the notch and the rounded corners (viewport-fit=cover): the scroller pads itself clear of the
+ * safe-area inset on each side, rather than the column around it, so a swipe at the screen edge still
+ * scrolls. The messages and empty states keep their own spacing inside it. The insets are left and
+ * right, not start and end, so these properties are too, in RTL as well.
+ */
 .cv-scroll {
   flex: 1 1 auto;
   min-block-size: 0;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable;
+}
+
+/* Next to the sidebar column, the inline-start side is away from the screen edge: no inset there. */
+.cv-app--sidebar .cv-scroll {
+  padding-inline-start: 0;
 }
 
 /* A quiet text action inside a sentence or notice ("View", "Cancel"). */

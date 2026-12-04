@@ -1,9 +1,10 @@
 /**
  * Pure helpers behind `useStudioState`: backend / readiness rules, OpenAI connection checks, toast
- * queue, conversation summaries, per-chat files and drafts, event cleaning for the visualizer, the
- * WebLLM crash guard (a crashed load and its preset, other tabs' loads) and auto-load decision, and
- * why a file could not be added. No React, no storage, no clock: time and ids come in as arguments,
- * inputs are never mutated, and unchanged inputs keep their identity where noted.
+ * queue, conversation summaries, per-chat files (and the previous version's library) and drafts,
+ * event cleaning for the visualizer, the WebLLM crash guard (a crashed load and its preset, other
+ * tabs' loads) and auto-load decision, and why a file could not be added. No React, no storage, no
+ * clock: time and ids come in as arguments, inputs are never mutated, and unchanged inputs keep
+ * their identity where noted.
  */
 import { OPENAI_PROVIDER_PRESETS, type OpenAiModelListResult } from "../adapters/openai";
 import {
@@ -556,6 +557,49 @@ export function clearConversationDocuments(list: readonly Conversation[]): Conve
   return changed ? next : (list as Conversation[]);
 }
 
+/** Inputs of {@link libraryCarryover}. */
+export type LibraryCarryoverInput = {
+  /** The carry-over has ended: its flag is stored. Null when localStorage cannot be read. */
+  ended: boolean | null;
+  /** The library as loaded from browser storage at startup, without files deleted since. */
+  libraryIds: readonly string[];
+  /** The demo's sample files (the demo adds them to the library when it starts). */
+  sampleIds: readonly string[];
+  /** Chats stored at startup, counting any the storage migration had to drop. */
+  savedChats: number;
+  /** Chats there are now, counting any started or synced from another tab since startup. */
+  chats: number;
+  /** The scripted demo is on: the new-chat draft holds, or is about to get, its sample files. */
+  demo: boolean;
+};
+
+/**
+ * The library files to attach to the new-chat draft when the library has loaded at startup. The
+ * previous version sent every library file with every question and saved no chats. This one sends
+ * only the files attached to a chat, and a new chat starts with none, so the files that version left
+ * would sit unused. They go to the new-chat draft at each start until this browser has a chat; a
+ * flag in localStorage then ends it for good. Returns:
+ * - null: change nothing, not even the flag. The flag is stored already; localStorage cannot be read
+ *   (it could keep neither the flag nor a chat, so every start would attach the files again); or
+ *   the demo is on while there are files to carry. The demo's draft is for its sample files alone:
+ *   the hook decides again when the demo ends, else the next start (which never restores the demo)
+ *   does. A chat asked in the demo is a chat like any other and ends the carry-over.
+ * - []: store the flag, attach nothing: nothing is left to carry. A chat exists or existed (stored
+ *   at startup, dropped by the storage migration, or started or synced since), or the library holds
+ *   none of the user's files (a new user: a file added later stays in the chat it was added to).
+ * - ids: attach these files and say so, but leave the flag: drafts are not saved, so a reload before
+ *   the first message must attach them again. The flag is stored once a chat exists. The demo's
+ *   sample files stay out: they are the demo's, and it attaches them itself.
+ */
+export function libraryCarryover(input: LibraryCarryoverInput): string[] | null {
+  if (input.ended !== false) return null;
+  if (input.savedChats > 0 || input.chats > 0) return [];
+  const samples = new Set(input.sampleIds);
+  const files = withDocumentsAttached([], input.libraryIds.filter((id) => !samples.has(id)));
+  if (files.length === 0) return [];
+  return input.demo ? null : files;
+}
+
 // ---------------------------------------------------------------------------
 // Composer drafts & queued prompt
 // ---------------------------------------------------------------------------
@@ -1001,6 +1045,7 @@ const CHAT_ERROR_CODE_SET: { readonly [K in ChatErrorCode]: true } = {
   "gpu-lost": true,
   "invalid-request": true,
   repetition: true,
+  "app-updated": true,
   unknown: true,
 };
 

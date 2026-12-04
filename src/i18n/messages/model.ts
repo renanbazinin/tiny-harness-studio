@@ -1,6 +1,6 @@
 /**
  * Model UI (src/components/model): pill, model bar, launcher (hero + picker), model cards, load
- * progress, load errors, server form and downloaded-model management. Owned by workstream C.
+ * progress, load errors, server form and downloaded-model management.
  * Terms follow src/i18n/GLOSSARY.md ("start a model" = download if needed + load).
  *
  * Placeholders:
@@ -57,12 +57,12 @@ export const model = defineMessages({
     "model.inUse": "In use",
     "model.notSupported": "Not supported on this GPU",
     ...prefixed("model.role.", {
-      "gemma-2-2b-it-q4f16_1-MLC": "Best for Hebrew & English",
+      "gemma-2-2b-it-q4f16_1-MLC": "All-rounder, works best in English",
       "Qwen3.5-2B-q4f16_1-MLC": "Shows its thinking",
       "Qwen3.5-0.8B-q4f16_1-MLC": "Lightest: older laptops & phones",
       "gemma3-1b-it-q4f16_1-MLC": "Quick answers in English",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "Reliable with tools for your files",
-      "gemma-4-E2B-it-q4f16_1-MLC": "Newest Gemma, strong in many languages",
+      "gemma-4-E2B-it-q4f16_1-MLC": "Newest Gemma, trained on many languages",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "Clear answers in English",
       "Qwen3-4B-q4f16_1-MLC": "Code and logic, thinks step by step",
       "Hermes-3-Llama-3.1-8B-q4f16_1-MLC": "The most capable of all",
@@ -70,7 +70,7 @@ export const model = defineMessages({
     }),
     ...prefixed("model.feature.", {
       thinking: "Thinking",
-      multilingual: "Hebrew + English",
+      multilingual: "Many languages",
       tools: "Tools",
       code: "Code",
       fast: "Fast",
@@ -186,12 +186,12 @@ export const model = defineMessages({
     "model.inUse": "Используется",
     "model.notSupported": "Не поддерживается этой видеокартой",
     ...prefixed("model.role.", {
-      "gemma-2-2b-it-q4f16_1-MLC": "Лучше всего для иврита и английского",
+      "gemma-2-2b-it-q4f16_1-MLC": "Универсальная, лучше всего работает на английском",
       "Qwen3.5-2B-q4f16_1-MLC": "Показывает ход рассуждений",
       "Qwen3.5-0.8B-q4f16_1-MLC": "Самая лёгкая: старые ноутбуки и телефоны",
       "gemma3-1b-it-q4f16_1-MLC": "Быстрые ответы на английском",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "Надёжно работает с инструментами и файлами",
-      "gemma-4-E2B-it-q4f16_1-MLC": "Новейшая Gemma, сильна во многих языках",
+      "gemma-4-E2B-it-q4f16_1-MLC": "Новейшая Gemma, обучена на многих языках",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "Чёткие ответы на английском",
       "Qwen3-4B-q4f16_1-MLC": "Код и логика, рассуждает по шагам",
       "Hermes-3-Llama-3.1-8B-q4f16_1-MLC": "Самая мощная из всех",
@@ -199,7 +199,7 @@ export const model = defineMessages({
     }),
     ...prefixed("model.feature.", {
       thinking: "Рассуждения",
-      multilingual: "Иврит + английский",
+      multilingual: "Много языков",
       tools: "Инструменты",
       code: "Код",
       fast: "Быстрая",
@@ -318,12 +318,12 @@ export const model = defineMessages({
     "model.inUse": "בשימוש",
     "model.notSupported": "לא נתמך במעבד הגרפי הזה",
     ...prefixed("model.role.", {
-      "gemma-2-2b-it-q4f16_1-MLC": "הכי טוב לעברית ולאנגלית",
+      "gemma-2-2b-it-q4f16_1-MLC": "לשימוש כללי, עובד הכי טוב באנגלית",
       "Qwen3.5-2B-q4f16_1-MLC": "מציג את תהליך החשיבה",
       "Qwen3.5-0.8B-q4f16_1-MLC": "הקל ביותר: מחשבים ניידים ישנים וטלפונים",
       "gemma3-1b-it-q4f16_1-MLC": "תשובות מהירות באנגלית",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "עבודה אמינה עם כלים על הקבצים שלך",
-      "gemma-4-E2B-it-q4f16_1-MLC": "הגרסה החדשה ביותר של Gemma, חזקה בשפות רבות",
+      "gemma-4-E2B-it-q4f16_1-MLC": "הגרסה החדשה ביותר של Gemma, אומנה על שפות רבות",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "תשובות ברורות באנגלית",
       "Qwen3-4B-q4f16_1-MLC": "קוד ולוגיקה, חשיבה שלב אחר שלב",
       "Hermes-3-Llama-3.1-8B-q4f16_1-MLC": "החזק מכולם",
@@ -331,7 +331,7 @@ export const model = defineMessages({
     }),
     ...prefixed("model.feature.", {
       thinking: "חשיבה",
-      multilingual: "עברית + אנגלית",
+      multilingual: "שפות רבות",
       tools: "כלים",
       code: "קוד",
       fast: "מהיר",
@@ -449,12 +449,12 @@ export const model = defineMessages({
     "model.inUse": "قيد الاستخدام",
     "model.notSupported": "غير مدعوم على معالج الرسومات هذا",
     ...prefixed("model.role.", {
-      "gemma-2-2b-it-q4f16_1-MLC": "الأفضل للعبرية والإنجليزية",
+      "gemma-2-2b-it-q4f16_1-MLC": "متعدد الاستخدامات، ويعمل بأفضل شكل بالإنجليزية",
       "Qwen3.5-2B-q4f16_1-MLC": "يعرض خطوات تفكيره",
       "Qwen3.5-0.8B-q4f16_1-MLC": "الأخف: للحواسيب المحمولة القديمة والهواتف",
       "gemma3-1b-it-q4f16_1-MLC": "إجابات سريعة بالإنجليزية",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "استخدام موثوق للأدوات مع ملفاتك",
-      "gemma-4-E2B-it-q4f16_1-MLC": "أحدث إصدار من Gemma، قوي في لغات كثيرة",
+      "gemma-4-E2B-it-q4f16_1-MLC": "أحدث إصدار من Gemma، مدرَّب على لغات كثيرة",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "إجابات واضحة بالإنجليزية",
       "Qwen3-4B-q4f16_1-MLC": "البرمجة والمنطق، مع تفكير خطوة بخطوة",
       "Hermes-3-Llama-3.1-8B-q4f16_1-MLC": "الأقوى بين كل النماذج",
@@ -462,7 +462,7 @@ export const model = defineMessages({
     }),
     ...prefixed("model.feature.", {
       thinking: "التفكير",
-      multilingual: "العبرية + الإنجليزية",
+      multilingual: "لغات كثيرة",
       tools: "أدوات",
       code: "برمجة",
       fast: "سريع",

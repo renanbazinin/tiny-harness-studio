@@ -46,8 +46,8 @@ import { ServerConnectForm } from "./ServerConnectForm";
 import "./model.css";
 
 /**
- * Model chooser: the empty-chat hero (spec §4.1) and the "On this device" tab of the model picker
- * (spec §4.8). See {@link LauncherBody}.
+ * Model chooser: the empty-chat hero and the "On this device" tab of the model picker.
+ * See {@link LauncherBody}.
  */
 export function ModelLauncher({
   studio,
@@ -77,12 +77,12 @@ const OTHER_PRESETS: readonly WebLlmPreset[] = VISIBLE_WEBLLM_PRESETS.filter((p)
  * The launcher (hero or picker tab), top to bottom: title (hero); crash warning (naming the model
  * whose load crashed, when known); another tab's load; no-WebGPU callout; load progress; load
  * error; "Continue with {model} · on this device [Start]" (hero); the model cards (three featured +
- * "All models"), with the primary button that commits (spec §4.1, [ux#3]); the server link / form;
+ * "All models"), with the primary button that commits; the server link / form;
  * the demo link (hero); the language menu (hero).
  *
  * The highlighted card is local state; only the primary button calls `handleLoadWebLlm`.
  * The Continue and primary buttons carry `data-attention-target`: the chat view focuses the first
- * enabled one when a send needed a model (`modelAttention`, spec §6.2). Before they start a load
+ * enabled one when a send needed a model (`modelAttention`). Before they start a load
  * they ask in place, Cancel focused: "Load here anyway?" while another tab loads a model, then
  * "This downloads 1.4 GB. Continue?" on a metered connection. Cancel gives focus back to the button.
  * A load started here moves focus to its progress; when a block goes away with focus in it while the

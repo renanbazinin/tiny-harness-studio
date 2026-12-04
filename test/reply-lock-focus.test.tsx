@@ -1,5 +1,5 @@
 /**
- * Controls that a generating reply locks (spec §3.3: focus is never dropped to the page), rendered
+ * Controls that a generating reply locks (focus is never dropped to the page), rendered
  * with react-dom/client into the fake DOM of test/helpers/fakeDom.ts (a focused element that is
  * disabled or removed loses focus to <body>, with no event):
  *

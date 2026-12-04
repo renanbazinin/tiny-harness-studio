@@ -4,7 +4,7 @@
  */
 
 /**
- * Spec §3.3: whether an Escape keydown stops the reply generating in this chat. Not when another
+ * Whether an Escape keydown stops the reply generating in this chat. Not when another
  * handler already used the key (a menu or popover closed), not while a dialog is open, not with a
  * modifier held (Shift+Esc focuses the composer in the chat view) or during an IME composition, and
  * only with focus inside the chat column or on the page itself.

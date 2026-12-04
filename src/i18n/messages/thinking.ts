@@ -1,8 +1,8 @@
 /**
  * The thinking panel (src/components/message/ThinkingPanel): live status, collapsed header,
- * timeline steps, metrics grid and its buttons. Owned by workstream B.
+ * timeline steps, metrics grid and its buttons.
  *
- * Header rule (spec §5.3): live "Thinking… 3s" / "<tool label>… 1s" / "Writing the answer…";
+ * Header rule: live "Thinking… 3s" / "<tool label>… 1s" / "Writing the answer…";
  * finished "Thought for 6.2s", "Worked for 9.1s · 3 tools" or "Reasoning · ~120 tokens". `{time}` and
  * `{duration}` are already formatted by `fmt`; `{tool}` is a translated `tools.live.*` label.
  */

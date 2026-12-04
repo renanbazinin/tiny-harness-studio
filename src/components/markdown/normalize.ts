@@ -1,5 +1,5 @@
 /**
- * Model-output normalisation (spec §7, critique render#2 / render#10): the first stages of the
+ * Model-output normalisation: the first stages of the
  * Markdown pipeline, also used on their own for Copy / export and for the "empty answer" check.
  *
  *   1. cleanup        CRLF → LF, U+2028/2029, NUL, a BOM, invisible characters before block markers

@@ -1,4 +1,5 @@
 import { modelErrorOf, safeErrorMessage } from "../harness/errors";
+import { isChunkLoadError, isOffline } from "../lib/appUpdate";
 import type {
   AskResult,
   CitationReport,
@@ -1096,9 +1097,18 @@ function isGpuLost(error: unknown, detail: string): boolean {
  * "unauthorized", invalid → "invalid-request"); a lost WebGPU device → "gpu-lost" (even when the
  * adapter classified it as "server"); an AbortError → "stopped-before-answer" (callers normally
  * treat it as Stop first); anything else → "unknown".
+ *
+ * The app's own code failing to load (the demo's chunk, the WebLLM runtime) is checked first,
+ * whatever kind a wrapper gave it ("invalid" for a model load error) and whatever a bare TypeError
+ * would read as otherwise ("unreachable" in Chrome's words, "unknown" in Firefox's and Safari's):
+ * offline → "unreachable" (browsers word a chunk they could not fetch without a network the same
+ * way), else "app-updated" (a newer version was deployed since the page opened: only a reload
+ * helps). The message survives the wrappers (a load error's message and `cause`, the harness
+ * event's `message`).
  */
 export function chatErrorFromUnknown(error: unknown): ChatErrorInfo {
   const detail = errorDetail(error);
+  if (isChunkLoadError(error)) return { code: isOffline() ? "unreachable" : "app-updated", detail };
   if (isGpuLost(error, detail)) return { code: "gpu-lost", detail };
   const name = (error as { name?: unknown } | null | undefined)?.name;
   if (name === "AbortError") return { code: "stopped-before-answer", detail };

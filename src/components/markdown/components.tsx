@@ -1,5 +1,5 @@
 /**
- * react-markdown component overrides (spec §7, critique render#1 / render#6). Each one drops the
+ * react-markdown component overrides. Each one drops the
  * `node` prop before spreading. `pre` handles code blocks and display math (remark-math's
  * `code.language-math`), `code` only inline code and inline math. Links open in a new tab, or render
  * as a span when the URL was removed; images are inert chips; spans carry citation chips and the

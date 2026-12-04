@@ -274,7 +274,7 @@ export function ChatPane({
     el.scrollTo({ top: el.scrollHeight, behavior: reduce ? "auto" : "smooth" });
   };
 
-  // Spec §3.3: Esc stops this chat's reply (see escapeStopsReply).
+  // Esc stops this chat's reply (see escapeStopsReply).
   useEffect(() => {
     if (!generatingHere) return;
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
@@ -387,7 +387,7 @@ export function ChatPane({
     if (canSend) onSend();
   };
 
-  // Same keys as the chat view's composer (spec §6.1): Enter sends, Shift+Enter is a newline;
+  // Same keys as the chat view's composer: Enter sends, Shift+Enter is a newline;
   // on touch screens Enter is a newline and Ctrl/Cmd+Enter sends; never during IME composition.
   const onComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     const action = composerKeyAction(

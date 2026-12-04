@@ -38,6 +38,7 @@ export const errors = defineMessages({
       unreachable: "Couldn't reach the download server. Check your internet connection, VPN or firewall, then try again.",
       "storage-full": "Not enough storage space for this model. Free up space or delete models you no longer use.",
       "worker-failed": "The model engine couldn't start. Reload the page and try again.",
+      "app-updated": "The app has been updated since you opened this page. Reload the page, then load the model again.",
       unknown: "The model couldn't be loaded. Try again or pick another model.",
     } satisfies CodeMessages<LoadErrorCode>),
     ...prefixed("errors.connect.", {
@@ -73,6 +74,7 @@ export const errors = defineMessages({
       "gpu-lost": "The GPU stopped responding, possibly out of memory. Reload the model or pick a smaller one.",
       "invalid-request": "The server couldn't process this request. Check the model name and settings.",
       repetition: "The reply kept repeating itself, so it was stopped.",
+      "app-updated": "This reply failed because the app was updated while the page was open. Reload the page, then try again.",
       unknown: "Something went wrong. Try again.",
     } satisfies CodeMessages<ChatErrorCode>),
     ...prefixed("errors.upload.", {
@@ -93,6 +95,7 @@ export const errors = defineMessages({
       unreachable: "Не удалось подключиться к серверу, с которого скачивается модель. Проверьте подключение к интернету, VPN или брандмауэр и попробуйте снова.",
       "storage-full": "Недостаточно места для этой модели. Освободите место или удалите ненужные модели.",
       "worker-failed": "Не удалось запустить движок модели. Перезагрузите страницу и попробуйте снова.",
+      "app-updated": "Приложение обновилось после того, как вы открыли эту страницу. Перезагрузите страницу и загрузите модель снова.",
       unknown: "Не удалось загрузить модель. Попробуйте снова или выберите другую модель.",
     } satisfies CodeMessages<LoadErrorCode>),
     ...prefixed("errors.connect.", {
@@ -128,6 +131,7 @@ export const errors = defineMessages({
       "gpu-lost": "Видеокарта перестала отвечать — возможно, не хватило памяти. Перезапустите модель или выберите модель поменьше.",
       "invalid-request": "Сервер не смог обработать запрос. Проверьте название модели и настройки.",
       repetition: "Ответ начал повторяться, поэтому генерация остановлена.",
+      "app-updated": "Не удалось получить ответ: приложение обновилось, пока страница была открыта. Перезагрузите страницу и попробуйте снова.",
       unknown: "Что-то пошло не так. Попробуйте снова.",
     } satisfies CodeMessages<ChatErrorCode>),
     ...prefixed("errors.upload.", {
@@ -148,6 +152,7 @@ export const errors = defineMessages({
       unreachable: "לא ניתן להתחבר לשרת ההורדה. כדאי לבדוק את החיבור לאינטרנט, ה־VPN או חומת האש, ולנסות שוב.",
       "storage-full": "אין מספיק מקום אחסון בשביל המודל הזה. אפשר לפנות מקום או למחוק מודלים שכבר לא בשימוש.",
       "worker-failed": "לא ניתן היה להפעיל את מנוע המודל. כדאי לרענן את הדף ולנסות שוב.",
+      "app-updated": "האפליקציה עודכנה מאז שהדף הזה נפתח. כדאי לרענן את הדף ולטעון את המודל שוב.",
       unknown: "לא ניתן היה לטעון את המודל. אפשר לנסות שוב או לבחור מודל אחר.",
     } satisfies CodeMessages<LoadErrorCode>),
     ...prefixed("errors.connect.", {
@@ -182,6 +187,7 @@ export const errors = defineMessages({
       "gpu-lost": "המעבד הגרפי הפסיק להגיב, אולי בגלל מחסור בזיכרון. אפשר לטעון את המודל מחדש או לבחור מודל קטן יותר.",
       "invalid-request": "השרת לא הצליח לעבד את הבקשה. כדאי לבדוק את שם המודל ואת ההגדרות.",
       repetition: "התשובה חזרה על עצמה שוב ושוב, ולכן נעצרה.",
+      "app-updated": "התשובה לא נכתבה כי האפליקציה עודכנה בזמן שהדף היה פתוח. כדאי לרענן את הדף ולנסות שוב.",
       unknown: "משהו השתבש. אפשר לנסות שוב.",
     } satisfies CodeMessages<ChatErrorCode>),
     ...prefixed("errors.upload.", {
@@ -202,6 +208,7 @@ export const errors = defineMessages({
       unreachable: "تعذّر الوصول إلى خادم التنزيل. تحقق من اتصالك بالإنترنت أو من شبكة VPN أو جدار الحماية، ثم حاول مجددًا.",
       "storage-full": "لا توجد مساحة تخزين كافية لهذا النموذج. حرّر بعض المساحة أو احذف النماذج التي لم تعد تستخدمها.",
       "worker-failed": "تعذّر تشغيل محرك النموذج. أعد تحميل الصفحة وحاول مجددًا.",
+      "app-updated": "تم تحديث التطبيق بعد فتح هذه الصفحة. أعد تحميل الصفحة ثم حمّل النموذج مجددًا.",
       unknown: "تعذّر تحميل النموذج. حاول مجددًا أو اختر نموذجًا آخر.",
     } satisfies CodeMessages<LoadErrorCode>),
     ...prefixed("errors.connect.", {
@@ -236,6 +243,7 @@ export const errors = defineMessages({
       "gpu-lost": "توقف معالج الرسومات عن الاستجابة، ربما بسبب نفاد الذاكرة. أعد تحميل النموذج أو اختر نموذجًا أصغر.",
       "invalid-request": "تعذّر على الخادم معالجة هذا الطلب. تحقق من اسم النموذج والإعدادات.",
       repetition: "أخذ الرد يكرر نفسه، لذا تم إيقافه.",
+      "app-updated": "تعذّر إكمال هذا الرد لأن التطبيق حُدِّث بينما كانت الصفحة مفتوحة. أعد تحميل الصفحة وحاول مجددًا.",
       unknown: "حدث خطأ ما. حاول مجددًا.",
     } satisfies CodeMessages<ChatErrorCode>),
     ...prefixed("errors.upload.", {

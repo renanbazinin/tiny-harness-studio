@@ -1102,7 +1102,7 @@ function ToolsSection({ studio }: SectionProps): JSX.Element {
 }
 
 // ---------------------------------------------------------------------------
-// Files: the library, and which files belong to the current chat [ux#6]
+// Files: the library, and which files belong to the current chat
 // (the actions and their failure toasts are in ./nerdFileActions)
 // ---------------------------------------------------------------------------
 

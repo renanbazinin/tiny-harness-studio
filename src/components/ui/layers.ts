@@ -3,7 +3,7 @@
  * - a dialog's focus trap lets focus into a menu or popover opened above it;
  * - a click outside an open menu closes only the menu, not the dialog underneath
  *   (the top layer is recorded at `pointerdown`, before any component handler runs);
- * - Esc is handled by the focused layer itself (each one stops propagation, spec §3.3).
+ * - Esc is handled by the focused layer itself (each one stops propagation).
  *
  * Each layer's root element carries `data-ui-layer="<id>"`.
  */

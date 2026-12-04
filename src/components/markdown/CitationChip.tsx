@@ -1,5 +1,5 @@
 /**
- * A citation chip (spec §7, critique render#5): "app.log L12" in a pill whose colour and icon say
+ * A citation chip: "app.log L12" in a pill whose colour and icon say
  * whether the harness verified the cited lines (green check), could not (amber warning) or did not
  * check them (neutral file icon). With a jump handler it is a button that opens the lines; the
  * label is an isolated left-to-right run so it reads the same in Hebrew and Arabic text.

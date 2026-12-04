@@ -19,7 +19,7 @@ export type LanguageMenuProps = {
 };
 
 /**
- * Language switcher (spec §2 rule 10): a globe button with the current language's native name that
+ * Language switcher: a globe button with the current language's native name that
  * opens a menu of every supported language in its own script ("English", "Русский", "עברית",
  * "العربية"; each item carries its `lang` and direction, the current one is checked). Choosing one
  * calls `setLocale`: the UI switches at once and the choice is saved.

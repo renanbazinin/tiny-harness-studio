@@ -1,5 +1,5 @@
 /**
- * No hangs (spec §7 Performance, critique render#7 and MISSING IDEA 4): hostile 100K-character
+ * No hangs: hostile 100K-character
  * replies render in about 1.5 s or less (capped, streaming and "Render full Markdown"); the
  * citation and math preprocessors handle 1 MB of hostile input in under 200 ms (putting the
  * citation text back too), and the other text steps (markup strip, tail repair, block split,
@@ -83,7 +83,7 @@ const HOSTILE_RENDERS: Array<[string, string]> = [
   ["citations everywhere", "(app.log L1, L2; data.csv row 3) ".repeat(3_000)],
   ["link soup", "[a](https://x.example/".repeat(5_000)],
   ["emphasis soup", "**a __b ~~c ".repeat(8_000)],
-  // Quadratic or explosive for the parser (review findings): shown as plain text by the cost guard.
+  // Quadratic or explosive for the parser: shown as plain text by the cost guard.
   ["unpaired emphasis", "*a_ ".repeat(20_000)],
   ["unpaired labels", "[ a_".repeat(20_000)],
   ["one star run closing another", `${"*".repeat(20_000)}a${"*".repeat(20_000)}`],

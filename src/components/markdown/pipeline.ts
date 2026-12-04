@@ -1,5 +1,5 @@
 /**
- * The Markdown pipeline (spec §7, critique render#10), pure and in this order:
+ * The Markdown pipeline, pure and in this order:
  *
  *   cleanup (CRLF, zero-width) → code regions → markup strip → quirk fixes   (normalizeModelMarkdown)
  *   → math delimiters → citation markers → tail repair (streaming / stopped / cut off)

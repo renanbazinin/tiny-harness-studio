@@ -1,5 +1,5 @@
 /**
- * The thinking panel's behaviour as pure functions (spec §5.4, critique render#8 / ux#8):
+ * The thinking panel's behaviour as pure functions:
  *
  * - **Open / closed state machine** ({@link panelReducer}). The user's choice (`userPref`) is never
  *   reset automatically within a message, so a toggle survives later turns. The panel opens by itself
@@ -9,7 +9,7 @@
  *   waits until 3 s after the last interaction.
  * - **Header** ({@link panelHeaderOf}): live status ("Thinking… 3s", the running tool, "Writing the
  *   answer…", waiting) or the finished summary ("Thought for 6.2s", "Worked for 9.1s · 3 tools",
- *   "Reasoning · ~120 tokens"). Nothing else goes in the header (ux#8).
+ *   "Reasoning · ~120 tokens"). Nothing else goes in the header.
  * - **What to show** ({@link timelineStepsOf}, {@link panelContentOf}).
  *
  * Time always comes in as an argument; nothing here reads the clock.
@@ -213,7 +213,7 @@ function legacyTimeline(thinking: string, toolSteps: ToolStepRecord[]): Activity
  * Steps the panel shows: the message's `activity`; for old messages without one, a reasoning step
  * built from the flat `thinking` text plus finished tool steps from the stored `toolSteps` records.
  * The "history-trimmed" notice is left out because the message footer already says how many earlier
- * messages were not sent (spec §5.2). Memoised per array.
+ * messages were not sent. Memoised per array.
  */
 export function timelineStepsOf(
   activity: ActivityStep[] | undefined,

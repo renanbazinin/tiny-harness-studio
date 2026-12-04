@@ -1,16 +1,15 @@
 /**
- * MessageItem and the thinking panel rendered on the server (spec §5): user bubbles, assistant
+ * MessageItem and the thinking panel rendered on the server: user bubbles, assistant
  * replies with activity, every error kind, stopped / length-cut / empty replies, the waiting state,
  * Hebrew and Arabic text, compact density, header variants and the metrics grid.
  *
- * The Markdown renderer and the normaliser belong to workstream A and are replaced here by small
- * stand-ins, so these tests check MessageItem's own contract (what it passes and shows around the
- * body) and do not depend on the Markdown pipeline.
+ * The Markdown renderer and the normaliser are replaced here by small stand-ins, so these tests
+ * check MessageItem's own contract (what it passes and shows around the body) and do not depend on
+ * the Markdown pipeline.
  */
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { ThinkingBlock } from "../src/components/ThinkingBlock";
 import { InlineEditor } from "../src/components/message/InlineEditor";
 import { formatElapsed } from "../src/components/message/LiveTimer";
 import { MessageItem, type MessageItemProps } from "../src/components/message/MessageItem";
@@ -30,6 +29,7 @@ import {
 } from "../src/components/message/messageLogic";
 import { claimReplyFocus, focusWithinOrLost, REPLY_FOCUS_TTL_MS, requestReplyFocus } from "../src/components/message/replyFocus";
 import type { ToolStepRecord } from "../src/harness/types";
+import { ALL_CHAT_ERROR_CODES } from "../src/hooks/studioLogic";
 import { createFormatters } from "../src/i18n/format";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales";
@@ -289,28 +289,12 @@ describe("streaming assistant message", () => {
 // Errors, stopped, empty
 // ---------------------------------------------------------------------------
 
-const ALL_CHAT_ERRORS: ChatErrorCode[] = [
-  "not-ready",
-  "stopped-before-answer",
-  "no-answer",
-  "interrupted",
-  "context-overflow",
-  "unreachable",
-  "unauthorized",
-  "quota",
-  "rate-limited",
-  "timeout",
-  "server",
-  "gpu-lost",
-  "invalid-request",
-  "repetition",
-  "unknown",
-];
-
 const REGENERATE_ERRORS = new Set<ChatErrorCode>(["interrupted", "stopped-before-answer", "repetition", "no-answer"]);
 
 describe("error callout", () => {
-  it.each(ALL_CHAT_ERRORS)("shows the translated headline for %s with the right action", (code) => {
+  // Every code: the list comes from a typed record, so a new code cannot be left out. "app-updated"
+  // offers Reload page only while this page is out of date, a page-wide flag no test here sets: Retry.
+  it.each(ALL_CHAT_ERROR_CODES)("shows the translated headline for %s with the right action", (code) => {
     const message = reply({ text: "", errorCode: code, metrics: { ...BASE_METRICS, finishReason: "error" } });
     const html = renderMessage({ message, isLastAssistant: true, onRegenerate: noop });
     expect(textOf(html)).toContain(en(`errors.chat.${code}`));
@@ -477,19 +461,19 @@ describe("thinking panel header", () => {
   });
 });
 
-describe("ThinkingBlock (compat wrapper)", () => {
-  it("shows live reasoning open with a ticking header", () => {
-    const html = render(<ThinkingBlock thinking="Working through the numbers." isThinking />);
+describe("thinking panel reasoning", () => {
+  it("shows the live reasoning text in the open panel", () => {
+    const thinking: ActivityStep = { kind: "thinking", id: "a", turn: 1, text: "Working through the numbers.", startedAt: MOCK_NOW - 1_000, lastDeltaAt: MOCK_NOW };
+    const html = panel([thinking], { live: true });
     expect(html).toContain('data-panel-state="open"');
-    expect(headerText(html)).toBe("Thinking… 0s");
-    expect(html).toContain("Working through the numbers.");
+    expect(html).toMatch(/<div class="tp-reasoning tp-reasoning--live"[^>]*>Working through the numbers\.<\/div>/);
   });
 
-  it("shows finished reasoning closed, and nothing for empty text", () => {
-    const html = render(<ThinkingBlock thinking="Done thinking about it." />);
+  it("shows an old message's flat reasoning closed, and nothing for blank text", () => {
+    const html = render(<ThinkingPanel messageId="m" thinking="Done thinking about it." live={false} answerVisible />);
     expect(html).toContain('data-panel-state="closed"');
     expect(headerText(html)).toMatch(/^Reasoning · ~\d+ tokens?$/);
-    expect(render(<ThinkingBlock thinking="   " isThinking />)).toBe("");
+    expect(render(<ThinkingPanel messageId="m" thinking="   " live answerVisible={false} />)).toBe("");
   });
 });
 

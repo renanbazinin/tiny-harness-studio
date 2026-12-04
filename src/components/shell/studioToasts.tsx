@@ -1,12 +1,15 @@
 /**
- * The toast stack's items (spec §6.5), shared by the chat view and Nerd Mode: the state hook's
+ * The toast stack's items, shared by the chat view and Nerd Mode: the state hook's
  * toasts, translated by code, then the view's own local toasts (`useLocalToasts`).
  * "Model ready" names the model (and offers Switch while the scripted demo is active), "load failed"
- * offers Choose a model; every other code is `toasts.<code>` with the toast's params. Toasts time
- * out in the UI (`Toasts`), which calls the hook's `dismissToast` or the local dismiss.
+ * offers Choose a model, or Reload page when the load failed because the app was updated (every
+ * model fails the same way until the page reloads); every other code is `toasts.<code>` with the
+ * toast's params. Toasts time out in the UI (`Toasts`), which calls the hook's `dismissToast` or the
+ * local dismiss.
  */
 import type { StudioState } from "../../hooks/useStudioState";
 import { Ltr, useI18n } from "../../i18n";
+import { reloadApp } from "../../lib/appUpdate";
 import type { LocalToast, ToastView } from "./Toasts";
 
 export function useStudioToastViews(
@@ -22,7 +25,7 @@ export function useStudioToastViews(
     const model = String(toast.params?.model ?? "");
     if (toast.code === "model-ready") {
       const seconds = Number(toast.params?.seconds ?? 0);
-      // The template shows {duration}: durations go through fmt.duration ("41s", "5m 13s", spec §2).
+      // The template shows {duration}: durations go through fmt.duration ("41s", "5m 13s").
       const duration = fmt.duration(seconds * 1000);
       return {
         ...base,
@@ -44,13 +47,17 @@ export function useStudioToastViews(
       return {
         ...base,
         message: rich("toasts.load-failed", { model: <Ltr>{model}</Ltr> }),
-        action: {
-          label: t("chat.toast.chooseModel"),
-          onClick: () => {
-            dismissToast(toast.id);
-            openModelPicker("webgpu");
-          },
-        },
+        // The model engine's code is gone after a newer deploy: no other model can load either.
+        action:
+          toast.params?.code === "app-updated"
+            ? { label: t("common.reloadPage"), onClick: reloadApp }
+            : {
+                label: t("chat.toast.chooseModel"),
+                onClick: () => {
+                  dismissToast(toast.id);
+                  openModelPicker("webgpu");
+                },
+              },
       };
     }
     return { ...base, message: t(`toasts.${toast.code}`, toast.params) };

@@ -3,6 +3,7 @@ import { useId, useRef, useState, type JSX, type Ref } from "react";
 import { getWebLlmPreset, visiblePresetIdFor } from "../../adapters";
 import type { StudioState } from "../../hooks/useStudioState";
 import { Ltr, useI18n } from "../../i18n";
+import { reloadApp } from "../../lib/appUpdate";
 import { cx } from "../ui/utils";
 import { rememberLoadAttempt, useLoadConfirm } from "./modelHooks";
 import { errorAllowsRetry, errorSuggestsSmaller, needsParallelLoadConfirm } from "./modelUi";
@@ -39,7 +40,7 @@ export type LoadErrorViewProps = {
 };
 
 type LoadKey = "retry" | "fallback";
-type Action = { key: LoadKey | "smaller"; label: JSX.Element | string; onClick: () => void; icon?: JSX.Element };
+type Action = { key: LoadKey | "smaller" | "reload"; label: JSX.Element | string; onClick: () => void; icon?: JSX.Element };
 
 /** Hand `element` to a ref passed in by the host (object or callback). */
 function assignRef<T>(ref: Ref<T> | undefined, element: T | null): void {
@@ -48,12 +49,14 @@ function assignRef<T>(ref: Ref<T> | undefined, element: T | null): void {
 }
 
 /**
- * A failed in-browser load (spec §4.3): the translated `errors.load.<code>`, "Try again",
+ * A failed in-browser load: the translated `errors.load.<code>`, "Try again",
  * "Back to {previous model}" when the hook offers a fallback other than the model that failed,
  * "Try a smaller model" for memory errors, and the raw library message behind "Details". The
  * actions form a group named by the error, so focus landing on one says what went wrong.
  * While another tab loads a model, "Try again" and "Back to …" ask first in place of the actions
- * ("Load here anyway" / Cancel, focus back to the button on Cancel). Renders nothing without an error.
+ * ("Load here anyway" / Cancel, focus back to the button on Cancel). After an app update
+ * ("app-updated") the only action is "Reload page": no load can work until the page reloads.
+ * Renders nothing without an error.
  */
 export function LoadErrorView({
   studio,
@@ -73,8 +76,10 @@ export function LoadErrorView({
   const failed = error && failedPresetId ? getWebLlmPreset(failedPresetId) : undefined;
   const failedId = failed ? (visiblePresetIdFor(failed.id) ?? failed.id) : null;
   const fallbackId = studio.fallbackPresetId ? (visiblePresetIdFor(studio.fallbackPresetId) ?? studio.fallbackPresetId) : null;
+  // A newer deploy removed the code that loads models: going back to another model fails the same way.
+  const updated = error?.code === "app-updated";
   // After a lost GPU the fallback is the model that just failed: "Try again" already reloads it.
-  const fallback = error && fallbackId && fallbackId !== failedId ? getWebLlmPreset(fallbackId) : undefined;
+  const fallback = error && !updated && fallbackId && fallbackId !== failedId ? getWebLlmPreset(fallbackId) : undefined;
   const retry = failed && error && errorAllowsRetry(error.code) ? failed : undefined;
   // The question lasts while its button would still load the same model.
   const confirm = useLoadConfirm<LoadKey>(
@@ -104,6 +109,7 @@ export function LoadErrorView({
   };
 
   const actions: Action[] = [];
+  if (updated) actions.push({ key: "reload", label: t("common.reloadPage"), onClick: reloadApp });
   if (retry) actions.push({ key: "retry", label: t("app.error.tryAgain"), onClick: () => press("retry", retry.id) });
   if (fallback) {
     actions.push({

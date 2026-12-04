@@ -1,6 +1,6 @@
 /**
- * Focus after the control that had it went away, outside the components' own hand-offs (spec §3.3:
- * focus is never dropped to the page), rendered with react-dom/client into the fake DOM of
+ * Focus after the control that had it went away, outside the components' own hand-offs (focus is
+ * never dropped to the page), rendered with react-dom/client into the fake DOM of
  * test/helpers/fakeDom.ts (focus falls back to <body>, with no event, when the focused element is
  * removed or disabled):
  *

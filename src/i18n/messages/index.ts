@@ -29,9 +29,10 @@ import { ui } from "./ui";
 /**
  * Every namespace, by name. The name must equal the first segment of each of its keys.
  *
- * Owners (UI spec §9): ui = shared primitives (scaffold); markdown = A; message, thinking, tools = B;
- * model, settings = C; chat, composer, sidebar = D; nerd = E. app, common, errors, notices, time and
- * toasts are shared (foundation): add keys there only by agreement.
+ * How the catalogs are split: ui = shared primitives; markdown = Markdown rendering; message,
+ * thinking, tools = chat messages and the thinking panel; model, settings = the model UI and the
+ * settings dialog; chat, composer, sidebar = the chat shell; nerd = Nerd Mode. app, common,
+ * errors, notices, time and toasts hold what several of these share.
  */
 export const NAMESPACES = {
   app,

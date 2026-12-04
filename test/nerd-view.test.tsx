@@ -2,7 +2,7 @@
  * Nerd Mode (src/views/NerdView.tsx and the setup column in src/components/Sidebar.tsx) rendered
  * with react-dom/server in every mock state and language: the top bar with Back to chat, the pane
  * switcher, the shared model picker and settings dialogs driven by the hook's state, and the files
- * of the current chat versus the library (attach / detach, [ux#6]).
+ * of the current chat versus the library (attach / detach).
  *
  * Handlers that a static render cannot reach are called on the element trees the components
  * return, captured inside a server render so their hooks run ("probes").
@@ -297,7 +297,7 @@ describe("chat column", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Files: this chat versus the library [ux#6]
+// Files: this chat versus the library
 // ---------------------------------------------------------------------------
 
 describe("files in the setup column", () => {

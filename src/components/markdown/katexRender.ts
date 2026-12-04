@@ -1,8 +1,8 @@
 /**
  * Lazy chunk: KaTeX and its stylesheet (imported here, not from index.html or public/, so Vite
- * rewrites the font URLs for any base path). Output is cached per formula; options follow the
- * critique (render#4): no throwing, no strict-mode warnings (Hebrew letters in math would log one
- * per render), no trusted commands, bounded macro expansion.
+ * rewrites the font URLs for any base path). Output is cached per formula. The options: no
+ * throwing, no strict-mode warnings (Hebrew letters in math would log one per render), no trusted
+ * commands, bounded macro expansion.
  */
 import katex from "katex";
 import "katex/dist/katex.min.css";

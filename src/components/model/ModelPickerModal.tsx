@@ -11,7 +11,7 @@ import "./model.css";
 type PickerTab = "device" | "server";
 
 /**
- * The model picker dialog (spec §4.8): "On this device" (the launcher in its modal variant plus
+ * The model picker dialog: "On this device" (the launcher in its modal variant plus
  * downloaded-model management) and "Server or API" (the server form). A load started here keeps
  * the dialog open with progress (closing it lets the load continue; the pill shows the percent)
  * and closes it when the model is ready. Footer: "See the demo" and Settings.
