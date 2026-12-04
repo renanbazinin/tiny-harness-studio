@@ -56,21 +56,270 @@ export const DEFAULT_HARNESS_UI_CONFIG: HarnessUiConfig = {
   customSystemPrompt: "",
 };
 
+/**
+ * One entry of an assistant message's "activity" timeline, shown as steps inside the
+ * thinking panel: reasoning segments (per harness turn), tool calls, and harness notices.
+ */
+export type ActivityStep =
+  | {
+      kind: "thinking";
+      id: string;
+      turn: number;
+      text: string;
+      startedAt: number;
+      /** Timestamp of the most recent reasoning delta (live segments keep moving this). */
+      lastDeltaAt: number;
+      /** Set once the segment is closed (answer text, tool call, next turn, or completion). */
+      endedAt?: number;
+    }
+  | {
+      kind: "tool";
+      id: string;
+      turn: number;
+      callId: string;
+      name: string;
+      describe: string;
+      args: Record<string, unknown>;
+      startedAt: number;
+      endedAt?: number;
+      status: "running" | "done" | "error";
+      step?: ToolStepRecord;
+    }
+  | {
+      /**
+       * Visible text the model wrote in a turn that then turned into a tool call (or was
+       * re-streamed by a retry). It is moved out of the answer so the answer only holds
+       * kept text, but stays visible in the timeline.
+       */
+      kind: "narration";
+      id: string;
+      turn: number;
+      text: string;
+      at: number;
+    }
+  | {
+      kind: "notice";
+      id: string;
+      turn: number;
+      tone: "info" | "warn";
+      /** English fallback / raw detail. The UI shows `code` translated when present. */
+      text: string;
+      at: number;
+      /** Dedupe key (e.g. repeated masking notices with the same count are skipped). */
+      key?: string;
+      code?: NoticeCode;
+      /** Values for the translated message, e.g. { rounds: 2, tokens: 1840 }. */
+      params?: Record<string, string | number>;
+    };
+
+// ---------------------------------------------------------------------------
+// Codes instead of sentences. State and adapters store these (plus raw English
+// detail for a "Details" disclosure); the UI translates them (en / ru / he / ar).
+// ---------------------------------------------------------------------------
+
+/** Why loading an in-browser (WebGPU) model failed. */
+export type LoadErrorCode =
+  | "webgpu-unsupported"
+  | "shader-f16-unsupported"
+  | "out-of-memory"
+  | "device-lost"
+  /**
+   * The download broke off after some weights arrived (the saved parts are kept). `classifyLoadError`
+   * gives this for every network failure; the app makes it "unreachable" when none had arrived.
+   */
+  | "network"
+  /** A network failure before any weights arrived: the download server could not be reached. */
+  | "unreachable"
+  | "storage-full"
+  | "worker-failed"
+  | "unknown";
+
+/** Why testing / connecting to an OpenAI-compatible server failed. */
+export type ConnectErrorCode =
+  | "missing-url"
+  | "missing-key"
+  /** fetch() threw: server not running, blocked by CORS, or local-network permission denied. */
+  | "unreachable"
+  /** HTTP 401 / 403. */
+  | "unauthorized"
+  /** HTTP 404: usually a wrong base URL (missing /v1). */
+  | "not-found"
+  | "timeout"
+  /** Not JSON or an unexpected shape. */
+  | "bad-response"
+  /** The server answered but lists no models. */
+  | "no-models"
+  /** Any other HTTP status (params.status). */
+  | "http";
+
+/** Why an assistant reply failed or ended without an answer. */
+export type ChatErrorCode =
+  | "not-ready"
+  | "stopped-before-answer"
+  | "no-answer"
+  | "interrupted"
+  | "context-overflow"
+  | "unreachable"
+  | "unauthorized"
+  | "quota"
+  | "rate-limited"
+  | "timeout"
+  | "server"
+  | "gpu-lost"
+  | "invalid-request"
+  | "repetition"
+  | "unknown";
+
+/** Harness / run notices shown inside the activity timeline. */
+export type NoticeCode =
+  | "nudge-empty"
+  | "nudge-malformed"
+  | "nudge-no-text"
+  /** params: { rounds, tokens } */
+  | "masking"
+  | "overflow-recovery"
+  /** A transient error made the request be sent again. params: { attempt } */
+  | "request-retry"
+  /** The reply kept repeating itself and was stopped. */
+  | "repetition-stopped"
+  /** Older messages did not fit the context window. params: { pairs } */
+  | "history-trimmed";
+
+export type CodedError<C extends string> = {
+  code: C;
+  /** Raw technical message (English, from the browser / server / library). */
+  detail?: string;
+  params?: Record<string, string | number>;
+};
+
+/** Why a settings import was refused (message key `app.config.<code>`). */
+export type ConfigImportErrorCode = "invalid-json" | "not-object";
+
+/** Why a picked or dropped file could not be added (message key `errors.upload.<code>`, param {name}). */
+export type UploadErrorCode =
+  /** The browser could not hold the file's text (a string or buffer too large). */
+  | "too-large"
+  /** Reading the file failed (moved or deleted since it was picked, a folder, no permission…). */
+  | "unreadable"
+  /** Browser storage is full. */
+  | "storage-full"
+  /** Not text (binary data such as a PDF, an image or an archive). */
+  | "unsupported";
+
+/** Toasts raised by the state layer (the UI may raise its own local ones too). */
+export type ToastCode =
+  /** params: { model, seconds } */
+  | "model-ready"
+  /** params: { count } — oldest chats removed to fit browser storage. */
+  | "storage-trimmed"
+  /** Saving failed even after trimming. */
+  | "storage-full"
+  | "load-cancelled"
+  /** params: { model } */
+  | "load-failed"
+  /** Another tab changed the chat list. */
+  | "synced-from-other-tab";
+
+export type StudioToast = {
+  id: string;
+  code: ToastCode;
+  tone: "info" | "success" | "warn" | "error";
+  params?: Record<string, string | number>;
+  at: number;
+};
+
+/** One model request inside a run (a harness turn, or a whole-document pass). */
+export type RequestLogEntry = {
+  kind: "turn" | "document";
+  startedAt: number;
+  firstDeltaAt?: number;
+  endedAt?: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  /** Exact speeds when the provider reports them (WebLLM usage.extra). */
+  decodeTps?: number;
+  prefillTps?: number;
+  finish?: string;
+  error?: boolean;
+};
+
+export type MessageMetrics = {
+  modelLabel: string;
+  backend: ModelBackendTab;
+  startedAt: number;
+  firstThinkingAt?: number;
+  /** First visible answer token (time-to-first-token for the answer). */
+  firstTextAt?: number;
+  endedAt?: number;
+  /** Total wall time spent inside reasoning segments. */
+  thinkingMs?: number;
+  outputTokens?: number;
+  outputTokensEstimated?: boolean;
+  thoughtTokens?: number;
+  thoughtTokensEstimated?: boolean;
+  inputTokens?: number;
+  requests?: number;
+  turns?: number;
+  /** "stop" | "length" | "filtered" | "error" | "aborted" | provider value. */
+  finishReason?: string;
+  /** Context window of the run and the tokens actually sent on the final request. */
+  contextTokens?: number;
+  finalSentTokens?: number;
+  /** User pressed Stop. */
+  stopped?: boolean;
+  /** Run start → first streamed token of any kind (reasoning or text). */
+  ttftMs?: number;
+  /** Generation speed in tokens/s (exact when the provider reports it, else derived per request). */
+  decodeTps?: number;
+  /** True when `decodeTps` was derived from streaming time rather than reported by the provider (show "~"). */
+  decodeTpsEstimated?: boolean;
+  prefillTps?: number;
+  /** Compact per-request log (at most ~24 entries kept). */
+  requestLog?: RequestLogEntry[];
+  /** Earlier user/assistant pairs left out of the history because they did not fit. */
+  droppedHistoryPairs?: number;
+};
+
 export type ChatUiMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
+  createdAt?: number;
   thinking?: string;
   isThinking?: boolean;
   streaming?: boolean;
   toolSteps?: ToolStepRecord[];
+  activity?: ActivityStep[];
+  metrics?: MessageMetrics;
   citations?: CitationReport;
+  /** Raw error detail (English). Show `errorCode` translated as the headline when set. */
   error?: string;
+  errorCode?: ChatErrorCode;
+  errorParams?: Record<string, string | number>;
   bypassed?: boolean;
   savingsPercent?: number;
   finalSentTokens?: number;
   rawDocumentsTokens?: number;
 };
+
+export type Conversation = {
+  id: string;
+  /** "" = untitled (the UI shows a translated "New chat"). */
+  title: string;
+  /** True once the user renamed it (auto titles stop updating). */
+  titleEdited?: boolean;
+  createdAt: number;
+  updatedAt: number;
+  messages: ChatUiMessage[];
+  /** Files attached to this chat (ids in the document store). Only these are sent. */
+  documentIds?: string[];
+};
+
+/**
+ * "unverified": an OpenAI-compatible server is configured (url + model + key if needed)
+ * but has not answered a connection test in this session (amber pill, sending allowed).
+ */
+export type ModelStatus = "none" | "loading" | "ready" | "unverified" | "error" | "demo";
 
 export const CUSTOM_TOOL_TEMPLATES: ReadonlyArray<Omit<CustomToolSpec, "id" | "enabled">> = [
   {

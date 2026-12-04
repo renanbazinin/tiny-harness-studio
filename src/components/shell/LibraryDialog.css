@@ -1,0 +1,124 @@
+/* File library dialog. Prefix cv-. Logical properties only. */
+
+.cv-lib {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cv-lib__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 52px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--line);
+}
+
+.cv-lib__row:last-child {
+  border-block-end: 0;
+}
+
+.cv-lib__icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.cv-lib__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.cv-lib__name {
+  overflow: hidden;
+  color: var(--ink-1);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-lib__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  color: var(--cv-ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-lib__badge {
+  padding-block: 0;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.cv-lib__actions,
+.cv-lib__confirm {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+}
+
+.cv-lib__confirm {
+  flex: 0 1 auto;
+  max-inline-size: 60%;
+}
+
+.cv-lib__confirm-text {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.cv-lib__empty {
+  padding-block: 28px;
+  padding-inline: 8px;
+  text-align: center;
+}
+
+.cv-lib__empty-title {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cv-lib__empty-hint {
+  margin: 0;
+  margin-block-start: 6px;
+  color: var(--cv-ink-muted);
+  font-size: 13px;
+}
+
+.cv-lib__spacer {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 599.98px) {
+  .cv-lib__row {
+    flex-wrap: wrap;
+  }
+
+  .cv-lib__main {
+    flex-basis: calc(100% - 40px);
+  }
+
+  .cv-lib__actions,
+  .cv-lib__confirm {
+    flex-basis: 100%;
+    max-inline-size: none;
+  }
+}

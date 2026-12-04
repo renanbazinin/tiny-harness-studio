@@ -1,0 +1,726 @@
+/*
+ * Markdown (spec §7, §8): class prefix `md-`, logical properties only, dark theme tokens from
+ * :root. Rules are written as `.md-body.md-root …` so they win over the legacy `.md-body` rules in
+ * styles.css while those still exist. Font size and line height inherit from the message (set
+ * `--md-font-size` / `--md-line-height` to override, e.g. in the Nerd Mode pane).
+ */
+
+.md-body.md-root {
+  min-inline-size: 0;
+  font-size: var(--md-font-size, inherit);
+  line-height: var(--md-line-height, inherit);
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* ---------------------------------------------------------------- Blocks */
+
+.md-body.md-root :is(p, ul, ol, blockquote, hr, .md-codeblock, .md-table-wrap, .md-math--display, .md-pre, .md-plain, .md-overflow) {
+  margin-block: 0 0.8em;
+  margin-inline: 0;
+}
+
+.md-body.md-root > :last-child,
+.md-body.md-root :is(li, blockquote, td, th) > :last-child {
+  margin-block-end: 0;
+}
+
+.md-body.md-root :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.15em 0.45em;
+  margin-inline: 0;
+  color: var(--ink-1);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Small models overuse #: keep chat headings modest. */
+.md-body.md-root h1 {
+  font-size: 1.25em;
+}
+
+.md-body.md-root h2 {
+  font-size: 1.15em;
+}
+
+.md-body.md-root h3 {
+  font-size: 1.05em;
+}
+
+.md-body.md-root :is(h4, h5, h6) {
+  font-size: 1em;
+}
+
+.md-body.md-root h6 {
+  color: var(--ink-2);
+}
+
+.md-body.md-root > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+
+.md-body.md-root strong {
+  font-weight: 650;
+  color: var(--ink-1);
+}
+
+.md-body.md-root del {
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- Lists */
+
+.md-body.md-root :is(ul, ol) {
+  padding-inline-start: 1.55em;
+}
+
+.md-body.md-root li {
+  margin-block: 0.2em;
+  /* Each item's text picks its own direction; the marker stays on the list's side. */
+  unicode-bidi: plaintext;
+}
+
+.md-body.md-root li > :is(ul, ol) {
+  margin-block: 0.2em 0;
+}
+
+.md-body.md-root li > p {
+  margin-block: 0 0.4em;
+}
+
+.md-body.md-root li::marker {
+  color: var(--ink-3);
+}
+
+.md-body.md-root ol > li::marker {
+  font-variant-numeric: tabular-nums;
+}
+
+.md-body.md-root .contains-task-list {
+  padding-inline-start: 0.2em;
+  list-style: none;
+}
+
+.md-body.md-root .task-list-item {
+  list-style: none;
+}
+
+.md-body.md-root .md-task {
+  margin-block: 0;
+  margin-inline: 0 0.5em;
+  vertical-align: -0.1em;
+  accent-color: var(--emerald);
+}
+
+/* ---------------------------------------------------------------- Quotes, rules, links */
+
+.md-body.md-root blockquote {
+  padding-block: 0.1em;
+  padding-inline: 0.9em 0;
+  border-inline-start: 3px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+.md-body.md-root hr {
+  block-size: 0;
+  margin-block: 1.2em;
+  border: 0;
+  border-block-start: 1px solid var(--line-strong);
+}
+
+.md-body.md-root .md-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition: text-decoration-color 150ms var(--ease, ease);
+}
+
+.md-body.md-root .md-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.md-body.md-root .md-link--inert {
+  color: var(--ink-2);
+  text-decoration-style: dotted;
+  text-decoration-color: var(--ink-3);
+  cursor: help;
+}
+
+/* ---------------------------------------------------------------- Inline code */
+
+.md-body.md-root .md-icode {
+  padding-block: 0.08em;
+  padding-inline: 0.36em;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.12);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- Code blocks */
+
+.md-codeblock {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0a0e15;
+  direction: ltr;
+  /* Code always reads left to right (spec §7), also inside Hebrew / Arabic replies. */
+  text-align: left;
+  unicode-bidi: isolate;
+}
+
+.md-body.md-root .md-codeblock {
+  margin-block: 0 0.9em;
+}
+
+.md-codeblock__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 32px;
+  padding-block: 2px;
+  padding-inline: 12px 4px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.md-codeblock__lang {
+  overflow: hidden;
+  color: #8b95a5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-codeblock__copy {
+  flex: none;
+  transition: color 150ms var(--ease, ease), background-color 150ms var(--ease, ease);
+}
+
+.md-codeblock__copy--done {
+  color: var(--emerald);
+}
+
+/* The button sits 2px below the block's top edge, which clips (overflow: hidden): an outer ring
+   would lose its top side, so the ring is drawn inside the button. */
+.md-codeblock .md-codeblock__copy:focus-visible {
+  outline-offset: -2px;
+}
+
+.md-codeblock__pre {
+  margin: 0;
+  padding-block: 11px;
+  padding-inline: 14px;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  color: #d5dbe5;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre;
+  tab-size: 2;
+  overflow-wrap: normal;
+}
+
+.md-codeblock__pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.md-codeblock__pre > code {
+  display: block;
+  min-inline-size: max-content;
+  font: inherit;
+  background: none;
+}
+
+.md-codeblock--bare {
+  border-radius: 8px;
+}
+
+.md-codeblock--open .md-codeblock__pre {
+  color: #c5ccd8;
+}
+
+.md-pre {
+  overflow: auto;
+  font-family: var(--font-mono);
+  direction: ltr;
+  text-align: left;
+}
+
+/* highlight.js theme, scoped to code blocks (contrast ≥ 4.5:1 on the block background). */
+.md-codeblock .hljs-comment,
+.md-codeblock .hljs-quote {
+  color: #8b95a5;
+  font-style: italic;
+}
+
+.md-codeblock .hljs-keyword,
+.md-codeblock .hljs-selector-tag,
+.md-codeblock .hljs-literal,
+.md-codeblock .hljs-doctag,
+.md-codeblock .hljs-meta .hljs-keyword {
+  color: #c4b5fd;
+}
+
+.md-codeblock .hljs-string,
+.md-codeblock .hljs-regexp,
+.md-codeblock .hljs-addition,
+.md-codeblock .hljs-meta .hljs-string {
+  color: #86efac;
+}
+
+.md-codeblock .hljs-number,
+.md-codeblock .hljs-symbol,
+.md-codeblock .hljs-bullet,
+.md-codeblock .hljs-variable.constant_ {
+  color: #fcd34d;
+}
+
+.md-codeblock .hljs-title,
+.md-codeblock .hljs-title.function_,
+.md-codeblock .hljs-section {
+  color: #7dd3fc;
+}
+
+.md-codeblock .hljs-title.class_,
+.md-codeblock .hljs-type,
+.md-codeblock .hljs-built_in {
+  color: #f0abfc;
+}
+
+.md-codeblock .hljs-attr,
+.md-codeblock .hljs-attribute,
+.md-codeblock .hljs-property,
+.md-codeblock .hljs-selector-class,
+.md-codeblock .hljs-selector-id {
+  color: #93c5fd;
+}
+
+.md-codeblock .hljs-name,
+.md-codeblock .hljs-tag,
+.md-codeblock .hljs-variable,
+.md-codeblock .hljs-template-variable,
+.md-codeblock .hljs-params {
+  color: #fda4af;
+}
+
+.md-codeblock .hljs-meta,
+.md-codeblock .hljs-punctuation,
+.md-codeblock .hljs-operator {
+  color: #a7b0bf;
+}
+
+.md-codeblock .hljs-deletion {
+  color: #fca5a5;
+  background: rgba(244, 63, 94, 0.12);
+}
+
+.md-codeblock .hljs-addition {
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.md-codeblock .hljs-emphasis {
+  font-style: italic;
+}
+
+.md-codeblock .hljs-strong {
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- Tables */
+
+.md-body.md-root .md-table-wrap {
+  inline-size: auto;
+  max-inline-size: 100%;
+  margin-block: 0 0.9em;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.md-body.md-root .md-table-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.md-body.md-root .md-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+
+.md-body.md-root :is(th, td) {
+  padding-block: 6px;
+  padding-inline: 10px;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  min-inline-size: 3ch;
+}
+
+.md-body.md-root th {
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.md-body.md-root tbody tr:last-child > :is(th, td) {
+  border-block-end: 0;
+}
+
+.md-body.md-root tbody tr:nth-child(even) > td {
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.md-body.md-root :is(th, td).md-align-start {
+  text-align: start;
+}
+
+.md-body.md-root :is(th, td).md-align-end {
+  text-align: end;
+}
+
+.md-body.md-root :is(th, td).md-align-center {
+  text-align: center;
+}
+
+.md-body.md-root td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- Math */
+
+.md-math {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.md-body.md-root .md-math--display {
+  display: block;
+  margin-block: 0 0.9em;
+  padding-block: 0.2em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+.md-root .katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-size: 1.06em;
+}
+
+.md-root .katex-display {
+  margin: 0;
+}
+
+.md-math--pending,
+.md-math--pending > code,
+.md-math--source > code {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.md-math--display:is(.md-math--pending, .md-math--source) {
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+/* ---------------------------------------------------------------- Citation chips */
+
+.md-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: 100%;
+  margin-inline: 2px;
+  padding-block: 0;
+  padding-inline: 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.74em;
+  font-weight: 600;
+  line-height: 1.75;
+  vertical-align: 0.06em;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  transition:
+    background-color 150ms var(--ease, ease),
+    border-color 150ms var(--ease, ease),
+    color 150ms var(--ease, ease);
+}
+
+button.md-cite {
+  appearance: none;
+  cursor: pointer;
+  font-family: var(--font-mono);
+}
+
+.md-cite__icon {
+  flex: none;
+}
+
+.md-cite__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.md-cite--verified {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: var(--emerald-dim, rgba(16, 185, 129, 0.14));
+  color: #34d399;
+}
+
+.md-cite--unverified {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: var(--amber-dim, rgba(245, 158, 11, 0.14));
+  color: #fbbf24;
+}
+
+.md-cite--neutral {
+  border-color: rgba(56, 189, 248, 0.38);
+  background: var(--accent-dim, rgba(56, 189, 248, 0.14));
+  color: #7dd3fc;
+}
+
+button.md-cite--verified:hover {
+  background: rgba(16, 185, 129, 0.24);
+}
+
+button.md-cite--unverified:hover {
+  background: rgba(245, 158, 11, 0.24);
+}
+
+button.md-cite--neutral:hover {
+  background: rgba(56, 189, 248, 0.24);
+}
+
+button.md-cite:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- Image chips */
+
+.md-img-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: 100%;
+  padding-block: 1px;
+  padding-inline: 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.86em;
+  line-height: 1.6;
+  text-decoration: none;
+  vertical-align: middle;
+  transition:
+    border-color 150ms var(--ease, ease),
+    color 150ms var(--ease, ease);
+}
+
+a.md-img-chip:hover {
+  border-color: var(--accent);
+  color: var(--ink-1);
+}
+
+.md-img-chip__icon {
+  flex: none;
+}
+
+.md-img-chip__alt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-img-chip__host {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+
+.md-img-chip--blocked {
+  border-style: dotted;
+  color: var(--ink-3);
+}
+
+/* ---------------------------------------------------------------- Footnotes */
+
+.md-body.md-root .footnotes {
+  margin-block-start: 1.2em;
+  padding-block-start: 0.6em;
+  border-block-start: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.88em;
+}
+
+.md-body.md-root .footnotes .md-footnotes__label {
+  margin-block: 0 0.4em;
+  color: var(--ink-3);
+  font-size: 0.92em;
+  font-weight: 600;
+}
+
+.md-body.md-root [data-footnote-ref] {
+  padding-inline: 1px;
+  text-decoration: none;
+}
+
+.md-body.md-root sup {
+  line-height: 0;
+}
+
+.md-fn-back {
+  display: inline-block;
+}
+
+/* The back arrow follows the footnote's own direction, not the page's. */
+.md-fn-back:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+/* ---------------------------------------------------------------- Long replies */
+
+.md-overflow__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block: 0 0.6em;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.md-overflow__button {
+  min-block-size: 28px;
+  padding-block: 2px;
+  padding-inline: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--ease, ease),
+    background-color 150ms var(--ease, ease);
+}
+
+.md-overflow__button:hover {
+  border-color: var(--accent);
+  background: var(--surface-3);
+}
+
+.md-body.md-root .md-plain {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- Streaming caret */
+
+.md-caret {
+  display: inline-block;
+  inline-size: 0.5em;
+  block-size: 1.05em;
+  margin-inline-start: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  vertical-align: -0.17em;
+  opacity: 0.9;
+  animation: md-caret-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes md-caret-pulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ---------------------------------------------------------------- Compact (reasoning steps) */
+
+.md-body.md-root--compact :is(p, ul, ol, blockquote, hr, .md-codeblock, .md-table-wrap, .md-math--display) {
+  margin-block: 0 0.5em;
+}
+
+.md-body.md-root--compact .md-hd {
+  margin-block: 0.6em 0.25em;
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.md-body.md-root--compact > .md-hd:first-child {
+  margin-block-start: 0;
+}
+
+.md-body.md-root--compact .md-codeblock__pre {
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- Utilities, motion */
+
+.md-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-root *,
+  .md-cite,
+  .md-img-chip,
+  .md-codeblock__copy {
+    transition: none !important;
+  }
+
+  .md-caret {
+    animation: none;
+    opacity: 0.7;
+  }
+}

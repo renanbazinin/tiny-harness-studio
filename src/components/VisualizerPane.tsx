@@ -1,3 +1,4 @@
+import { useId, useMemo, type JSX, type ReactNode } from "react";
 import { Activity, FileSearch, Gauge, Terminal } from "lucide-react";
 import type {
   AskResult,
@@ -10,10 +11,13 @@ import type {
   ToolStepRecord,
   TurnBudgetSnapshot,
 } from "../harness/types";
+import { useI18n } from "../i18n/I18nProvider";
+import { DocumentHeatmap, type LineJumpTarget } from "./DocumentHeatmap";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { EventTrace } from "./EventTrace";
 import { ExecutionTimeline, type ActiveToolCall } from "./ExecutionTimeline";
 import { TokenBudgetMeter } from "./TokenBudgetMeter";
-import { DocumentHeatmap, type LineJumpTarget } from "./DocumentHeatmap";
-import { EventTrace } from "./EventTrace";
+import { Tabs, tabPanelProps, type TabItem } from "./ui";
 
 export type VisualizerTab = "timeline" | "budget" | "heatmap" | "trace";
 
@@ -35,6 +39,17 @@ type VisualizerPaneProps = {
   jumpTarget: LineJumpTarget | null;
 };
 
+function TabLabel({ icon, label, count }: { icon: ReactNode; label: string; count?: string }): JSX.Element {
+  return (
+    <span className="nerd-viz__tab">
+      {icon}
+      <span>{label}</span>
+      {count !== undefined ? <span className="nerd-viz__count mono">{count}</span> : null}
+    </span>
+  );
+}
+
+/** The inspector: execution flow, context budget, file coverage and the raw event trace, as tabs. */
 export function VisualizerPane({
   activeTab,
   onSelectTab,
@@ -51,91 +66,79 @@ export function VisualizerPane({
   isRunning,
   bypassHarness,
   jumpTarget,
-}: VisualizerPaneProps) {
-  const nonDeltaCount = events.filter((e) => e.type !== "text_delta").length;
+}: VisualizerPaneProps): JSX.Element {
+  const { t, fmt } = useI18n();
+  const prefix = useId();
+
+  const traceCount = useMemo(() => {
+    let n = 0;
+    for (const e of Array.isArray(events) ? events : []) {
+      if (e && typeof e === "object" && e.type !== "text_delta" && e.type !== "thinking_delta") n += 1;
+    }
+    return n;
+  }, [events]);
+
+  const toolCount = steps.length + activeCalls.length;
+  const tabs: ReadonlyArray<TabItem<VisualizerTab>> = [
+    {
+      id: "timeline",
+      label: (
+        <TabLabel
+          icon={<Activity size={14} aria-hidden />}
+          label={t("nerd.viz.tab.timeline")}
+          count={toolCount > 0 ? fmt.number(toolCount) : undefined}
+        />
+      ),
+    },
+    { id: "budget", label: <TabLabel icon={<Gauge size={14} aria-hidden />} label={t("nerd.viz.tab.budget")} /> },
+    { id: "heatmap", label: <TabLabel icon={<FileSearch size={14} aria-hidden />} label={t("nerd.viz.tab.heatmap")} /> },
+    {
+      id: "trace",
+      label: (
+        <TabLabel
+          icon={<Terminal size={14} aria-hidden />}
+          label={t("nerd.viz.tab.trace")}
+          count={traceCount > 0 ? fmt.number(traceCount) : undefined}
+        />
+      ),
+    },
+  ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <div className="viz-tabs" role="tablist" aria-label="Harness Visualizer Tabs">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "timeline"}
-          className={`viz-tab ${activeTab === "timeline" ? "active" : ""}`}
-          onClick={() => onSelectTab("timeline")}
-        >
-          <Activity size={13} />
-          <span>Execution Flow</span>
-          {steps.length > 0 && <span className="badge badge-muted mono">{steps.length}</span>}
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "budget"}
-          className={`viz-tab ${activeTab === "budget" ? "active" : ""}`}
-          onClick={() => onSelectTab("budget")}
-        >
-          <Gauge size={13} />
-          <span>Context & Savings</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "heatmap"}
-          className={`viz-tab ${activeTab === "heatmap" ? "active" : ""}`}
-          onClick={() => onSelectTab("heatmap")}
-        >
-          <FileSearch size={13} />
-          <span>Document Heatmap</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "trace"}
-          className={`viz-tab ${activeTab === "trace" ? "active" : ""}`}
-          onClick={() => onSelectTab("trace")}
-        >
-          <Terminal size={13} />
-          <span>Event Trace</span>
-          {nonDeltaCount > 0 && <span className="badge badge-muted mono">{nonDeltaCount}</span>}
-        </button>
-      </div>
-
-      <div className="viz-body">
-        {activeTab === "timeline" && (
-          <ExecutionTimeline
-            events={events}
-            steps={steps}
-            activeCalls={activeCalls}
-            isRunning={isRunning}
-            bypassHarness={bypassHarness}
-          />
-        )}
-
-        {activeTab === "budget" && (
-          <TokenBudgetMeter
-            snapshots={snapshots}
-            plan={plan}
-            budget={budget}
-            lastResult={lastResult}
-            bypassHarness={bypassHarness}
-          />
-        )}
-
-        {activeTab === "heatmap" && (
-          <DocumentHeatmap
-            documents={documents}
-            coverage={coverage}
-            plan={plan}
-            store={store}
-            jumpTarget={jumpTarget}
-          />
-        )}
-
-        {activeTab === "trace" && <EventTrace events={events} />}
+    <div className="nerd-viz">
+      <Tabs
+        tabs={tabs}
+        value={activeTab}
+        onChange={onSelectTab}
+        ariaLabel={t("nerd.viz.label")}
+        idPrefix={prefix}
+        fitted
+        className="nerd-viz__tabs"
+      />
+      <div {...tabPanelProps(prefix, activeTab)} className="nerd-viz__body">
+        <ErrorBoundary resetKeys={[activeTab]}>
+          {activeTab === "timeline" ? (
+            <ExecutionTimeline
+              events={events}
+              steps={steps}
+              activeCalls={activeCalls}
+              isRunning={isRunning}
+              bypassHarness={bypassHarness}
+            />
+          ) : activeTab === "budget" ? (
+            <TokenBudgetMeter
+              snapshots={snapshots}
+              plan={plan}
+              budget={budget}
+              lastResult={lastResult}
+              bypassHarness={bypassHarness}
+            />
+          ) : activeTab === "heatmap" ? (
+            <DocumentHeatmap documents={documents} coverage={coverage} plan={plan} store={store} jumpTarget={jumpTarget} />
+          ) : (
+            <EventTrace events={events} />
+          )}
+        </ErrorBoundary>
       </div>
     </div>
   );

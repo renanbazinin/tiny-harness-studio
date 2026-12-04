@@ -1,0 +1,69 @@
+/* Paste-text dialog body. Prefix cv-. Logical properties only. */
+
+.cv-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cv-paste__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cv-paste__label {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.cv-paste__input,
+.cv-paste__text {
+  inline-size: 100%;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-0);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 150ms var(--ease);
+}
+
+.cv-paste__text {
+  min-block-size: 180px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  unicode-bidi: plaintext;
+}
+
+/* Focus shows on the border; the transparent outline is drawn in forced-colors mode, where border
+   colours are overridden. */
+.cv-paste__input:focus-visible,
+.cv-paste__text:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+}
+
+.cv-paste__text[aria-invalid="true"] {
+  border-color: color-mix(in srgb, var(--rose) 70%, transparent);
+}
+
+.cv-paste__error {
+  margin: 0;
+  color: #fda4af;
+  font-size: 12.5px;
+}
+
+@media (pointer: coarse) {
+  .cv-paste__input,
+  .cv-paste__text {
+    font-size: 16px;
+  }
+}

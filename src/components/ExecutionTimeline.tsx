@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type JSX, type ReactNode } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
   Code2,
   Cpu,
   FileText,
@@ -18,6 +17,9 @@ import {
   Wrench,
 } from "lucide-react";
 import type { HarnessEvent, ToolStepRecord } from "../harness/types";
+import { useI18n } from "../i18n/I18nProvider";
+import { safeJsonStringify } from "./eventTraceLogic";
+import { Spinner } from "./ui";
 
 export type PipelineStage = "plan" | "model" | "tools" | "masking" | "answer" | "citations";
 
@@ -31,6 +33,8 @@ export type ActiveToolCall = {
   startedAt: number;
 };
 
+type StageState = "idle" | "active" | "done" | "skipped";
+
 type ExecutionTimelineProps = {
   events: HarnessEvent[];
   steps: ToolStepRecord[];
@@ -39,33 +43,53 @@ type ExecutionTimelineProps = {
   bypassHarness: boolean;
 };
 
-function toolIcon(name: string) {
+const STAGES: ReadonlyArray<{ key: PipelineStage; icon: ReactNode }> = [
+  { key: "plan", icon: <Layers size={14} aria-hidden /> },
+  { key: "model", icon: <Cpu size={14} aria-hidden /> },
+  { key: "tools", icon: <Wrench size={14} aria-hidden /> },
+  { key: "masking", icon: <Activity size={14} aria-hidden /> },
+  { key: "answer", icon: <Sparkles size={14} aria-hidden /> },
+  { key: "citations", icon: <ShieldCheck size={14} aria-hidden /> },
+];
+
+/** Longest arguments / result JSON shown inline (the trace export has everything). */
+const MAX_JSON_CHARS = 20_000;
+
+function clipped(text: string): string {
+  return text.length > MAX_JSON_CHARS ? `${text.slice(0, MAX_JSON_CHARS)}\n…` : text;
+}
+
+function toolIcon(name: string): JSX.Element {
   switch (name) {
     case "search_document":
-      return <Search size={13} />;
+      return <Search size={14} aria-hidden />;
     case "read_document":
-      return <FileText size={13} />;
+      return <FileText size={14} aria-hidden />;
     case "get_document_overview":
-      return <ListTree size={13} />;
+      return <ListTree size={14} aria-hidden />;
     case "aggregate_table":
-      return <Calculator size={13} />;
+      return <Calculator size={14} aria-hidden />;
     case "analyze_whole_document":
-      return <Layers size={13} />;
+      return <Layers size={14} aria-hidden />;
     case "run_js_sandbox":
-      return <Code2 size={13} />;
+      return <Code2 size={14} aria-hidden />;
     default:
-      return <Wrench size={13} />;
+      return <Wrench size={14} aria-hidden />;
   }
 }
 
+function isEvent(value: unknown): value is HarnessEvent {
+  return typeof value === "object" && value !== null && typeof (value as { type?: unknown }).type === "string";
+}
+
 function derivePipelineState(
-  events: HarnessEvent[],
-  steps: ToolStepRecord[],
-  activeCalls: ActiveToolCall[],
+  events: readonly HarnessEvent[],
+  steps: readonly ToolStepRecord[],
+  activeCalls: readonly ActiveToolCall[],
   isRunning: boolean,
   bypassHarness: boolean,
-): Record<PipelineStage, "idle" | "active" | "done" | "skipped"> {
-  const state: Record<PipelineStage, "idle" | "active" | "done" | "skipped"> = {
+): Record<PipelineStage, StageState> {
+  const state: Record<PipelineStage, StageState> = {
     plan: "idle",
     model: "idle",
     tools: "idle",
@@ -73,10 +97,7 @@ function derivePipelineState(
     answer: "idle",
     citations: "idle",
   };
-
-  if (events.length === 0 && !isRunning) {
-    return state;
-  }
+  if (events.length === 0 && !isRunning) return state;
 
   let hasPlan = false;
   let hasTurn = false;
@@ -88,6 +109,7 @@ function derivePipelineState(
   let lastPhase: "tools" | "final" | undefined;
 
   for (const ev of events) {
+    if (!isEvent(ev)) continue;
     if (ev.type === "plan") hasPlan = true;
     if (ev.type === "turn_start") {
       hasTurn = true;
@@ -110,7 +132,7 @@ function derivePipelineState(
     state.tools = bypassHarness ? "skipped" : hasTools ? "done" : "skipped";
     state.masking = bypassHarness ? "skipped" : hasMasking ? "done" : "skipped";
     state.answer = "done";
-    state.citations = bypassHarness ? "skipped" : hasCitations ? "done" : "done";
+    state.citations = bypassHarness ? "skipped" : "done";
   } else if (isRunning) {
     if (hasTools) state.tools = "done";
     if (hasMasking) state.masking = "done";
@@ -121,226 +143,203 @@ function derivePipelineState(
       state.model = "active";
     }
     if (hasCitations) state.citations = "done";
-  } else if (events.length > 0) {
+  } else {
     state.model = hasTurn ? "done" : "idle";
     state.tools = hasTools ? "done" : "idle";
     state.masking = hasMasking ? "done" : "idle";
     state.answer = hasText ? "done" : "idle";
     state.citations = hasCitations ? "done" : "idle";
   }
-
   return state;
 }
 
-export function ExecutionTimeline({
-  events,
-  steps,
-  activeCalls,
-  isRunning,
-  bypassHarness,
-}: ExecutionTimelineProps) {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const stageState = derivePipelineState(events, steps, activeCalls, isRunning, bypassHarness);
+/** Pipeline strip, recovery counters, in-flight calls and the tool-call waterfall of the latest reply. */
+export function ExecutionTimeline({ events, steps, activeCalls, isRunning, bypassHarness }: ExecutionTimelineProps): JSX.Element {
+  const { t, fmt } = useI18n();
+  // Open rows by position: step ids repeat when a call is deduped or repaired.
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  const safeEvents = Array.isArray(events) ? events : [];
+  const stageState = derivePipelineState(safeEvents, steps, activeCalls, isRunning, bypassHarness);
 
-  const stages: Array<{ key: PipelineStage; label: string; icon: ReactNode }> = [
-    { key: "plan", label: "Plan 5K Split", icon: <Layers size={12} /> },
-    { key: "model", label: "Model Turn", icon: <Cpu size={12} /> },
-    { key: "tools", label: "Tool Calls", icon: <Wrench size={12} /> },
-    { key: "masking", label: "Masking", icon: <Activity size={12} /> },
-    { key: "answer", label: "Answer", icon: <Sparkles size={12} /> },
-    { key: "citations", label: "Citation Check", icon: <ShieldCheck size={12} /> },
-  ];
+  let nudges = 0;
+  let overflows = 0;
+  let maskPasses = 0;
+  let maskedTokens = 0;
+  for (const e of safeEvents) {
+    if (!isEvent(e)) continue;
+    if (e.type === "nudge_retry") nudges += 1;
+    else if (e.type === "overflow_recovery") overflows += 1;
+    else if (e.type === "masking_applied") {
+      maskPasses += 1;
+      maskedTokens += Number.isFinite(e.tokensFreed) ? e.tokensFreed : 0;
+    }
+  }
 
-  const nudgeCount = events.filter((e) => e.type === "nudge_retry").length;
-  const overflowCount = events.filter((e) => e.type === "overflow_recovery").length;
-  const maskEvents = events.filter((e) => e.type === "masking_applied");
-  const totalMaskedTokens = maskEvents.reduce(
-    (sum, e) => (e.type === "masking_applied" ? sum + e.tokensFreed : sum),
-    0,
-  );
-
-  const toggle = (id: string) => {
-    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggle = (index: number): void => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
   };
 
+  const runState = isRunning ? "running" : safeEvents.length > 0 ? "done" : "idle";
+  // Screen readers hear only the tool that started, from a status that is always mounted (so the
+  // first call of a turn is announced too); the in-flight cards with their JSON stay silent.
+  const latestCall = activeCalls[activeCalls.length - 1];
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* Pipeline Strip */}
-      <div>
-        <div className="section-header" style={{ marginBottom: 7 }}>
-          <span>Execution Pipeline</span>
-          {isRunning ? (
-            <span className="badge badge-cyan">Running</span>
-          ) : events.length > 0 ? (
-            <span className="badge badge-emerald">Ready</span>
-          ) : (
-            <span className="badge badge-muted">Idle</span>
-          )}
+    <div className="nerd-flow">
+      <p className="sr-only" role="status">
+        {latestCall ? t("nerd.flow.runningTool", { tool: latestCall.name }) : ""}
+      </p>
+      <section className="nerd-card">
+        <div className="nerd-section-head">
+          <h3 className="nerd-heading">{t("nerd.flow.pipeline")}</h3>
+          <span className={`badge ${runState === "running" ? "badge-cyan" : runState === "done" ? "badge-emerald" : "badge-muted"}`}>
+            {t(`nerd.flow.run.${runState}`)}
+          </span>
         </div>
-        <div className="pipeline-strip">
-          {stages.map((s) => {
-            const st = stageState[s.key];
+        <ol className="nerd-pipeline">
+          {STAGES.map((stage) => {
+            const st = stageState[stage.key];
             return (
-              <div key={s.key} className={`pipeline-node ${st}`}>
-                {s.icon}
-                <span>{s.label}</span>
-              </div>
+              <li key={stage.key} className={`nerd-stage nerd-stage--${st}`}>
+                {stage.icon}
+                <span>{t(`nerd.flow.stage.${stage.key}`)}</span>
+                <span className="sr-only">{t(`nerd.flow.state.${st}`)}</span>
+              </li>
             );
           })}
-        </div>
-      </div>
-
-      {/* Harness Resilience Summary */}
-      {(nudgeCount > 0 || overflowCount > 0 || maskEvents.length > 0) && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          {maskEvents.length > 0 && (
-            <span className="badge badge-violet">
-              Masking: {maskEvents.length} pass ({totalMaskedTokens.toLocaleString()} tok freed)
-            </span>
-          )}
-          {nudgeCount > 0 && (
-            <span className="badge badge-amber">Small-Model Nudge: {nudgeCount}x</span>
-          )}
-          {overflowCount > 0 && (
-            <span className="badge badge-rose">Overflow Recovery: {overflowCount}x</span>
-          )}
-        </div>
-      )}
-
-      {/* Active in-flight calls */}
-      {activeCalls.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div className="section-header">
-            <span>In-Flight Tool Calls</span>
-            <span className="badge badge-cyan">{activeCalls.length} active</span>
+        </ol>
+        {maskPasses > 0 || nudges > 0 || overflows > 0 ? (
+          <div className="nerd-badges">
+            {maskPasses > 0 ? (
+              <>
+                <span className="badge badge-violet">{t("nerd.flow.maskPasses", { count: maskPasses })}</span>
+                <span className="badge badge-violet">{t("nerd.flow.tokensFreed", { count: maskedTokens })}</span>
+              </>
+            ) : null}
+            {nudges > 0 ? <span className="badge badge-amber">{t("nerd.flow.nudges", { count: nudges })}</span> : null}
+            {overflows > 0 ? <span className="badge badge-rose">{t("nerd.flow.overflows", { count: overflows })}</span> : null}
           </div>
-          {activeCalls.map((call) => (
-            <div key={call.callId} className="waterfall-card" style={{ borderColor: "rgba(56,189,248,0.45)" }}>
-              <div className="waterfall-head">
-                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                  <span style={{ color: "var(--accent)" }}>{toolIcon(call.name)}</span>
-                  <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>
-                    {call.name}
-                  </span>
-                  <span className="badge badge-cyan">Turn {call.turn}</span>
-                  {call.repaired && <span className="badge badge-amber">REPAIRED</span>}
-                </div>
-                <span className="badge badge-muted">executing...</span>
-              </div>
-              <div className="waterfall-body">
-                <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{call.describe}</div>
-                <pre className="code-pre">{JSON.stringify(call.args, null, 2)}</pre>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+        ) : null}
+      </section>
 
-      {/* Completed tool call waterfall */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-        <div className="section-header">
-          <span>Tool Execution Waterfall</span>
-          <span className="mono" style={{ color: "var(--text-muted)" }}>
-            {steps.length} call{steps.length === 1 ? "" : "s"}
-          </span>
+      {activeCalls.length > 0 ? (
+        <section className="nerd-card">
+          <div className="nerd-section-head">
+            <h3 className="nerd-heading">{t("nerd.flow.inFlight")}</h3>
+            <span className="badge badge-cyan">{fmt.number(activeCalls.length)}</span>
+          </div>
+          <ul className="nerd-steps">
+            {activeCalls.map((call, index) => (
+              <li key={`${call.callId}-${index}`} className="nerd-step nerd-step--active">
+                <div className="nerd-step__row">
+                  <span className="nerd-step__icon nerd-step__icon--active">{toolIcon(call.name)}</span>
+                  <code className="nerd-step__name">{call.name}</code>
+                  <span className="badge badge-muted">{t("nerd.flow.turn", { turn: call.turn })}</span>
+                  {call.repaired ? <span className="badge badge-amber">{t("nerd.flag.repaired")}</span> : null}
+                  <span className="nerd-spacer" />
+                  <Spinner size={14} label="" />
+                  <span className="nerd-muted">{t("nerd.flow.executing")}</span>
+                </div>
+                {call.describe ? (
+                  <p className="nerd-step__describe" dir="auto">
+                    {call.describe}
+                  </p>
+                ) : null}
+                <pre className="nerd-code" dir="ltr">
+                  {clipped(safeJsonStringify(call.args, 2))}
+                </pre>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className="nerd-card">
+        <div className="nerd-section-head">
+          <h3 className="nerd-heading">{t("nerd.flow.waterfall")}</h3>
+          <span className="nerd-muted">{t("common.toolCalls", { count: steps.length })}</span>
         </div>
 
         {steps.length === 0 && activeCalls.length === 0 ? (
-          <div
-            style={{
-              padding: 18,
-              borderRadius: "var(--radius-md)",
-              border: "1px dashed var(--border-default)",
-              textAlign: "center",
-              color: "var(--text-muted)",
-              fontSize: 12,
-            }}
-          >
-            {bypassHarness
-              ? "Raw Truncation mode disables harness tools — toggle Harness ON to see tool calls."
-              : "Ask a question to watch the harness split >5K docs into cards, call tools in parallel, and verify citations."}
-          </div>
+          <p className="nerd-empty">{bypassHarness ? t("nerd.flow.emptyRaw") : t("nerd.flow.empty")}</p>
         ) : (
-          steps.map((step, index) => {
-            const isOpen = !!expanded[step.id];
-            return (
-              <div key={step.id} className="waterfall-card">
-                <div className="waterfall-head" onClick={() => toggle(step.id)}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                    {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                    <span style={{ color: step.error ? "var(--rose)" : "var(--cyan)" }}>
-                      {toolIcon(step.name)}
-                    </span>
-                    <span className="mono" style={{ fontWeight: 600, fontSize: 12 }}>
-                      #{index + 1} {step.name}
-                    </span>
-                    <span className="badge badge-muted">T{step.turn}</span>
-                    {step.deduped && <span className="badge badge-amber">DEDUP</span>}
-                    {step.masked && <span className="badge badge-violet">MASKED</span>}
-                    {step.repaired && <span className="badge badge-amber">REPAIRED</span>}
-                    {step.error && (
-                      <span className="badge badge-rose">
-                        <AlertTriangle size={10} /> ERROR
-                      </span>
+          <ol className="nerd-steps">
+            {steps.map((step, index) => {
+              const isOpen = expanded.has(index);
+              const failed = Boolean(step.error);
+              return (
+                <li key={index} className={`nerd-step${failed ? " nerd-step--error" : ""}`}>
+                  <button type="button" className="nerd-step__head" aria-expanded={isOpen} onClick={() => toggle(index)}>
+                    {isOpen ? (
+                      <ChevronDown size={14} aria-hidden />
+                    ) : (
+                      <ChevronRight size={14} aria-hidden className="flip-rtl" />
                     )}
+                    <span className={`nerd-step__icon${failed ? " nerd-step__icon--error" : ""}`}>{toolIcon(step.name)}</span>
+                    <span className="nerd-step__index mono">{fmt.number(index + 1)}</span>
+                    <code className="nerd-step__name">{step.name}</code>
+                    <span className="badge badge-muted">{t("nerd.flow.turn", { turn: step.turn })}</span>
+                    {step.deduped ? (
+                      <span className="badge badge-amber" title={t("nerd.flag.dedupedHint")}>
+                        {t("nerd.flag.deduped")}
+                      </span>
+                    ) : null}
+                    {step.masked ? (
+                      <span className="badge badge-violet" title={t("nerd.flag.maskedHint")}>
+                        {t("nerd.flag.masked")}
+                      </span>
+                    ) : null}
+                    {step.repaired ? (
+                      <span className="badge badge-amber" title={t("nerd.flag.repairedHint")}>
+                        {t("nerd.flag.repaired")}
+                      </span>
+                    ) : null}
+                    {failed ? (
+                      <span className="badge badge-rose">
+                        <AlertTriangle size={12} aria-hidden /> {t("nerd.flow.error")}
+                      </span>
+                    ) : null}
+                    <span className="nerd-spacer" />
+                    <span className="nerd-step__metric">{t("common.tokens", { count: step.resultTokens })}</span>
+                    <span className="nerd-step__metric">{fmt.duration(step.durationMs)}</span>
+                  </button>
+                  <div className="nerd-step__line">
+                    <span className="nerd-step__describe" dir="auto">
+                      {step.describe || step.summary}
+                    </span>
+                    {!failed && step.summary ? (
+                      <span className="nerd-step__summary" dir="auto">
+                        <CheckCircle2 size={12} aria-hidden /> {step.summary}
+                      </span>
+                    ) : null}
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                    <span className="mono" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                      {step.resultTokens.toLocaleString()} tok · {step.resultChars.toLocaleString()} ch
-                    </span>
-                    <span className="badge badge-muted mono">
-                      <Clock size={10} /> {step.durationMs}ms
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    padding: "0 11px 8px 30px",
-                    fontSize: 11.5,
-                    color: "var(--text-secondary)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                  }}
-                >
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {step.describe || step.summary}
-                  </span>
-                  {!step.error && (
-                    <span style={{ color: "var(--emerald)", display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                      <CheckCircle2 size={11} />
-                      <span style={{ fontSize: 10.5 }}>{step.summary}</span>
-                    </span>
-                  )}
-                </div>
-
-                {isOpen && (
-                  <div className="waterfall-body">
-                    <div>
-                      <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
-                        ARGUMENTS
+                  {isOpen ? (
+                    <div className="nerd-step__detail">
+                      <div>
+                        <div className="nerd-label">{t("nerd.flow.args")}</div>
+                        <pre className="nerd-code" dir="ltr">
+                          {clipped(safeJsonStringify(step.args, 2))}
+                        </pre>
                       </div>
-                      <pre className="code-pre">{JSON.stringify(step.args, null, 2)}</pre>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--text-muted)", marginBottom: 4 }}>
-                        {step.error ? "ERROR" : "RESULT"}
+                      <div>
+                        <div className="nerd-label">{failed ? t("nerd.flow.error") : t("nerd.flow.result")}</div>
+                        <pre className="nerd-code" dir="ltr">
+                          {failed ? step.error : clipped(safeJsonStringify(step.result ?? { summary: step.summary }, 2))}
+                        </pre>
                       </div>
-                      <pre className="code-pre">
-                        {step.error
-                          ? step.error
-                          : JSON.stringify(step.result ?? { summary: step.summary }, null, 2)}
-                      </pre>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
         )}
-      </div>
+      </section>
     </div>
   );
 }

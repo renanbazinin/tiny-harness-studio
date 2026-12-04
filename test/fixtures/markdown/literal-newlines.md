@@ -1,0 +1,1 @@
+**Summary:**\n- The connection pool was exhausted (prod-outage.log L12)\n- Failover finished at 14:11\n\nUse `printf('\n')` in the probe script so every check ends with a newline.\n\nNext step: cap the pool size.

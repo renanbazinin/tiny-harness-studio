@@ -1,0 +1,157 @@
+/*
+ * Settings dialog (workstream C). Prefix `st-`; buttons, fields and rows reuse the model UI's
+ * `ml-` classes (../model/model.css). Logical properties only.
+ */
+
+.st-panel {
+  min-block-size: 360px;
+  padding-block-start: 16px;
+}
+
+/* The tab panel is a Tab stop (tabIndex 0): a ring from the keyboard, none after a click. */
+.st-panel:focus {
+  outline: none;
+}
+
+.st-panel:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.st-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.st-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-select {
+  max-inline-size: 320px;
+}
+
+.st-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding-block: 12px;
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-1);
+}
+
+.st-current__text {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.st-current__name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-1);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-current__status {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-error {
+  color: #fda4af;
+}
+
+.st-textarea {
+  font-size: 13.5px;
+}
+
+.st-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--line);
+}
+
+.st-advanced > .ml-disclosure {
+  margin-block-start: 8px;
+}
+
+.st-advanced__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.st-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.st-item__text {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.st-item__title {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Focus falls back to the title when its button is disabled after the action. */
+.st-item__title:focus {
+  outline: none;
+}
+
+.st-item__title:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.st-confirm {
+  inline-size: 100%;
+}
+
+.st-reset {
+  align-self: flex-start;
+}
+
+.st-status {
+  min-block-size: 1.4em;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+@media (max-width: 599px) {
+  .st-panel {
+    min-block-size: 0;
+  }
+
+  .st-select {
+    max-inline-size: none;
+  }
+}

@@ -1,0 +1,702 @@
+/**
+ * MessageItem and the thinking panel rendered on the server (spec §5): user bubbles, assistant
+ * replies with activity, every error kind, stopped / length-cut / empty replies, the waiting state,
+ * Hebrew and Arabic text, compact density, header variants and the metrics grid.
+ *
+ * The Markdown renderer and the normaliser belong to workstream A and are replaced here by small
+ * stand-ins, so these tests check MessageItem's own contract (what it passes and shows around the
+ * body) and do not depend on the Markdown pipeline.
+ */
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { ThinkingBlock } from "../src/components/ThinkingBlock";
+import { InlineEditor } from "../src/components/message/InlineEditor";
+import { formatElapsed } from "../src/components/message/LiveTimer";
+import { MessageItem, type MessageItemProps } from "../src/components/message/MessageItem";
+import { buildMetricRows } from "../src/components/message/MetricsGrid";
+import { ThinkingPanel } from "../src/components/message/ThinkingPanel";
+import {
+  citationSummaryOf,
+  droppedMessageCount,
+  editorKeyAction,
+  editSubmitOutcome,
+  errorViewOf,
+  finishTagOf,
+  footerModelLabel,
+  isAnswerVisible,
+  replyDurationMs,
+  replyEndAnnouncement,
+} from "../src/components/message/messageLogic";
+import { claimReplyFocus, focusWithinOrLost, REPLY_FOCUS_TTL_MS, requestReplyFocus } from "../src/components/message/replyFocus";
+import type { ToolStepRecord } from "../src/harness/types";
+import { createFormatters } from "../src/i18n/format";
+import { I18nProvider } from "../src/i18n/I18nProvider";
+import type { Locale } from "../src/i18n/locales";
+import { createTranslator } from "../src/i18n/translate";
+import type { ActivityStep, ChatErrorCode, ChatUiMessage, MessageMetrics } from "../src/state/types";
+import { MOCK_MESSAGES, MOCK_NOW } from "./helpers/mockStudioState";
+
+vi.mock("../src/components/markdown/Markdown", () => ({
+  Markdown: (props: { text: string; variant?: string; streaming?: boolean; truncated?: boolean; idPrefix?: string }) => (
+    <div
+      className="md-stand-in"
+      dir="auto"
+      data-variant={props.variant ?? "default"}
+      data-streaming={String(props.streaming === true)}
+      data-truncated={String(props.truncated === true)}
+      data-id-prefix={props.idPrefix}
+    >
+      {props.text}
+    </div>
+  ),
+  preloadMarkdownExtras: () => Promise.resolve(),
+}));
+
+vi.mock("../src/components/markdown/normalize", () => ({
+  normalizeModelMarkdown: (text: string) => text.replace(/<think>[\s\S]*?<\/think>/g, "").trim(),
+}));
+
+vi.mock("../src/components/markdown/CodeBlock", () => ({
+  CodeBlock: (props: { code: string }) => <pre className="code-stand-in">{props.code}</pre>,
+}));
+
+const noop = (): void => undefined;
+const en = createTranslator("en");
+/** First-strong isolate / pop directional isolate (what `isolate()` wraps technical names in). */
+const FSI = "⁨";
+const PDI = "⁩";
+
+type RenderProps = Partial<MessageItemProps> & { message: ChatUiMessage };
+
+function render(node: ReactNode, locale: Locale = "en"): string {
+  return renderToStaticMarkup(<I18nProvider initialLocale={locale}>{node}</I18nProvider>);
+}
+
+function renderMessage(props: RenderProps, locale: Locale = "en"): string {
+  return render(<MessageItem isLastAssistant={false} busy={false} {...props} />, locale);
+}
+
+/** Visible text of rendered markup (tags removed, entities decoded). */
+function textOf(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+/** Accessible names of the rendered buttons. */
+function buttonLabels(html: string): string[] {
+  return [...html.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => textOf(m[1] ?? ""));
+}
+
+const BASE_METRICS: MessageMetrics = {
+  modelLabel: "Qwen 3.5 2B",
+  backend: "webgpu",
+  startedAt: MOCK_NOW - 10_000,
+  firstTextAt: MOCK_NOW - 8_000,
+  endedAt: MOCK_NOW - 5_800,
+  finishReason: "stop",
+};
+
+function reply(overrides: Partial<ChatUiMessage> = {}): ChatUiMessage {
+  return { id: "r1", role: "assistant", text: "Here is the answer.", createdAt: MOCK_NOW - 10_000, metrics: BASE_METRICS, ...overrides };
+}
+
+let errorSpy: MockInstance<typeof console.error>;
+let warnSpy: MockInstance<typeof console.warn>;
+
+beforeEach(() => {
+  vi.setSystemTime(MOCK_NOW);
+  errorSpy = vi.spyOn(console, "error");
+  warnSpy = vi.spyOn(console, "warn");
+});
+
+afterEach(() => {
+  // No React key / prop warnings and no missing translations in any render.
+  expect(errorSpy).not.toHaveBeenCalled();
+  expect(warnSpy).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+// ---------------------------------------------------------------------------
+// User messages
+// ---------------------------------------------------------------------------
+
+describe("user message", () => {
+  it("renders a bubble with automatic direction and Edit / Copy actions", () => {
+    const html = renderMessage({ message: MOCK_MESSAGES.userQuestion, onEditAndResend: noop });
+    expect(html).toContain('<article class="msg-item msg-item--user msg-item--settled" data-message-id="msg-1">');
+    expect(html).toContain('<h3 class="sr-only">You said</h3>');
+    expect(html).toContain('<div class="msg-user__text" dir="auto">What caused the outage in prod-outage.log? Cite the lines.</div>');
+    expect(buttonLabels(html)).toEqual(["Edit", "Copy"]);
+  });
+
+  it("hides Edit without a handler and disables it while a reply is generating", () => {
+    expect(buttonLabels(renderMessage({ message: MOCK_MESSAGES.userQuestion }))).toEqual(["Copy"]);
+    const busy = renderMessage({ message: MOCK_MESSAGES.userQuestion, onEditAndResend: noop, busy: true });
+    expect(busy).toMatch(/<button disabled=""[^>]*aria-label="Edit"/);
+  });
+
+  it("keeps Hebrew and Arabic text in their own direction, in any UI language", () => {
+    const hebrew = renderMessage({ message: MOCK_MESSAGES.hebrewUser, onEditAndResend: noop });
+    expect(hebrew).toContain('<div class="msg-user__text" dir="auto">תוכל לסכם את זה בעברית? שלוש נקודות בבקשה.</div>');
+    const arabic: ChatUiMessage = { id: "u-ar", role: "user", text: "لخّص الملف في ثلاث نقاط من فضلك.", createdAt: MOCK_NOW };
+    const html = renderMessage({ message: arabic, onEditAndResend: noop }, "ar");
+    expect(html).toContain('<div class="msg-user__text" dir="auto">لخّص الملف في ثلاث نقاط من فضلك.</div>');
+    expect(buttonLabels(html)).toEqual([createTranslator("ar")("common.edit"), createTranslator("ar")("common.copy")]);
+    expect(html).toContain(`<h3 class="sr-only">${createTranslator("ar")("message.author.user")}</h3>`);
+  });
+
+  it("uses the compact density class", () => {
+    expect(renderMessage({ message: MOCK_MESSAGES.userQuestion, density: "compact" })).toContain("msg-item--compact");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Assistant messages
+// ---------------------------------------------------------------------------
+
+describe("assistant message with activity", () => {
+  const message = MOCK_MESSAGES.assistantWithTools;
+
+  it("shows the closed panel with a one-line summary, the body and the footer", () => {
+    const html = renderMessage({ message, isLastAssistant: true, onRegenerate: noop, currentModelLabel: "Gemma 2 2B" });
+    const text = textOf(html);
+    expect(html).toContain('<h3 class="sr-only">Assistant replied</h3>');
+    expect(html).toContain('data-panel-state="closed"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(text).toContain("Worked for 9.1s · 1 tool");
+    expect(html).not.toContain("tp-body");
+    // Body: wrapped with automatic direction, stable id prefix, not streaming.
+    expect(html).toContain('<div class="msg-body" dir="auto"><div class="md-stand-in" dir="auto" data-variant="default" data-streaming="false" data-truncated="false" data-id-prefix="msg-2-">');
+    expect(text).toContain("The outage was caused by **database connection pool exhaustion**");
+    // Footer: no info button (the panel holds the metrics), Regenerate on the last reply.
+    expect(buttonLabels(html)).toEqual(["Copy", "Regenerate", "View source"]);
+    expect(html).toContain('aria-pressed="false"');
+    // Metadata: duration, a model that differs from the current one, citations (one unsupported).
+    expect(html).toContain('<span class="msg-meta-item" title="Total reply time">15s</span>');
+    const model = message.metrics?.modelLabel ?? "";
+    expect(html).toContain(`title="Answered by ${FSI}${model}${PDI}"><bdi dir="ltr">${model}</bdi></span>`);
+    expect(html).toContain('class="msg-meta-item msg-cited msg-cited--partial" title="Citations found in the attached files: 2 of 3"');
+    expect(text).toContain("2/3 cited");
+    expect(html).not.toContain("msg-tag");
+  });
+
+  it("offers Regenerate only on the last reply and hides the model when it is the current one", () => {
+    const older = renderMessage({ message, isLastAssistant: false, onRegenerate: noop, currentModelLabel: message.metrics?.modelLabel });
+    expect(buttonLabels(older)).toEqual(["Copy", "View source"]);
+    expect(older).not.toContain("Answered by");
+    expect(older).not.toContain("msg-item--last");
+  });
+
+  it("names a demo reply with the translated demo label, not as a technical id", () => {
+    const html = renderMessage({ message: reply({ metrics: { ...BASE_METRICS, backend: "demo", modelLabel: "Demo" } }), currentModelLabel: "Gemma 2 2B" }, "he");
+    const he = createTranslator("he");
+    expect(html).toContain(`title="${he("message.answeredBy", { model: he("app.model.demo") })}">${he("app.model.demo")}</span>`);
+    expect(renderMessage({ message: reply({ metrics: { ...BASE_METRICS, backend: "demo" } }), currentModelLabel: "Demo" })).not.toContain("Answered by");
+  });
+
+  it("disables Regenerate while a reply is generating", () => {
+    const html = renderMessage({ message, isLastAssistant: true, onRegenerate: noop, busy: true });
+    expect(html).toMatch(/<button disabled=""[^>]*aria-label="Regenerate"/);
+  });
+
+  it("renders a Hebrew reply with automatic direction and full citations", () => {
+    const html = renderMessage({ message: MOCK_MESSAGES.hebrewAssistant, currentModelLabel: "Qwen 3.5 2B" });
+    expect(html).toContain('<div class="msg-body" dir="auto">');
+    expect(textOf(html)).toContain("סיכום התקלה");
+    expect(html).toContain("msg-cited");
+    expect(html).not.toContain("msg-cited--partial");
+    expect(textOf(html)).toContain("2/2 cited");
+    // No panel: the metrics sit behind the info button.
+    expect(html).not.toContain("tp-panel");
+    expect(buttonLabels(html)).toEqual(["Copy", "View source", "Reply details"]);
+    expect(html).toContain('aria-haspopup="dialog"');
+  });
+
+  it("renders an Arabic reply in the Arabic UI without English UI strings", () => {
+    const ar = createTranslator("ar");
+    const message: ChatUiMessage = reply({ id: "r-ar", text: "الإجابة: انقطع الاتصال بقاعدة البيانات عند الساعة 14:02." });
+    const html = renderMessage({ message, isLastAssistant: true, onRegenerate: noop, currentModelLabel: "Qwen 3.5 2B" }, "ar");
+    expect(html).toContain('<div class="msg-body" dir="auto">');
+    expect(buttonLabels(html)).toEqual([ar("common.copy"), ar("common.regenerate"), ar("message.viewSource"), ar("message.details")]);
+    expect(html).toContain(`<h3 class="sr-only">${ar("message.author.assistant")}</h3>`);
+    expect(textOf(html)).not.toMatch(/Copy|Regenerate|View source|Total reply time/);
+  });
+
+  it("uses the compact density class", () => {
+    expect(renderMessage({ message, density: "compact" })).toContain("msg-item--compact");
+  });
+
+  it("shows old messages' reasoning and stored tool records in the panel", () => {
+    const record: ToolStepRecord = {
+      id: "call_1",
+      turn: 1,
+      name: "read_document",
+      args: { document: "notes.md", start_line: 1, end_line: 40 },
+      describe: "Read notes.md L1-40",
+      summary: "40 lines",
+      startedAt: MOCK_NOW - 60_000,
+      durationMs: 300,
+      resultChars: 900,
+      resultTokens: 220,
+    };
+    const legacy: ChatUiMessage = { id: "old", role: "assistant", text: "Old answer.", thinking: "Old reasoning.", toolSteps: [record] };
+    const html = renderMessage({ message: legacy });
+    expect(html).toContain('data-panel-state="closed"');
+    expect(textOf(html)).toContain("Worked for 0.3s · 1 tool");
+  });
+});
+
+describe("streaming assistant message", () => {
+  it("auto-opens the panel on live reasoning with a ticking header and no footer", () => {
+    const html = renderMessage({ message: MOCK_MESSAGES.streamingAssistant, isLastAssistant: true, onRegenerate: noop });
+    expect(html).toContain("msg-item--streaming");
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('data-panel-state="open"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(textOf(html)).toContain("Thinking… 4s");
+    expect(html).toContain('class="tp-reasoning tp-reasoning--live" dir="auto" role="region"');
+    expect(html).not.toContain("msg-foot");
+    expect(html).not.toContain("msg-waiting");
+  });
+
+  it("shows pulsing dots before the first token, then 'Reading your message… 3s'", () => {
+    const metrics: MessageMetrics = { modelLabel: "Gemma 2 2B", backend: "webgpu", startedAt: MOCK_NOW - 1_000 };
+    const waiting: ChatUiMessage = { id: "w", role: "assistant", text: "", streaming: true, createdAt: MOCK_NOW - 1_000, metrics };
+    const early = renderMessage({ message: waiting, isLastAssistant: true });
+    expect(early).toContain('<span class="msg-dots" aria-hidden="true">');
+    expect(early).toContain('<span class="sr-only">Generating a reply…</span>');
+    expect(early).not.toContain("Reading your message");
+
+    const later = renderMessage({ message: { ...waiting, metrics: { ...metrics, startedAt: MOCK_NOW - 3_200 } }, isLastAssistant: true });
+    expect(textOf(later)).toContain("Reading your message… 3s");
+  });
+
+  it("passes the streaming flag to the Markdown body once text arrives", () => {
+    const html = renderMessage({ message: reply({ streaming: true, text: "Partial", metrics: { ...BASE_METRICS, endedAt: undefined } }) });
+    expect(html).toContain('data-streaming="true"');
+    expect(html).not.toContain("msg-foot");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Errors, stopped, empty
+// ---------------------------------------------------------------------------
+
+const ALL_CHAT_ERRORS: ChatErrorCode[] = [
+  "not-ready",
+  "stopped-before-answer",
+  "no-answer",
+  "interrupted",
+  "context-overflow",
+  "unreachable",
+  "unauthorized",
+  "quota",
+  "rate-limited",
+  "timeout",
+  "server",
+  "gpu-lost",
+  "invalid-request",
+  "repetition",
+  "unknown",
+];
+
+const REGENERATE_ERRORS = new Set<ChatErrorCode>(["interrupted", "stopped-before-answer", "repetition", "no-answer"]);
+
+describe("error callout", () => {
+  it.each(ALL_CHAT_ERRORS)("shows the translated headline for %s with the right action", (code) => {
+    const message = reply({ text: "", errorCode: code, metrics: { ...BASE_METRICS, finishReason: "error" } });
+    const html = renderMessage({ message, isLastAssistant: true, onRegenerate: noop });
+    expect(textOf(html)).toContain(en(`errors.chat.${code}`));
+    const action = REGENERATE_ERRORS.has(code) ? "Regenerate" : "Retry";
+    expect(textOf(html)).toContain(action);
+    expect(html).not.toContain("<details");
+    expect(html).not.toContain('role="alert"');
+    // Not the last reply: no action.
+    const older = renderMessage({ message, isLastAssistant: false, onRegenerate: noop });
+    expect(older).not.toContain("msg-btn--solid");
+  });
+
+  it("shows the raw detail behind Details, left to right", () => {
+    const html = renderMessage({ message: MOCK_MESSAGES.erroredAssistant, isLastAssistant: true, onRegenerate: noop });
+    expect(html).toContain("msg-callout msg-callout--error");
+    expect(textOf(html)).toContain(en("errors.chat.context-overflow"));
+    expect(html).toContain('<summary class="msg-details__summary">Details</summary>');
+    expect(html).toContain('<div class="msg-details__body" dir="ltr">Prompt tokens exceed context window size');
+    expect(textOf(html)).toContain("Retry");
+    // The notice-only timeline shows as quiet notes, not as a panel.
+    expect(html).toContain('<ul class="tp-notes" aria-label="Notes">');
+    expect(textOf(html)).toContain("The context window was full, so tool results were shortened.");
+    expect(html).not.toContain("No answer text");
+  });
+
+  it("offers Regenerate for an interrupted reply and keeps its partial text", () => {
+    const html = renderMessage({ message: reply({ errorCode: "interrupted", text: "Partial answer" }), isLastAssistant: true, onRegenerate: noop });
+    expect(html).toContain("msg-callout--warn");
+    expect(textOf(html)).toContain("This reply was interrupted");
+    expect(textOf(html)).toContain("Partial answer");
+    // The callout carries the action; the footer does not repeat it.
+    expect(buttonLabels(html)).toEqual(["Copy", "View source", "Reply details"]);
+    expect((textOf(html).match(/Regenerate/g) ?? []).length).toBe(1);
+  });
+
+  it("shows legacy messages with only a raw error as 'unknown' plus Details", () => {
+    const legacy: ChatUiMessage = { id: "legacy", role: "assistant", text: "", error: "TypeError: Failed to fetch" };
+    const html = renderMessage({ message: legacy, isLastAssistant: true, onRegenerate: noop });
+    expect(textOf(html)).toContain(en("errors.chat.unknown"));
+    expect(html).toContain('<div class="msg-details__body" dir="ltr">TypeError: Failed to fetch</div>');
+    expect(errorViewOf(legacy)).toEqual({ code: "unknown", detail: "TypeError: Failed to fetch", tone: "error", action: "retry" });
+  });
+
+  it("translates the callout in Hebrew", () => {
+    const he = createTranslator("he");
+    const html = renderMessage({ message: MOCK_MESSAGES.erroredAssistant, isLastAssistant: true, onRegenerate: noop }, "he");
+    expect(textOf(html)).toContain(he("errors.chat.context-overflow"));
+    expect(textOf(html)).toContain(he("common.details"));
+    expect(textOf(html)).toContain(he("common.retry"));
+  });
+});
+
+describe("stopped, cut-off and empty replies", () => {
+  it("tags a stopped reply quietly and heals its tail", () => {
+    const html = renderMessage({ message: reply({ metrics: { ...BASE_METRICS, stopped: true } }), isLastAssistant: true, onRegenerate: noop });
+    expect(html).toContain('<span class="msg-tag">Stopped</span>');
+    expect(html).toContain('data-truncated="true"');
+    expect(buttonLabels(html)).toEqual(["Copy", "Regenerate", "View source", "Reply details"]);
+  });
+
+  it("tags a reply cut at the length limit", () => {
+    const html = renderMessage({ message: reply({ metrics: { ...BASE_METRICS, finishReason: "length" } }) });
+    expect(html).toContain('<span class="msg-tag">Cut off at the length limit</span>');
+  });
+
+  it("says 'No answer text' with the finish reason and Regenerate when nothing is left after normalising", () => {
+    const empty = reply({ text: "<think>Only reasoning.</think>\n\n", metrics: { ...BASE_METRICS, finishReason: "length" } });
+    const html = renderMessage({ message: empty, isLastAssistant: true, onRegenerate: noop });
+    expect(html).toContain('<span class="msg-empty__text">No answer text</span>');
+    expect(html).toContain('<span class="msg-tag">Cut off at the length limit</span>');
+    expect(textOf(html)).toContain("Regenerate");
+    // Nothing to copy or view; the info button still shows the metrics.
+    expect(buttonLabels(html)).toEqual(["Reply details"]);
+    expect(renderMessage({ message: empty })).not.toContain("Regenerate");
+  });
+
+  it("notes earlier messages that were not sent", () => {
+    const html = renderMessage({ message: reply({ metrics: { ...BASE_METRICS, droppedHistoryPairs: 2 } }) });
+    expect(textOf(html)).toContain("4 earlier messages weren't sent (they didn't fit)");
+    expect(textOf(renderMessage({ message: reply({ metrics: { ...BASE_METRICS, droppedHistoryPairs: 2 } }) }, "ru"))).toContain(
+      "4 предыдущих сообщения не отправлены",
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Thinking panel header variants
+// ---------------------------------------------------------------------------
+
+const START = MOCK_NOW - 20_000;
+
+function panel(activity: ActivityStep[], opts: { live?: boolean; answerVisible?: boolean; metrics?: MessageMetrics } = {}, locale: Locale = "en"): string {
+  return render(
+    <ThinkingPanel
+      messageId="m"
+      activity={activity}
+      live={opts.live ?? false}
+      answerVisible={opts.answerVisible ?? !(opts.live ?? false)}
+      metrics={opts.metrics}
+    />,
+    locale,
+  );
+}
+
+function headerText(html: string): string {
+  const match = /<span class="tp-header__label">([\s\S]*?)<\/span><svg/.exec(html);
+  return textOf(match?.[1] ?? "");
+}
+
+const runningTool: ActivityStep = {
+  kind: "tool",
+  id: "t1",
+  turn: 1,
+  callId: "call_1",
+  name: "search_document",
+  describe: 'Search prod-outage.log (keywords) for "ERROR|timeout"',
+  args: { document_id: "prod-outage.log-1a2b3c4d", query: "ERROR|timeout" },
+  startedAt: MOCK_NOW - 2_000,
+  status: "running",
+};
+
+describe("thinking panel header", () => {
+  it("live: thinking, a running tool, writing the answer, reading results", () => {
+    const thinking: ActivityStep = { kind: "thinking", id: "a", turn: 1, text: "Hmm.", startedAt: MOCK_NOW - 4_000, lastDeltaAt: MOCK_NOW - 50 };
+    expect(headerText(panel([thinking], { live: true }))).toBe("Thinking… 4s");
+    expect(headerText(panel([runningTool], { live: true }))).toBe("Searching prod-outage.log for “ERROR|timeout”… 2s");
+    const finishedTool: ActivityStep = { ...runningTool, status: "done", endedAt: MOCK_NOW - 1_000 };
+    expect(headerText(panel([finishedTool], { live: true, answerVisible: false }))).toBe("Reading the results… 1s");
+    expect(headerText(panel([finishedTool], { live: true, answerVisible: true }))).toBe("Writing the answer…");
+  });
+
+  it("done: thought for, worked for with tools, bulk reasoning", () => {
+    const r1: ActivityStep = { kind: "thinking", id: "a", turn: 1, text: "One.", startedAt: START, lastDeltaAt: START + 2_000, endedAt: START + 2_000 };
+    const r2: ActivityStep = { kind: "thinking", id: "b", turn: 2, text: "Two.", startedAt: START + 3_000, lastDeltaAt: START + 4_200, endedAt: START + 4_200 };
+    expect(headerText(panel([r1, r2]))).toBe("Thought for 3.2s");
+
+    const tool: ActivityStep = { ...runningTool, status: "done", startedAt: START + 2_100, endedAt: START + 2_400 };
+    const metrics: MessageMetrics = { modelLabel: "Qwen 3.5 2B", backend: "webgpu", startedAt: START, firstTextAt: START + 9_100, endedAt: START + 12_000 };
+    expect(headerText(panel([r1, tool, r2], { metrics }))).toBe("Worked for 9.1s · 1 tool");
+
+    const bulk: ActivityStep = { kind: "thinking", id: "c", turn: 1, text: "x ".repeat(200), startedAt: START, lastDeltaAt: START, endedAt: START };
+    expect(headerText(panel([bulk]))).toMatch(/^Reasoning · ~\d+ tokens$/);
+  });
+
+  it("translates the header", () => {
+    const thinking: ActivityStep = { kind: "thinking", id: "a", turn: 1, text: "Hmm.", startedAt: MOCK_NOW - 4_000, lastDeltaAt: MOCK_NOW };
+    expect(headerText(panel([thinking], { live: true }, "he"))).toMatch(/^חשיבה… /);
+    expect(headerText(panel([thinking], { live: true }, "ru"))).toMatch(/^Размышляет… /);
+    const tool: ActivityStep = { ...runningTool, status: "done", startedAt: START, endedAt: START + 300 };
+    const metrics: MessageMetrics = { modelLabel: "Qwen 3.5 2B", backend: "webgpu", startedAt: START, firstTextAt: START + 9_100 };
+    expect(headerText(panel([tool], { metrics }, "ar"))).toMatch(/^عمل لمدة .+ · أداة واحدة$/);
+  });
+
+  it("is a button with aria-expanded; the open panel lists the steps with stable keys", () => {
+    const html = panel(MOCK_MESSAGES.assistantWithTools.activity ?? [], { live: true, answerVisible: false });
+    expect(html).toContain('<button type="button" class="tp-header tp-header--live" aria-expanded="false">');
+    const open = panel([{ kind: "thinking", id: "a", turn: 1, text: "Live.", startedAt: MOCK_NOW - 1_000, lastDeltaAt: MOCK_NOW }], { live: true });
+    expect(open).toMatch(/aria-expanded="true" aria-controls="[^"]+"/);
+    expect(open).toContain('<ol class="tp-timeline" aria-label="Reasoning and steps">');
+  });
+
+  it("renders nothing without activity or reasoning", () => {
+    expect(panel([])).toBe("");
+  });
+});
+
+describe("ThinkingBlock (compat wrapper)", () => {
+  it("shows live reasoning open with a ticking header", () => {
+    const html = render(<ThinkingBlock thinking="Working through the numbers." isThinking />);
+    expect(html).toContain('data-panel-state="open"');
+    expect(headerText(html)).toBe("Thinking… 0s");
+    expect(html).toContain("Working through the numbers.");
+  });
+
+  it("shows finished reasoning closed, and nothing for empty text", () => {
+    const html = render(<ThinkingBlock thinking="Done thinking about it." />);
+    expect(html).toContain('data-panel-state="closed"');
+    expect(headerText(html)).toMatch(/^Reasoning · ~\d+ tokens?$/);
+    expect(render(<ThinkingBlock thinking="   " isThinking />)).toBe("");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Metrics and pure helpers
+// ---------------------------------------------------------------------------
+
+describe("metrics grid", () => {
+  const fmt = createFormatters("en");
+
+  it("lists reported and estimated values, never the WebLLM input tokens as context", () => {
+    const metrics = MOCK_MESSAGES.assistantWithTools.metrics as MessageMetrics;
+    const rows = buildMetricRows(metrics, en, fmt);
+    expect(rows.map((r) => [r.id, r.value])).toEqual([
+      ["ttft", "0.2s"],
+      ["speed", "18.6 tok/s"],
+      ["outputTokens", "212"],
+      ["reasoningTokens", "~156"],
+      ["context", "~83%"],
+      ["turns", "2"],
+      ["requests", "2"],
+      ["model", metrics.modelLabel],
+      ["outcome", "Completed"],
+    ]);
+    expect(rows.find((r) => r.id === "speed")?.title).toBeUndefined();
+    expect(rows.find((r) => r.id === "reasoningTokens")?.title).toBe(en("thinking.metrics.tokensEstimated"));
+    expect(rows.find((r) => r.id === "context")?.title).toBe("Estimated: ~3,420 of 4,096 tokens of the context window");
+    expect(rows.find((r) => r.id === "model")?.ltr).toBe(true);
+  });
+
+  it("marks an estimated speed with '~' and a tooltip, translates the demo model, skips the outcome while live", () => {
+    const rows = buildMetricRows(
+      { modelLabel: "scripted", backend: "demo", startedAt: 0, decodeTps: 42.25, decodeTpsEstimated: true, outputTokens: 10, outputTokensEstimated: true },
+      en,
+      fmt,
+    );
+    expect(rows.find((r) => r.id === "speed")).toEqual({ id: "speed", label: "Speed", value: "~42.3 tok/s", title: en("thinking.metrics.speedEstimated") });
+    expect(rows.find((r) => r.id === "model")).toEqual({ id: "model", label: "Model", value: "Demo", ltr: false });
+    expect(rows.find((r) => r.id === "outputTokens")?.value).toBe("~10");
+    expect(rows.some((r) => r.id === "outcome")).toBe(false);
+  });
+});
+
+describe("message helpers", () => {
+  it("decides when the answer counts as visible", () => {
+    expect(isAnswerVisible("Answer", false)).toBe(true);
+    expect(isAnswerVisible("  \n ", false)).toBe(false);
+    expect(isAnswerVisible("Narration before a tool", true)).toBe(false);
+  });
+
+  it("names the model only when it differs from the current one; demo is translated", () => {
+    expect(footerModelLabel(BASE_METRICS, "Qwen 3.5 2B", "Demo")).toBeUndefined();
+    expect(footerModelLabel(BASE_METRICS, "Gemma 2 2B", "Demo")).toBe("Qwen 3.5 2B");
+    expect(footerModelLabel(BASE_METRICS, undefined, "Demo")).toBe("Qwen 3.5 2B");
+    expect(footerModelLabel({ ...BASE_METRICS, backend: "demo" }, "Demo", "Demo")).toBeUndefined();
+    expect(footerModelLabel({ ...BASE_METRICS, backend: "demo" }, "Gemma 2 2B", "הדגמה")).toBe("הדגמה");
+  });
+
+  it("summarises citations, dropped history, finish tags and duration", () => {
+    expect(citationSummaryOf(undefined)).toBeNull();
+    expect(citationSummaryOf({ checked: 0, supported: 0, unchecked: 2, unsupported: [], citations: [] })).toBeNull();
+    expect(citationSummaryOf({ checked: 3, supported: 2, unchecked: 0, unsupported: [], citations: [] })).toEqual({
+      supported: 2,
+      checked: 3,
+      allSupported: false,
+    });
+    expect(droppedMessageCount({ ...BASE_METRICS, droppedHistoryPairs: 3 })).toBe(6);
+    expect(droppedMessageCount(BASE_METRICS)).toBe(0);
+    expect(finishTagOf({ metrics: { ...BASE_METRICS, stopped: true } }, false)).toBe("stopped");
+    expect(finishTagOf({ metrics: { ...BASE_METRICS, stopped: true } }, true)).toBeUndefined();
+    expect(finishTagOf({ metrics: { ...BASE_METRICS, finishReason: "length" } }, true)).toBe("length");
+    expect(finishTagOf({ metrics: { ...BASE_METRICS, finishReason: "length" }, streaming: true }, false)).toBeUndefined();
+    expect(replyDurationMs(BASE_METRICS)).toBe(4_200);
+    expect(replyDurationMs({ ...BASE_METRICS, endedAt: undefined })).toBeUndefined();
+  });
+
+  it("formats live elapsed time in whole seconds, then as a duration", () => {
+    expect(formatElapsed(3_900, createFormatters("en"))).toBe("3s");
+    expect(formatElapsed(-5, createFormatters("en"))).toBe("0s");
+    expect(formatElapsed(75_000, createFormatters("en"))).toBe("1m 15s");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Edit → Send, focus hand-off, status announcements, bidi in tooltips
+// ---------------------------------------------------------------------------
+
+describe("edit and resend", () => {
+  it("keeps the editor open with the text unless the edit was taken", () => {
+    expect(editSubmitOutcome("sent")).toEqual({ close: true, notice: null, focusReply: true });
+    expect(editSubmitOutcome("queued")).toEqual({ close: true, notice: null, focusReply: false });
+    // No model ready (none, loading or failed): the rewrite must not be thrown away.
+    expect(editSubmitOutcome("needs-model")).toEqual({ close: false, notice: "needs-model", focusReply: false });
+    expect(editSubmitOutcome("busy")).toEqual({ close: false, notice: null, focusReply: false });
+    // The message is gone, or a handler that returns nothing: close, as before.
+    expect(editSubmitOutcome("empty")).toEqual({ close: true, notice: null, focusReply: false });
+    expect(editSubmitOutcome(undefined)).toEqual({ close: true, notice: null, focusReply: false });
+  });
+
+  it("says why Send did not go through in a status line that is always mounted", () => {
+    const quiet = render(<InlineEditor initialText="Edited question" busy={false} onCancel={noop} onSubmit={noop} />);
+    expect(quiet).toMatch(/<p id="[^"]+" class="sr-only" role="status"><\/p>/);
+    expect(quiet).not.toContain("msg-editor__hint");
+
+    const notice = { code: "needs-model", attempt: 1 } as const;
+    const html = render(<InlineEditor initialText="Edited question" busy={false} onCancel={noop} onSubmit={noop} notice={notice} />);
+    const hint = /<p id="([^"]+)" class="msg-editor__hint" role="status"><span>([^<]+)<\/span><\/p>/.exec(html);
+    expect(hint?.[2]).toBe(en("message.edit.needsModel"));
+    // The rewrite stays in the editor, and the hint describes it next to the "replaced" note.
+    expect(html).toContain(">Edited question</textarea>");
+    const describedBy = /aria-describedby="([^"]+)"/.exec(html)?.[1]?.split(" ") ?? [];
+    expect(describedBy).toHaveLength(2);
+    expect(describedBy).toContain(hint?.[1]);
+
+    for (const locale of ["ru", "he", "ar"] as const) {
+      const local = render(<InlineEditor initialText="x" busy={false} onCancel={noop} onSubmit={noop} notice={notice} />, locale);
+      expect(textOf(local)).toContain(createTranslator(locale)("message.edit.needsModel"));
+    }
+  });
+});
+
+describe("inline editor keys", () => {
+  const fine = { coarsePointer: false };
+  const touch = { coarsePointer: true };
+
+  it("sends on Enter, adds a line with Shift or Alt, and cancels on Esc", () => {
+    expect(editorKeyAction({ key: "Enter" }, fine)).toBe("send");
+    expect(editorKeyAction({ key: "Enter", shiftKey: true }, fine)).toBe("default");
+    expect(editorKeyAction({ key: "Enter", altKey: true }, fine)).toBe("default");
+    expect(editorKeyAction({ key: "Escape" }, fine)).toBe("cancel");
+    expect(editorKeyAction({ key: "a" }, fine)).toBe("default");
+  });
+
+  it("adds a line on Enter on touch screens and sends on Ctrl/Cmd+Enter", () => {
+    expect(editorKeyAction({ key: "Enter" }, touch)).toBe("default");
+    expect(editorKeyAction({ key: "Enter", ctrlKey: true }, touch)).toBe("send");
+    expect(editorKeyAction({ key: "Enter", metaKey: true }, touch)).toBe("send");
+  });
+
+  it("never sends or cancels while an IME composition is open, including Safari's keyCode 229", () => {
+    expect(editorKeyAction({ key: "Enter", isComposing: true }, fine)).toBe("default");
+    // Safari: the Enter that commits a candidate has isComposing false and keyCode 229.
+    expect(editorKeyAction({ key: "Enter", isComposing: false, keyCode: 229 }, fine)).toBe("default");
+    expect(editorKeyAction({ key: "Enter", ctrlKey: true, keyCode: 229 }, touch)).toBe("default");
+    expect(editorKeyAction({ key: "Escape", isComposing: true }, fine)).toBe("default");
+    expect(editorKeyAction({ key: "Escape", keyCode: 229 }, fine)).toBe("default");
+    expect(editorKeyAction({ key: "Enter", keyCode: 13 }, fine)).toBe("send");
+  });
+});
+
+describe("focus hand-off to the reply an action starts", () => {
+  it("is claimed once, by the next reply row, within a short time", () => {
+    expect(claimReplyFocus(1_000)).toBe(false);
+    requestReplyFocus(1_000);
+    expect(claimReplyFocus(1_010)).toBe(true);
+    // One-shot: a later reply (another send) does not take focus.
+    expect(claimReplyFocus(1_020)).toBe(false);
+    // A request nothing claimed in time expires, and the late claim still consumes it.
+    requestReplyFocus(5_000);
+    expect(claimReplyFocus(5_000 + REPLY_FOCUS_TTL_MS + 1)).toBe(false);
+    expect(claimReplyFocus(5_010)).toBe(false);
+  });
+
+  it("moves only focus that was inside the replaced row, or already lost", () => {
+    const body = { name: "body" };
+    const regenerateButton = { name: "regenerate" };
+    const composer = { name: "composer" };
+    const row = { contains: (node: unknown) => node === regenerateButton } as unknown as Element;
+    const doc = (active: unknown): Document => ({ activeElement: active, body }) as unknown as Document;
+    expect(focusWithinOrLost(row, doc(regenerateButton))).toBe(true);
+    expect(focusWithinOrLost(row, doc(body))).toBe(true);
+    expect(focusWithinOrLost(row, doc(null))).toBe(true);
+    // Safari does not focus a clicked button: never take focus from the composer.
+    expect(focusWithinOrLost(row, doc(composer))).toBe(false);
+    expect(focusWithinOrLost(null, doc(composer))).toBe(false);
+  });
+});
+
+describe("reply status announcements", () => {
+  it("say how a reply ended, and leave errors to the callout's alert", () => {
+    expect(replyEndAnnouncement({ hasError: false, emptyAnswer: false, finishTag: undefined })).toEqual({ kind: "done" });
+    expect(replyEndAnnouncement({ hasError: false, emptyAnswer: false, finishTag: "stopped" })).toEqual({ kind: "finish", code: "stopped" });
+    expect(replyEndAnnouncement({ hasError: false, emptyAnswer: false, finishTag: "length" })).toEqual({ kind: "finish", code: "length" });
+    expect(replyEndAnnouncement({ hasError: false, emptyAnswer: true, finishTag: "length" })).toEqual({ kind: "empty" });
+    expect(replyEndAnnouncement({ hasError: true, emptyAnswer: false, finishTag: undefined })).toBeNull();
+  });
+
+  it("mount an empty polite region next to a generating reply, outside its busy article", () => {
+    const html = renderMessage({ message: MOCK_MESSAGES.streamingAssistant, isLastAssistant: true });
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toMatch(/<\/article><p class="msg-status sr-only" role="status"><\/p>$/);
+    // Replies that were already finished (a reopened chat) have nothing to announce.
+    expect(renderMessage({ message: reply(), isLastAssistant: true })).not.toContain("msg-status");
+    expect(renderMessage({ message: MOCK_MESSAGES.userQuestion })).not.toContain("msg-status");
+  });
+});
+
+describe("model name in the footer tooltip", () => {
+  it("is an isolated run inside a right-to-left sentence, so its parentheses stay in place", () => {
+    const message = reply({ metrics: { ...BASE_METRICS, modelLabel: "Qwen 3.5 0.8B (f32)" } });
+    const he = createTranslator("he");
+    const hebrew = renderMessage({ message, currentModelLabel: "Gemma 2 2B" }, "he");
+    expect(hebrew).toContain(`title="${he("message.answeredBy", { model: `${FSI}Qwen 3.5 0.8B (f32)${PDI}` })}"`);
+    const arabic = renderMessage({ message, currentModelLabel: "Gemma 2 2B" }, "ar");
+    expect(arabic).toContain(`title="الرد من ${FSI}Qwen 3.5 0.8B (f32)${PDI}"`);
+    // A server model id that starts with neutral characters keeps them with the name.
+    const server = reply({ metrics: { ...BASE_METRICS, backend: "openai", modelLabel: "./models/x.gguf" } });
+    expect(renderMessage({ message: server, currentModelLabel: "Gemma 2 2B" }, "he")).toContain(`${FSI}./models/x.gguf${PDI}"`);
+  });
+});

@@ -244,8 +244,21 @@ export type ModelReply = {
 export type SendHooks = {
   onText?: (delta: string) => void;
   onThinking?: (delta: string) => void;
+  /**
+   * Called before an adapter re-reports text it already streamed through `onText` as something
+   * else (e.g. reasoning, when a server template opened `<think>` in the prompt): `text` is ALL text
+   * streamed through `onText` since the request started (or since the previous retraction).
+   * Consumers remove it from the visible answer. Optional: adapters that never retract ignore it.
+   */
+  onTextRetract?: (text: string) => void;
   signal?: AbortSignal;
 };
+
+/**
+ * What `GenerateText` hands to `onUsage`: token counts plus, when the provider reports one, a copy
+ * of its raw usage object (e.g. WebLLM's `usage.extra` speeds).
+ */
+export type GenerateTextUsage = Partial<ModelUsage> & { providerUsage?: Record<string, unknown> };
 
 export type GenerateText = (request: {
   system: string;
@@ -253,7 +266,7 @@ export type GenerateText = (request: {
   maxOutputTokens: number;
   signal?: AbortSignal;
   onTruncated?: () => void;
-  onUsage?: (usage: Partial<ModelUsage>) => void;
+  onUsage?: (usage: GenerateTextUsage) => void;
 }) => Promise<string>;
 
 export interface ModelAdapter {

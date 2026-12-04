@@ -1,5 +1,7 @@
+import type { JSX } from "react";
 import { Gauge, TrendingDown } from "lucide-react";
 import type { AskResult, Budget, DocumentPlan, TurnBudgetSnapshot } from "../harness/types";
+import { useI18n } from "../i18n/I18nProvider";
 
 type TokenBudgetMeterProps = {
   snapshots: TurnBudgetSnapshot[];
@@ -9,284 +11,210 @@ type TokenBudgetMeterProps = {
   bypassHarness: boolean;
 };
 
-type SegmentDef = {
-  key: string;
-  label: string;
-  tokens: number;
-  color: string;
-};
+type SegmentKey = "system" | "inline" | "cards" | "history" | "tools" | "standins" | "free";
 
-export function TokenBudgetMeter({
-  snapshots,
-  plan,
-  budget,
-  lastResult,
-  bypassHarness,
-}: TokenBudgetMeterProps) {
-  const latest = snapshots.length > 0 ? snapshots[snapshots.length - 1] : undefined;
+type SegmentDef = { key: SegmentKey; tokens: number; color: string };
 
-  const contextTokens = latest?.contextTokens ?? budget.contextTokens;
-  const rawDocsTokens =
-    latest?.rawDocumentsTokens ??
-    lastResult?.rawDocumentsTokens ??
-    plan?.totalDocumentTokens ??
-    0;
+function finite(n: unknown, fallback = 0): number {
+  return typeof n === "number" && Number.isFinite(n) ? n : fallback;
+}
 
-  // Fallback pre-run breakdown derived from the live DocumentPlan
-  const fallbackInline = bypassHarness
-    ? Math.min(rawDocsTokens, Math.max(0, contextTokens - 700))
-    : plan?.inlineTokens ?? 0;
-  const fallbackCards = bypassHarness
-    ? 0
-    : plan
-      ? plan.searchable.length * 240
-      : 0;
-  const systemTokens = latest?.systemTokens ?? (plan ? 420 : 0);
-  const inlineDocsTokens = latest?.inlineDocsTokens ?? fallbackInline;
-  const docCardsTokens = latest?.docCardsTokens ?? fallbackCards;
-  const historyTokens = latest?.historyTokens ?? 0;
-  const activeToolsTokens = latest?.activeToolsTokens ?? 0;
-  const standInsTokens = latest?.standInsTokens ?? 0;
+/** Context window use of the latest turn (or the plan estimate before sending), and per-turn usage. */
+export function TokenBudgetMeter({ snapshots, plan, budget, lastResult, bypassHarness }: TokenBudgetMeterProps): JSX.Element {
+  const { t, fmt, dir } = useI18n();
+  const turns = Array.isArray(snapshots) ? snapshots : [];
+  const latest = turns.length > 0 ? turns[turns.length - 1] : undefined;
 
-  const totalSent =
-    latest?.totalSentTokens ??
-    systemTokens + inlineDocsTokens + docCardsTokens + historyTokens + activeToolsTokens + standInsTokens;
+  const contextTokens = finite(latest?.contextTokens, finite(budget.contextTokens));
+  const rawDocsTokens = finite(latest?.rawDocumentsTokens, finite(lastResult?.rawDocumentsTokens, finite(plan?.totalDocumentTokens)));
 
-  const freeTokens =
-    latest?.freeTokens ?? Math.max(0, contextTokens - totalSent);
+  // Before the first turn: an estimate from the live plan.
+  const fallbackInline = bypassHarness ? Math.min(rawDocsTokens, Math.max(0, contextTokens - 700)) : finite(plan?.inlineTokens);
+  const fallbackCards = bypassHarness ? 0 : plan ? plan.searchable.length * 240 : 0;
+  const systemTokens = finite(latest?.systemTokens, plan ? 420 : 0);
+  const inlineDocsTokens = finite(latest?.inlineDocsTokens, fallbackInline);
+  const docCardsTokens = finite(latest?.docCardsTokens, fallbackCards);
+  const historyTokens = finite(latest?.historyTokens);
+  const activeToolsTokens = finite(latest?.activeToolsTokens);
+  const standInsTokens = finite(latest?.standInsTokens);
 
-  const savingsPercent =
-    latest?.savingsPercent ??
-    lastResult?.savingsPercent ??
-    (rawDocsTokens > 0
-      ? Math.max(0, Math.round(((rawDocsTokens - totalSent) / rawDocsTokens) * 1000) / 10)
-      : 0);
+  const totalSent = finite(
+    latest?.totalSentTokens,
+    systemTokens + inlineDocsTokens + docCardsTokens + historyTokens + activeToolsTokens + standInsTokens,
+  );
+  const freeTokens = finite(latest?.freeTokens, Math.max(0, contextTokens - totalSent));
+  const savingsPercent = finite(
+    latest?.savingsPercent,
+    finite(
+      lastResult?.savingsPercent,
+      rawDocsTokens > 0 ? Math.max(0, Math.round(((rawDocsTokens - totalSent) / rawDocsTokens) * 1000) / 10) : 0,
+    ),
+  );
 
   const segments: SegmentDef[] = [
-    { key: "system", label: "System", tokens: systemTokens, color: "#64748b" },
-    { key: "inline", label: "Inline Docs", tokens: inlineDocsTokens, color: "#10b981" },
-    { key: "cards", label: "Doc Cards", tokens: docCardsTokens, color: "#f59e0b" },
-    { key: "history", label: "History", tokens: historyTokens, color: "#38bdf8" },
-    { key: "tools", label: "Active Tools", tokens: activeToolsTokens, color: "#06b6d4" },
-    { key: "standins", label: "Stand-ins", tokens: standInsTokens, color: "#a78bfa" },
-    { key: "free", label: "Free Room", tokens: freeTokens, color: "#1e293b" },
+    { key: "system", tokens: systemTokens, color: "var(--ink-3)" },
+    { key: "inline", tokens: inlineDocsTokens, color: "var(--emerald)" },
+    { key: "cards", tokens: docCardsTokens, color: "var(--amber)" },
+    { key: "history", tokens: historyTokens, color: "var(--accent)" },
+    { key: "tools", tokens: activeToolsTokens, color: "var(--cyan)" },
+    { key: "standins", tokens: standInsTokens, color: "var(--violet)" },
+    { key: "free", tokens: freeTokens, color: "var(--surface-3)" },
   ];
-
   const denom = Math.max(contextTokens, totalSent, 1);
+  const usedFraction = Math.min(1, totalSent / Math.max(contextTokens, 1));
 
-  // Sparkline geometry
+  // Sparkline: time runs in the reading direction (mirrored in RTL).
   const sparkWidth = 360;
   const sparkHeight = 76;
   const padX = 12;
   const padY = 10;
   const plotW = sparkWidth - padX * 2;
   const plotH = sparkHeight - padY * 2;
-
-  const points = snapshots.map((s, idx) => {
-    const x =
-      snapshots.length === 1
-        ? padX + plotW / 2
-        : padX + (idx / (snapshots.length - 1)) * plotW;
-    const ratio = Math.min(1, s.totalSentTokens / Math.max(s.contextTokens, 1));
-    const y = padY + plotH - ratio * plotH;
-    return { x, y, snap: s };
+  const points = turns.map((s, idx) => {
+    const along = turns.length === 1 ? plotW / 2 : (idx / (turns.length - 1)) * plotW;
+    const x = dir === "rtl" ? sparkWidth - padX - along : padX + along;
+    const ratio = Math.min(1, finite(s.totalSentTokens) / Math.max(finite(s.contextTokens), 1));
+    return { x, y: padY + plotH - ratio * plotH, snap: s };
   });
-
   const polyline = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* Compression KPI */}
-      <div
-        className="kpi-card"
-        style={
-          bypassHarness
-            ? {
-                background: "linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(245, 158, 11, 0.08))",
-                borderColor: "rgba(244, 63, 94, 0.35)",
-              }
-            : undefined
-        }
-      >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-              color: bypassHarness ? "#fda4af" : "#6ee7b7",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-            }}
-          >
-            <TrendingDown size={13} />
-            {bypassHarness ? "Raw Truncation Baseline" : "Token Compression KPI"}
-          </span>
-          <span className="badge badge-muted mono">
-            {latest ? `Turn ${latest.turn}` : "Plan Estimate"}
+    <div className="nerd-budget">
+      <section className={`nerd-card nerd-kpi${bypassHarness ? " nerd-kpi--raw" : ""}`}>
+        <div className="nerd-section-head">
+          <h3 className="nerd-heading">
+            <TrendingDown size={14} aria-hidden /> {bypassHarness ? t("nerd.budget.rawTitle") : t("nerd.budget.title")}
+          </h3>
+          <span className="badge badge-muted">
+            {latest ? t("nerd.flow.turn", { turn: latest.turn }) : t("nerd.budget.estimate")}
           </span>
         </div>
+        <dl className="nerd-kpi__figures">
+          <div>
+            <dt>{t("nerd.budget.inFiles")}</dt>
+            <dd className="mono">{fmt.number(rawDocsTokens)}</dd>
+          </div>
+          <div>
+            <dt>{t("nerd.budget.sent")}</dt>
+            <dd className="mono">{fmt.number(totalSent)}</dd>
+          </div>
+          <div>
+            <dt>{t("nerd.budget.saved")}</dt>
+            <dd className="mono nerd-kpi__saved">{fmt.percent(savingsPercent / 100, 1)}</dd>
+          </div>
+        </dl>
+        {plan ? (
+          <ul className="nerd-kpi__notes">
+            <li>{t("nerd.budget.threshold", { count: plan.inlineThreshold })}</li>
+            <li>{t("nerd.budget.inlineFiles", { count: plan.inline.length })}</li>
+            <li>{t("nerd.budget.cardFiles", { count: plan.searchable.length })}</li>
+            {latest?.reportedInputTokens !== undefined ? (
+              <li>{t("nerd.budget.reported", { count: latest.reportedInputTokens })}</li>
+            ) : null}
+          </ul>
+        ) : (
+          <p className="nerd-muted">{t("nerd.budget.noPlan")}</p>
+        )}
+      </section>
 
-        <div className="kpi-value mono">
-          Raw {rawDocsTokens.toLocaleString()} tok {"->"} Sent {totalSent.toLocaleString()} tok ·{" "}
-          <span style={{ color: bypassHarness ? "#fb7185" : "#34d399" }}>
-            {savingsPercent.toFixed(1)}% saved
+      <section className="nerd-card">
+        <div className="nerd-section-head">
+          <h3 className="nerd-heading">
+            <Gauge size={14} aria-hidden /> {t("nerd.budget.window")}
+          </h3>
+          <span className="nerd-muted mono">
+            {t("nerd.budget.usage", {
+              used: fmt.number(totalSent),
+              total: fmt.number(contextTokens),
+              percent: fmt.percent(usedFraction),
+            })}
           </span>
         </div>
-
-        <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
-          {plan ? (
-            <>
-              Threshold{" "}
-              <span className="mono" style={{ color: "var(--text-primary)" }}>
-                {plan.inlineThreshold.toLocaleString()} tok
-              </span>
-              : {plan.inline.length} inline, {plan.searchable.length} card+tools
-              {latest?.reportedInputTokens !== undefined && (
-                <>
-                  {" · "}Model reported{" "}
-                  <span className="mono">{latest.reportedInputTokens.toLocaleString()}</span> in tok
-                </>
-              )}
-            </>
-          ) : (
-            "Load files to compute inline vs card token budget."
-          )}
-        </div>
-      </div>
-
-      {/* Stacked Context Window Bar */}
-      <div
-        style={{
-          background: "var(--bg-elevated)",
-          border: "1px solid var(--border-subtle)",
-          borderRadius: "var(--radius-md)",
-          padding: 11,
-          display: "flex",
-          flexDirection: "column",
-          gap: 10,
-        }}
-      >
-        <div className="section-header">
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Gauge size={13} /> Context Window Breakdown
-          </span>
-          <span className="mono" style={{ color: "var(--text-primary)" }}>
-            {totalSent.toLocaleString()} / {contextTokens.toLocaleString()} tok (
-            {Math.min(100, Math.round((totalSent / Math.max(contextTokens, 1)) * 100))}%)
-          </span>
-        </div>
-
-        <div className="stacked-bar" title={`Total sent ${totalSent} of ${contextTokens} context tokens`}>
-          {segments.map((seg) => {
-            if (seg.tokens <= 0) return null;
-            const pct = (seg.tokens / denom) * 100;
-            return (
+        <div
+          className="nerd-stacked"
+          role="img"
+          aria-label={t("nerd.budget.usage", {
+            used: fmt.number(totalSent),
+            total: fmt.number(contextTokens),
+            percent: fmt.percent(usedFraction),
+          })}
+        >
+          {segments.map((seg) =>
+            seg.tokens > 0 ? (
               <div
                 key={seg.key}
-                className="stacked-seg"
-                style={{ width: `${pct}%`, background: seg.color }}
-                title={`${seg.label}: ${seg.tokens.toLocaleString()} tok (${pct.toFixed(1)}%)`}
+                className="nerd-stacked__seg"
+                style={{ inlineSize: `${(seg.tokens / denom) * 100}%`, background: seg.color }}
+                title={`${t(`nerd.budget.seg.${seg.key}`)} · ${fmt.number(seg.tokens)} · ${fmt.percent(seg.tokens / denom, 1)}`}
               />
-            );
-          })}
+            ) : null,
+          )}
         </div>
-
-        <div className="legend-grid">
+        <ul className="nerd-legend">
           {segments.map((seg) => (
-            <div key={seg.key} className="legend-item">
-              <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                <span className="swatch" style={{ background: seg.color }} />
-                <span style={{ color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {seg.label}
-                </span>
-              </div>
-              <span className="mono" style={{ fontWeight: 600, fontSize: 11 }}>
-                {seg.tokens.toLocaleString()}
-              </span>
-            </div>
+            <li key={seg.key} className="nerd-legend__item">
+              <span className="nerd-swatch" style={{ background: seg.color }} aria-hidden />
+              <span className="nerd-legend__label">{t(`nerd.budget.seg.${seg.key}`)}</span>
+              <span className="nerd-legend__value mono">{fmt.number(seg.tokens)}</span>
+            </li>
           ))}
-        </div>
-      </div>
+        </ul>
+      </section>
 
-      {/* Per-turn Sparkline */}
-      <div
-        style={{
-          background: "var(--bg-elevated)",
-          border: "1px solid var(--border-subtle)",
-          borderRadius: "var(--radius-md)",
-          padding: 11,
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-        }}
-      >
-        <div className="section-header">
-          <span>Per-Turn Prompt Usage</span>
-          <span className="mono" style={{ color: "var(--text-muted)" }}>
-            {snapshots.length} turn{snapshots.length === 1 ? "" : "s"}
-          </span>
+      <section className="nerd-card">
+        <div className="nerd-section-head">
+          <h3 className="nerd-heading">{t("nerd.budget.perTurn")}</h3>
+          <span className="nerd-muted">{t("nerd.budget.turns", { count: turns.length })}</span>
         </div>
-
-        {snapshots.length === 0 ? (
-          <div style={{ fontSize: 11.5, color: "var(--text-muted)", padding: "12px 0", textAlign: "center" }}>
-            Run a query to record per-turn context usage & masking curves.
-          </div>
+        {turns.length === 0 ? (
+          <p className="nerd-empty">{t("nerd.budget.noTurns")}</p>
         ) : (
           <>
             <svg
+              className="nerd-spark"
               viewBox={`0 0 ${sparkWidth} ${sparkHeight}`}
-              style={{
-                width: "100%",
-                height: 76,
-                background: "var(--bg-input)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-subtle)",
-              }}
+              role="img"
+              aria-label={t("nerd.budget.chartLabel")}
+              preserveAspectRatio="none"
             >
-              {/* 80% warning line */}
               <line
                 x1={padX}
                 y1={padY + plotH * 0.2}
                 x2={sparkWidth - padX}
                 y2={padY + plotH * 0.2}
-                stroke="rgba(245, 158, 11, 0.28)"
+                className="nerd-spark__limit"
                 strokeDasharray="3 3"
               />
-              {points.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke="#38bdf8"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  points={polyline}
-                />
-              )}
-              {points.map((p) => (
-                <g key={p.snap.turn}>
-                  <circle cx={p.x} cy={p.y} r={3.5} fill="#10b981" stroke="#080c12" strokeWidth="1.5">
-                    <title>
-                      Turn {p.snap.turn}: {p.snap.totalSentTokens.toLocaleString()} /{" "}
-                      {p.snap.contextTokens.toLocaleString()} tok
-                    </title>
-                  </circle>
-                </g>
+              {points.length > 1 ? (
+                <polyline className="nerd-spark__line" fill="none" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={polyline} />
+              ) : null}
+              {points.map((p, index) => (
+                <circle key={index} className="nerd-spark__dot" cx={p.x} cy={p.y} r={3.5} strokeWidth="1.5">
+                  <title>
+                    {t("nerd.budget.turnUsage", {
+                      turn: p.snap.turn,
+                      used: fmt.number(p.snap.totalSentTokens),
+                      total: fmt.number(p.snap.contextTokens),
+                    })}
+                  </title>
+                </circle>
               ))}
             </svg>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {snapshots.map((s) => (
-                <span key={s.turn} className="badge badge-muted mono">
-                  T{s.turn}: {s.totalSentTokens.toLocaleString()} tok
-                  {s.standInsTokens > 0 ? ` (${s.standInsTokens} mask)` : ""}
-                </span>
+            <ul className="nerd-badges">
+              {turns.map((s, index) => (
+                <li key={index} className="badge badge-muted">
+                  {t("nerd.budget.turnUsage", {
+                    turn: s.turn,
+                    used: fmt.number(s.totalSentTokens),
+                    total: fmt.number(s.contextTokens),
+                  })}
+                  {s.standInsTokens > 0 ? ` · ${t("nerd.budget.masked", { count: s.standInsTokens })}` : ""}
+                </li>
               ))}
-            </div>
+            </ul>
           </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -14,6 +14,20 @@ import type {
   ToolCall,
   ToolDeclaration,
 } from "../harness/types.js";
+import type { ConnectErrorCode } from "../state/types";
+
+/**
+ * The `SendHooks.onTextRetract` hook on its own (kept for existing imports; it is part of
+ * `SendHooks` now, and `instrumentAdapter` in src/state/run.ts always passes it).
+ *
+ * Some server chat templates open `<think>` inside the prompt (R1 distills on llama.cpp / LM Studio,
+ * Qwen3 templates), so the model's reasoning streams as plain text until a lone `</think>` arrives.
+ * At that point the adapter calls `onTextRetract(text)` with ALL text it streamed through `onText`
+ * since the request started (or since the previous retraction); consumers remove it from the
+ * visible answer. Right after, the same text is sent once through `onThinking` (when thinking is
+ * enabled), so it is never shown in both places.
+ */
+export type TextRetractHooks = Pick<SendHooks, "onTextRetract">;
 
 export type OpenAiProviderPresetId =
   | "ollama"
@@ -434,6 +448,150 @@ async function* readSseEvents(
   }
 }
 
+export type OpenAiModelListResult =
+  | { ok: true; models: string[] }
+  | {
+      ok: false;
+      models: string[];
+      /** What went wrong, for the UI to translate. */
+      code: ConnectErrorCode;
+      /** Raw technical detail (English, from the browser or the server) for a "Details" disclosure. */
+      error: string;
+      /** HTTP status, when the server answered. */
+      status?: number;
+    };
+
+const MODEL_LIST_DEFAULT_TIMEOUT_MS = 8000;
+
+function isAbortLike(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === "AbortError" || name === "TimeoutError";
+}
+
+function bodySnippet(raw: string): string {
+  const flat = raw.replace(/\s+/g, " ").trim();
+  return flat.length > 200 ? `${flat.slice(0, 200)}…` : flat;
+}
+
+/**
+ * Connection test for OpenAI-compatible servers: `GET {baseUrl}/models` (Ollama, LM Studio,
+ * llama.cpp, OpenRouter, OpenAI…). Never throws. On failure it returns a `ConnectErrorCode` plus the
+ * raw detail: fetch failed (server down, CORS, local-network permission) → "unreachable"; our timeout
+ * or the caller's abort → "timeout"; 401 / 403 → "unauthorized"; 404 → "not-found"; other non-2xx →
+ * "http" (with `status`); a body that is not JSON or has neither a `data` nor a `models` array →
+ * "bad-response". A server that answers with an empty list stays `{ ok: true, models: [] }`.
+ */
+export async function listOpenAiModels(options: {
+  baseUrl: string;
+  apiKey?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}): Promise<OpenAiModelListResult> {
+  const baseUrl = options.baseUrl.trim().replace(/\/+$/, "");
+  if (!baseUrl) return { ok: false, models: [], code: "missing-url", error: "No server URL was given." };
+  const fetchImpl = options.fetchImpl ?? (typeof fetch !== "undefined" ? fetch.bind(globalThis) : undefined);
+  if (!fetchImpl) {
+    return { ok: false, models: [], code: "unreachable", error: "fetch is unavailable in this environment." };
+  }
+
+  const timeoutMs = options.timeoutMs ?? MODEL_LIST_DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const relay = () => controller.abort();
+  if (options.signal?.aborted) controller.abort();
+  else options.signal?.addEventListener("abort", relay, { once: true });
+
+  const stopped = (error: unknown): boolean => timedOut || controller.signal.aborted || isAbortLike(error);
+  const stoppedDetail = (error: unknown): string =>
+    timedOut
+      ? `No answer from ${baseUrl} within ${timeoutMs} ms.`
+      : `Request to ${baseUrl} was aborted${error instanceof Error && error.message ? ` (${error.message})` : ""}.`;
+
+  try {
+    let res: Response;
+    try {
+      res = await fetchImpl(`${baseUrl}/models`, {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          ...(options.apiKey?.trim() ? { Authorization: `Bearer ${options.apiKey.trim()}` } : {}),
+        },
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (stopped(err)) return { ok: false, models: [], code: "timeout", error: stoppedDetail(err) };
+      const msg = err instanceof Error ? err.message : String(err);
+      return { ok: false, models: [], code: "unreachable", error: `Could not reach ${baseUrl}: ${msg}` };
+    }
+
+    if (!res.ok) {
+      const status = res.status;
+      const raw = await res.text().catch(() => "");
+      const snippet = bodySnippet(raw);
+      const code: ConnectErrorCode =
+        status === 401 || status === 403 ? "unauthorized" : status === 404 ? "not-found" : "http";
+      const statusLine = `HTTP ${status}${res.statusText ? ` ${res.statusText}` : ""}`;
+      return { ok: false, models: [], code, error: snippet ? `${statusLine}: ${snippet}` : statusLine, status };
+    }
+
+    let raw: string;
+    try {
+      raw = await res.text();
+    } catch (err) {
+      if (stopped(err)) return { ok: false, models: [], code: "timeout", error: stoppedDetail(err) };
+      const msg = err instanceof Error ? err.message : String(err);
+      return { ok: false, models: [], code: "unreachable", error: `Reading the answer from ${baseUrl} failed: ${msg}` };
+    }
+
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      const snippet = bodySnippet(raw);
+      return {
+        ok: false,
+        models: [],
+        code: "bad-response",
+        error: snippet ? `The answer is not JSON: ${snippet}` : "The answer was empty.",
+        status: res.status,
+      };
+    }
+    const body = json !== null && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, unknown>) : null;
+    const data = body?.data;
+    const listed = body?.models;
+    const rows: unknown[] | null = Array.isArray(data) ? data : Array.isArray(listed) ? listed : null;
+    if (!rows) {
+      return {
+        ok: false,
+        models: [],
+        code: "bad-response",
+        error: `Unexpected answer (no "data" or "models" list): ${bodySnippet(raw)}`,
+        status: res.status,
+      };
+    }
+    const models = [
+      ...new Set(
+        rows
+          .map((r) => {
+            if (typeof r === "string") return r;
+            const rec = (r ?? {}) as { id?: unknown; name?: unknown; model?: unknown };
+            return typeof rec.id === "string" ? rec.id : typeof rec.model === "string" ? rec.model : typeof rec.name === "string" ? rec.name : "";
+          })
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+    return { ok: true, models };
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", relay);
+  }
+}
+
 /**
  * Browser-native OpenAI-compatible adapter supporting Ollama, LM Studio, llama.cpp,
  * OpenRouter, DeepSeek, and OpenAI via `fetch` with SSE streaming and non-streaming fallback.
@@ -736,9 +894,12 @@ export function createOpenAiAdapter(options: OpenAiAdapterOptions): ModelAdapter
           {
             onImplicitThinkClose: () => {
               if (text) {
+                // Everything streamed so far was reasoning (the prompt template opened <think>).
+                // Retract it from the answer first, then report it once as reasoning.
                 const promoted = text;
                 inlineThinking += promoted;
                 text = "";
+                hooks.onTextRetract?.(promoted);
                 if (enableThinking) hooks.onThinking?.(promoted);
               }
             },

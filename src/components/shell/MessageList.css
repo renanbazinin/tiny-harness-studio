@@ -1,0 +1,24 @@
+/* Scrollable message list. Prefix cv-. Logical properties only. */
+
+.cv-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-inline-size: var(--chat-max-width);
+  margin-inline: auto;
+  padding-block: 12px 32px;
+  padding-inline: 20px;
+}
+
+/* No content-visibility here: the message inside does that (.msg-item--settled), with room for
+   focus rings that this wrapper's paint containment would clip (spec §5.5). */
+.cv-msg-row {
+  min-inline-size: 0;
+}
+
+@media (max-width: 599.98px) {
+  .cv-messages {
+    gap: 22px;
+    padding-inline: 14px;
+  }
+}

@@ -1,0 +1,112 @@
+/* Toast stack (spec §6.5). Prefix cv-. Logical properties only. */
+
+.cv-toasts {
+  display: flex;
+  justify-content: center;
+  inline-size: 100%;
+  pointer-events: none;
+}
+
+.cv-toasts__list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  inline-size: 100%;
+}
+
+.cv-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  inline-size: max-content;
+  max-inline-size: min(480px, calc(100% - 32px));
+  padding-block: 10px;
+  padding-inline: 12px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-3);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: cv-toast-in 160ms var(--ease);
+}
+
+.cv-toast__icon {
+  flex: none;
+  margin-block-start: 1px;
+  color: var(--accent);
+}
+
+.cv-toast--success .cv-toast__icon {
+  color: var(--emerald);
+}
+
+.cv-toast--warn .cv-toast__icon {
+  color: var(--amber);
+}
+
+.cv-toast--error .cv-toast__icon {
+  color: var(--rose);
+}
+
+.cv-toast__body {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.cv-toast__message,
+.cv-toast__detail {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-toast__detail {
+  margin-block-start: 2px;
+  color: var(--ink-2);
+}
+
+.cv-toast__action {
+  flex: none;
+  align-self: center;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+
+.cv-toast__action:hover {
+  background: var(--surface-2);
+}
+
+.cv-toast__close {
+  flex: none;
+  margin-block: -3px;
+}
+
+@keyframes cv-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-toast {
+    animation: none;
+  }
+}

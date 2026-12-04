@@ -1,12 +1,75 @@
-import { useStudioState } from "./hooks/useStudioState";
-import { MinimalView } from "./views/MinimalView";
+import { lazy, Suspense, useEffect, type ComponentType, type ElementType, type JSX } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Spinner } from "./components/ui";
+import { useStudioState, type StudioState } from "./hooks/useStudioState";
+import { useI18n } from "./i18n";
+import { ChatView } from "./views/ChatView";
 import { NerdView } from "./views/NerdView";
 
-export default function App() {
-  const studio = useStudioState();
-  return studio.uiMode === "minimal" ? (
-    <MinimalView studio={studio} />
-  ) : (
-    <NerdView studio={studio} />
+/**
+ * Dev-only Markdown fixtures page (spec §3): `?md-fixtures` in development renders
+ * `src/dev/MarkdownFixtures.tsx` instead of the app. The glob is empty when the file does not exist,
+ * and production builds drop it (the branch is dead code there).
+ */
+const fixtureModules: Record<string, () => Promise<{ default: ComponentType }>> = import.meta.env.DEV
+  ? import.meta.glob<{ default: ComponentType }>("./dev/MarkdownFixtures.tsx")
+  : {};
+const loadFixtures = fixtureModules["./dev/MarkdownFixtures.tsx"];
+const MarkdownFixtures = loadFixtures ? lazy(loadFixtures) : null;
+
+function wantsFixtures(): boolean {
+  if (!import.meta.env.DEV || MarkdownFixtures === null || typeof window === "undefined") return false;
+  try {
+    return new URLSearchParams(window.location.search).has("md-fixtures");
+  } catch {
+    return false;
+  }
+}
+
+function FixturesPage({ Page }: { Page: ElementType }): JSX.Element {
+  const { t } = useI18n();
+  return (
+    <ErrorBoundary>
+      <Suspense fallback={<Spinner label={t("common.loading")} />}>
+        <Page />
+      </Suspense>
+    </ErrorBoundary>
   );
+}
+
+/**
+ * The view for the hook's `uiMode`. Each view has its own error boundary (keyed by mode, and reset
+ * when the mode changes), so a crash in one view keeps the hook (chats, loaded model) alive and the
+ * user can switch modes or press Try again. Exported for test/app-smoke.test.tsx.
+ */
+export function StudioViews({ studio }: { studio: StudioState }): JSX.Element {
+  const mode = studio.uiMode;
+  return mode === "nerd" ? (
+    <ErrorBoundary key="nerd" resetKeys={[mode]}>
+      <NerdView studio={studio} />
+    </ErrorBoundary>
+  ) : (
+    <ErrorBoundary key="chat" resetKeys={[mode]}>
+      <ChatView studio={studio} />
+    </ErrorBoundary>
+  );
+}
+
+/** Keeps the browser tab title in the UI language (index.html carries the English one). */
+function useDocumentTitle(): void {
+  const { t } = useI18n();
+  useEffect(() => {
+    document.title = t("app.documentTitle");
+  }, [t]);
+}
+
+/** The app: one state hook for both views. */
+function StudioApp(): JSX.Element {
+  useDocumentTitle();
+  return <StudioViews studio={useStudioState()} />;
+}
+
+export default function App(): JSX.Element {
+  if (MarkdownFixtures !== null && wantsFixtures()) return <FixturesPage Page={MarkdownFixtures} />;
+  return <StudioApp />;
 }
