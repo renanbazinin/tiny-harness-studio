@@ -7,8 +7,11 @@
  *
  * Those times are for an idle machine. The full suite runs test files in parallel, which slows a
  * single render about three times, so each check fails only past twice its time (`BUSY_FACTOR`),
- * and a render test may take longer than vitest's default 5 s (`RENDER_TEST_TIMEOUT_MS`).
- * A hang (a quadratic or explosive parse) is still caught: it is many times slower than that.
+ * and a render test may take longer than vitest's default 5 s (`RENDER_TEST_TIMEOUT_MS`). On CI
+ * (the `CI` environment variable, which GitHub Actions sets) the factor is four: shared runners are
+ * slower per core than a developer machine, and the deploy workflow runs this suite before it
+ * publishes the site. A hang (a quadratic or explosive parse) is still caught: it is many times
+ * slower than that.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -25,15 +28,16 @@ import { I18nProvider } from "../src/i18n/I18nProvider";
 
 const RENDER_BUDGET_MS = 1_500;
 const PREPROCESS_BUDGET_MS = 200;
-/** Head-room for a machine busy with other test files (see the file comment). */
-const BUSY_FACTOR = 2;
+/** Head-room for a machine busy with other test files, and more on CI (see the file comment). */
+const BUSY_FACTOR = import.meta.env.CI ? 4 : 2;
 const RENDER_LIMIT_MS = RENDER_BUDGET_MS * BUSY_FACTOR;
 const PREPROCESS_LIMIT_MS = PREPROCESS_BUDGET_MS * BUSY_FACTOR;
 /**
  * How long one hostile render test may take. Three timed renders of up to three runs each come to
- * about 27 s when every run is near the limit; this adds head-room. vitest's default 5 s is too
- * short on a busy machine (three renders at three times their idle time take about that long), and
- * vitest fails a test that returns after its timeout even when every check passed.
+ * nine times RENDER_LIMIT_MS when every run is near the limit; this adds head-room. vitest's
+ * default 5 s is too short on a busy machine (three renders at three times their idle time take
+ * about that long), and vitest fails a test that returns after its timeout even when every check
+ * passed.
  */
 const RENDER_TEST_TIMEOUT_MS = 10 * RENDER_LIMIT_MS;
 const KNOWN = ["app.log", "data.csv", "a.a"];

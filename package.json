@@ -10,6 +10,9 @@
   },
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": "^20.16.0 || >=22.3.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -27,7 +30,6 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
-    "rehype-katex": "^7.0.1",
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",

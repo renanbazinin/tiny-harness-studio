@@ -67,6 +67,8 @@ English, Russian (Русский), Hebrew (עברית) and Arabic (العربي�
 
 ## Local development
 
+Needs Node.js 20.16+ or 22.3+ (the deploy workflow uses Node 22).
+
 ```bash
 npm install
 npm run dev

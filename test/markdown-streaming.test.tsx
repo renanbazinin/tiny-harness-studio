@@ -5,7 +5,8 @@
  * markup, and without a heading that the finished reply does not have.
  *
  * 50 ms is for an idle machine. The full suite runs test files in parallel, which can slow a render
- * two to three times, so a render fails only past twice that (`BUSY_FACTOR`), as in markdown-perf.
+ * two to three times, so a render fails only past twice that (`BUSY_FACTOR`), or four times on CI,
+ * whose shared runners are slower per core, as in markdown-perf.
  *
  * This file does not call `preloadMarkdownExtras()`, so it also checks what shows before the lazy
  * highlight.js / KaTeX chunks arrive.
@@ -19,8 +20,8 @@ import { FIXTURE_FILE_NAMES, MARKDOWN_FIXTURES } from "./fixtures/markdown";
 
 const KNOWN = [...FIXTURE_FILE_NAMES];
 const PREFIX_BUDGET_MS = 50;
-/** Head-room for a machine busy with other test files (see the file comment). */
-const BUSY_FACTOR = 2;
+/** Head-room for a machine busy with other test files, and more on CI (see the file comment). */
+const BUSY_FACTOR = import.meta.env.CI ? 4 : 2;
 const PREFIX_LIMIT_MS = PREFIX_BUDGET_MS * BUSY_FACTOR;
 /**
  * Each fixture renders every one of its prefixes, hundreds of renders in all: on a busy machine the

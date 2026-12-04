@@ -1074,7 +1074,7 @@ describe("activity helpers used by the run", () => {
     expect(summarizeActivity(a)).toMatchObject({ narrationCount: 1, noticeCount: 0 });
   });
 
-  it("addNotice dedupes identical keys and reasoningTextOf joins segments", () => {
+  it("addNotice dedupes identical keys and reasoningTextOf joins segments, memoized per array", () => {
     const notice = { turn: 0, tone: "info" as const, at: 1, key: "history", code: "history-trimmed" as const, text: "x" };
     const a = addNotice([], notice);
     expect(addNotice(a, notice)).toBe(a);
@@ -1084,7 +1084,13 @@ describe("activity helpers used by the run", () => {
       { kind: "thinking", id: "t2", turn: 2, text: "two", startedAt: 0, lastDeltaAt: 0 },
     ];
     expect(reasoningTextOf(b)).toBe("one\n\ntwo");
-    expect(reasoningTextOf(b)).toBe(reasoningTextOf(b));
+    // Memoized per array (the reducers return a new array on every change): the same array keeps
+    // its text even after a step is changed in place, and a new array is computed afresh.
+    const last = b[2];
+    if (last?.kind !== "thinking") throw new Error("the fixture's last step is reasoning");
+    last.text = "changed";
+    expect(reasoningTextOf(b)).toBe("one\n\ntwo");
+    expect(reasoningTextOf([...b])).toBe("one\n\nchanged");
   });
 });
 

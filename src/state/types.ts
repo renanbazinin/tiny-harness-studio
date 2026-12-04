@@ -24,7 +24,7 @@ export type CustomToolSpec = {
 };
 
 export type HarnessUiConfig = {
-  // Essential settings (shown in Minimalist Settings modal & Nerd Mode)
+  // Essential settings (shown in the Settings dialog and in Nerd Mode)
   inlineTokens: number;
   contextTokens: number;
   jsSandboxEnabled: boolean;
