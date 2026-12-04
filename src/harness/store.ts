@@ -109,19 +109,27 @@ export class IndexedDbDocumentStore implements DocumentStore {
   async put(document: StoredDocument): Promise<void> {
     if (this.useFallback) return this.fallback.put(document);
     const cached = this.cacheDoc(document);
-    const db = await this.openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_META, STORE_DOCS], "readwrite");
-      tx.objectStore(STORE_META).put(cached.doc.meta);
-      tx.objectStore(STORE_DOCS).put({
-        id: cached.doc.meta.id,
-        meta: cached.doc.meta,
-        text: cached.doc.text,
-        lineStarts: cached.doc.lineStarts,
+    try {
+      const db = await this.openDb();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction([STORE_META, STORE_DOCS], "readwrite");
+        tx.objectStore(STORE_META).put(cached.doc.meta);
+        tx.objectStore(STORE_DOCS).put({
+          id: cached.doc.meta.id,
+          meta: cached.doc.meta,
+          text: cached.doc.text,
+          lineStarts: cached.doc.lineStarts,
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error("IndexedDB write failed"));
+        // A full quota aborts the transaction at commit without an "error" event: settle here too.
+        tx.onabort = () => reject(tx.error ?? new Error("IndexedDB write aborted"));
       });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB write failed"));
-    });
+    } catch (err) {
+      // Not stored: do not serve it from the line cache either.
+      if (this.cache.get(cached.doc.meta.id) === cached) this.cache.delete(cached.doc.meta.id);
+      throw err;
+    }
   }
 
   async get(id: string): Promise<StoredDocument | undefined> {
@@ -203,6 +211,7 @@ export class IndexedDbDocumentStore implements DocumentStore {
       tx.objectStore(STORE_DOCS).delete(id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("IndexedDB delete failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB delete aborted"));
     });
     return true;
   }
@@ -217,6 +226,7 @@ export class IndexedDbDocumentStore implements DocumentStore {
       tx.objectStore(STORE_DOCS).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error("IndexedDB clear failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB clear aborted"));
     });
   }
 }

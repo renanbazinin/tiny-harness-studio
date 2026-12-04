@@ -2,7 +2,39 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Set <html lang dir> before first paint so right-to-left pages never flash left-to-right.
+      // Same rules as initialLocaleFrom() in src/i18n/locales.ts: saved choice, else the first
+      // supported browser language (he / iw → Hebrew, ar → Arabic, ru → Russian), else English.
+      (function () {
+        try {
+          var supported = { en: "ltr", ru: "ltr", he: "rtl", ar: "rtl" };
+          var locale = null;
+          try {
+            locale = window.localStorage.getItem("tiny-harness.locale.v1");
+          } catch (e) {}
+          if (!supported.hasOwnProperty(locale)) {
+            locale = "en";
+            var nav = window.navigator || {};
+            var tags = nav.languages && nav.languages.length ? nav.languages : [nav.language];
+            for (var i = 0; i < tags.length; i++) {
+              var primary = String(tags[i] || "").trim().toLowerCase().split(/[-_]/)[0];
+              if (primary === "iw") primary = "he";
+              if (supported.hasOwnProperty(primary)) {
+                locale = primary;
+                break;
+              }
+            }
+          }
+          document.documentElement.lang = locale;
+          document.documentElement.dir = supported[locale];
+        } catch (e) {}
+      })();
+    </script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content, viewport-fit=cover"
+    />
     <title>TinyHarness Studio — 5K-Token Browser LLM Harness</title>
   </head>
   <body>

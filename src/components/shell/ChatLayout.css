@@ -1,0 +1,202 @@
+/*
+ * Chat view layout (spec §3.1, §3.2, §8): sidebar column · main column (header, body, dock).
+ * Prefix cv-. Logical properties only; safe-area insets on the outer edges.
+ */
+
+.cv-app {
+  display: flex;
+  block-size: 100vh;
+  block-size: 100dvh;
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--surface-0);
+  color: var(--ink-1);
+  font-size: 13px;
+}
+
+.cv-sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: 264px;
+  min-block-size: 0;
+  border-inline-end: 1px solid var(--line);
+  background: var(--surface-1);
+}
+
+.cv-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.cv-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* Toasts and "Jump to latest" float over the bottom of the body, just above the composer. */
+.cv-float {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 16px;
+  pointer-events: none;
+}
+
+/* Toasts stay above dialogs (spec §6.5); "Jump to latest" stays below them. */
+.cv-float .cv-toasts {
+  position: relative;
+  z-index: var(--z-toast);
+}
+
+.cv-float__row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: end;
+  inline-size: 100%;
+  max-inline-size: var(--chat-max-width);
+  padding-inline: 4px;
+}
+
+.cv-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding-block: 4px;
+  padding-inline: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: cv-jump-in 150ms var(--ease);
+  transition: background-color 150ms var(--ease);
+}
+
+.cv-jump:hover {
+  background: var(--surface-3);
+}
+
+.cv-jump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes cv-jump-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Dock: model bar + composer + hint, centred in the chat column. */
+.cv-dock {
+  flex: none;
+  padding-block: 4px max(10px, env(safe-area-inset-bottom));
+  padding-inline: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+.cv-dock__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inline-size: 100%;
+  max-inline-size: var(--chat-max-width);
+  margin-inline: auto;
+}
+
+.cv-modelbar:empty {
+  display: none;
+}
+
+/* Generic focus ring for the shell's own controls. */
+.cv-app :where(button, [href], input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The composer box shows focus on its border. The text box keeps a transparent ring: invisible
+   normally, drawn in forced-colors mode, where border colours are overridden. */
+.cv-app :where(.cv-composer__input):focus-visible {
+  outline-color: transparent;
+}
+
+/* "Skip to message box": the first Tab stop, shown only while it has focus. */
+.cv-skip {
+  position: fixed;
+  inset-block-start: max(8px, env(safe-area-inset-top));
+  inset-inline-start: 8px;
+  z-index: var(--z-popover);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-1);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.cv-skip:not(:focus) {
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cv-skip__keys {
+  padding-block: 0;
+  padding-inline: 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 11px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+@media (max-width: 599.98px) {
+  .cv-dock {
+    padding-inline: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+
+  .cv-float {
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-jump {
+    animation: none;
+  }
+}

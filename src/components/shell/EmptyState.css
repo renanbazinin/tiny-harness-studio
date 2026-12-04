@@ -1,0 +1,313 @@
+/*
+ * Empty-chat states: launcher hero wrapper, greeting, demo intro (with the progress or failure of a
+ * real model loading meanwhile). Prefix cv-. Logical properties only.
+ */
+
+.cv-scroll--empty {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  inline-size: 100%;
+  max-inline-size: var(--chat-max-width);
+  margin-inline: auto;
+  padding-block: 24px 32px;
+  padding-inline: 20px;
+}
+
+.cv-hero {
+  max-inline-size: none;
+}
+
+/* Greeting (spec §4.5) */
+
+.cv-greeting__title {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: clamp(24px, 4vw, 30px);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.cv-greeting__model {
+  margin: 0;
+  margin-block: 8px 28px;
+  color: var(--cv-ink-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.cv-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  inline-size: 100%;
+  max-inline-size: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cv-chips__item {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.cv-chip-btn {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 56px;
+  padding-block: 12px;
+  padding-inline: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: start;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+.cv-chip-btn:hover {
+  border-color: color-mix(in srgb, var(--ink-3) 70%, transparent);
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.cv-empty__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-block-start: 18px;
+}
+
+.cv-empty__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding-block: 4px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+.cv-empty__link:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.cv-empty__link:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/*
+ * aria-disabled: "Load sample files" while the files load keeps focus but looks like :disabled. Its
+ * colour fades (the spinner's with it), not the whole button: opacity would fade its focus ring too.
+ */
+.cv-empty__link[aria-disabled="true"] {
+  color: color-mix(in srgb, var(--ink-2) 70%, transparent);
+  cursor: progress;
+}
+
+@media (forced-colors: active) {
+  .cv-empty__link[aria-disabled="true"] {
+    color: GrayText;
+  }
+}
+
+/* Demo intro (spec §4.6) */
+
+.cv-demo {
+  align-items: stretch;
+  max-inline-size: 640px;
+}
+
+.cv-demo__banner {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: var(--radius-xl);
+  background: linear-gradient(180deg, var(--accent-dim), transparent 85%), var(--surface-1);
+}
+
+.cv-demo__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 10px;
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* Fills the banner beside the icon (and its width once stacked), so the progress bar spans it. */
+.cv-demo__text {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-inline-size: 0;
+}
+
+.cv-demo__title {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cv-demo__body {
+  margin: 0;
+  margin-block: 6px 14px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.cv-demo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A real model loading meanwhile (spec §4.2): one status line over a thin bar. */
+.cv-demo__progress {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 7px;
+  min-inline-size: 0;
+}
+
+.cv-demo__status {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.cv-demo__seg:first-child {
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+/* The dot ends the segment before it, so a wrapped line never starts with one. */
+.cv-demo__seg:not(:last-child)::after {
+  content: "·";
+  padding-inline: 0.4em;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.cv-demo__track {
+  block-size: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.cv-demo__fill {
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: inline-size 180ms var(--ease);
+}
+
+/* Forced colours drop background colours: draw the bar in system colours instead. */
+@media (forced-colors: active) {
+  .cv-demo__track {
+    outline: 1px solid CanvasText;
+  }
+
+  .cv-demo__fill {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
+/* A failed load: one short line before "Choose a model". */
+.cv-demo__failed {
+  display: flex;
+  align-items: start;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  margin-inline-end: 4px;
+  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Centred on the first line of text (13px × 1.45). */
+.cv-demo__failed-icon {
+  flex: none;
+  margin-block-start: 2.5px;
+  color: var(--rose);
+}
+
+.cv-demo__subtitle {
+  margin: 0;
+  margin-block: 26px 10px;
+  color: var(--cv-ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cv-demo .cv-chips {
+  max-inline-size: none;
+}
+
+.cv-demo__note {
+  margin: 0;
+  margin-block-start: 18px;
+  color: var(--cv-ink-muted);
+  text-align: center;
+}
+
+@media (max-width: 599.98px) {
+  .cv-chips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cv-chip-btn {
+    min-block-size: 0;
+  }
+
+  .cv-empty {
+    padding-inline: 14px;
+  }
+
+  .cv-demo__banner {
+    flex-direction: column;
+  }
+}

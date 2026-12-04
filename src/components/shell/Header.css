@@ -1,0 +1,30 @@
+/* Chat header. Prefix cv-. Logical properties only. */
+
+.cv-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-block-size: 52px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  padding-block-start: max(8px, env(safe-area-inset-top));
+  color: var(--ink-2);
+}
+
+.cv-header__pill {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.cv-header__spacer {
+  flex: 1 1 auto;
+}
+
+@media (pointer: coarse) {
+  .cv-header {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+}

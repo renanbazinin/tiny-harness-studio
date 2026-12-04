@@ -2,53 +2,79 @@
 
 **Live App:** https://renanbazinin.github.io/tiny-harness-studio/
 
-A 100% browser-native small-LLM chatbot & large-file workbench built on the [`llm-large-files`](https://github.com/renanbazinin/llm-large-files) harness architecture — running **1B–8B WebGPU models** directly in a browser Web Worker (or Ollama / OpenAI-compatible APIs) with a **5,000-token default inline threshold** and a live **Harness Tool & Context Visualizer**.
+A browser-native chat app for small LLMs, built on the [`llm-large-files`](https://github.com/renanbazinin/llm-large-files) harness. Models run on your GPU inside a Web Worker (WebGPU via `@mlc-ai/web-llm`), or on a local server or API (Ollama, LM Studio, any OpenAI-compatible endpoint). Files up to **5,000 tokens** are sent in full; larger files become short cards that the model searches with exact tools.
 
 ---
 
-## Why TinyHarness?
+## The app
 
-Small and local LLMs degrade quickly when flooded with huge logs, CSVs, or unformatted tool dumps. TinyHarness solves this in the browser with zero backend required:
+### Chat (default)
 
-- **5,000-Token Smart Split (`DEFAULT_BROWSER_BUDGET`):** Files `<= 5,000` tokens stay inline; larger files automatically turn into compact ~200–350 token **Cards** paired with exact tools (`search_document`, `read_document`, `get_document_overview`, `aggregate_table`, `analyze_whole_document`).
-- **Exact Code-Side Counting & Math:** `group_by` (`shape`, `hour`, `minute`, `day`, `capture`) and `aggregate_table` (`count`, `sum`, `avg`, `min`, `max`, `count_distinct`) compute exact results in TypeScript instead of letting tiny models hallucinate sums.
-- **Small-Model Resilience:** Resilient `<tool_call>` + lenient JSON repair parser, deterministic stand-in masking (`keepFullRounds: 2`), repeated-call pointer deduplication (`same_as_tool_turn`), empty/malformed 1-retry nudges, automatic language-lock directive (prevents Chinese drift on Hebrew/English), and `(filename L123)` citation verification.
-- **Isolated JS Sandbox (`run_js_sandbox`):** Runs model scripts & custom Nerd-Mode tools inside an isolated Blob Web Worker with network/storage globals blocked and a 2s hard timeout.
+- A calm, centred chat. Saved conversations sit in the sidebar (search, rename, export as Markdown, delete). Replies can be copied or regenerated, and your own messages edited and resent.
+- A **thinking panel** shows reasoning, tool calls and notices step by step while the reply is written, with timing and token metrics. Citations such as `(prod-outage.log L1204)` open a line preview.
+- **Files belong to a chat.** Attach them with **+** (upload, paste text, sample files, or the file library) or drop them on the chat. A new chat starts with no files.
+- **Settings** (sidebar footer, or from the model picker): language, model (unload, load the last model at startup), chat (think before answering, custom instructions), data, and an **Advanced** section (file harness, inline threshold, context window, Nerd Mode).
 
----
+### Nerd Mode
 
-## Two UI Modes
+The developer view. Open it from the sidebar footer, from Settings → Advanced, or with **Inspect in Nerd Mode** in a reply's thinking panel. **Back to chat** returns to the chat view. Both views share the same chats, model, model picker and settings.
 
-1. **Minimalist Mode (default):** Calm centered chat with drag-and-drop file chips, RTL/LTR auto-direction (`dir="auto"`), clickable `(filename L123)` line-preview modal, and a dedicated **Settings** button with only essential controls (AI Model, 5K Threshold, Context Window, Harness/Sandbox toggles).
-2. **Nerd Mode:** Full 3-pane developer studio featuring:
-   - **Execution Flow:** Live pipeline & expandable tool waterfall cards.
-   - **Context & Savings:** Stacked context-window breakdown, token compression KPI, and per-turn SVG sparkline.
-   - **Document Heatmap:** Visual searched/read/cited line minimaps + numbered Line Viewer.
-   - **Event Trace:** Filterable harness decision log + JSON export.
-   - **Advanced Tweaks & Custom Tools:** Tune tool result caps, reserved tokens, custom system prompt, import/export config JSON, and add custom sandboxed JS tools.
+- **Setup:** model and runtime, files of this chat versus the library (attach / detach), harness settings, and custom JavaScript tools that run in a sandbox.
+- **Chat:** the same messages in a compact layout. Under each reply you see tokens sent, savings and every tool call with its arguments and result.
+- **Inspector:** execution flow (pipeline and tool calls), context and savings (context-window breakdown, per-turn sparkline), document heatmap (searched / read / cited lines with a line viewer), and the event trace (filters, raw JSON, export).
+- On screens narrower than 1,180 px, a switcher shows one pane at a time.
 
----
+## Models
 
-## Runtimes & Models
+1. **First visit:** the launcher suggests three models: **Gemma 2 2B** (best for Hebrew and English), **Qwen 3.5 2B** (shows its thinking) and **Qwen 3.5 0.8B** (lightest, for older laptops and phones). A GPU check marks the one *recommended for this device*. **Download & start** downloads the model once into browser storage. **All models** lists the other presets.
+2. **Return visits** start from the device: **Continue with Gemma 2 2B**, or automatically when *Load the last model at startup* is on.
+3. **While a model loads** you can type and send. The message waits and goes out when the model is ready (cancel it in the composer). Stopping a download keeps the parts already downloaded.
+4. **The model pill** in the header opens the model picker:
+   - **On this device:** every model, plus downloaded models with their size and *Remove*.
+   - **Server or API:** presets for Ollama, LM Studio, llama.cpp, OpenRouter, DeepSeek and OpenAI. *Connect* tests the server and lists its models. API keys are kept only for the browser session.
+5. **If loading fails** (for example, the GPU runs out of memory), the error offers *Try again*, *Try a smaller model*, or *Back to* the last model that worked, with the raw details behind a disclosure.
+6. **Scripted demo:** a small link on the launcher. It needs no download, attaches sample files and runs real harness tools on them. The replies follow a script and do not come from a real model.
 
-- **Instant Demo Simulator:** Zero-download deterministic simulator that executes real harness tools against loaded files (great for testing the 5K split and visualizer immediately).
-- **WebGPU (In-Browser via `@mlc-ai/web-llm`):** Runs in a dedicated Web Worker with a safe 4,096 KV-cache ceiling:
-  - `gemma-2-2b-it-q4f16_1-MLC` *(Default — multilingual/Hebrew + English, ~1.9 GB VRAM)*
-  - `gemma3-1b-it-q4f16_1-MLC` *(Ultra-light ~0.7 GB VRAM)*
-  - `Hermes-3-Llama-3.2-3B-q4f16_1-MLC` *(Tool-calling tuned, ~2.3 GB VRAM)*
-  - `gemma-4-E2B-it-q4f16_1-MLC`, `Llama-3.2-3B-Instruct-q4f16_1-MLC`, `Qwen3-4B-q4f16_1-MLC`, `Hermes-3-Llama-3.1-8B-q4f16_1-MLC`, `Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC`
-- **Local / API:** Connect Ollama (`http://localhost:11434/v1`), LM Studio, llama.cpp, OpenRouter, DeepSeek, or OpenAI.
+Browser models (4,096-token context in the browser): Gemma 2 2B, Gemma 3 1B, Qwen 3.5 0.8B, Qwen 3.5 2B, Gemma 4 E2B, Llama 3.2 3B, Hermes 3 (Llama 3.2 3B and Llama 3.1 8B), Qwen3 4B and Qwen2.5 Coder 3B.
 
----
+## Languages
 
-## Local Development
+English, Russian (Русский), Hebrew (עברית) and Arabic (العربية).
+
+- The language is detected from the browser on the first visit. You can change it at any time from the globe menu (sidebar footer, launcher, Nerd Mode top bar) or in Settings. The choice is saved in this browser and applies right away.
+- Hebrew and Arabic mirror the whole layout. Messages, file names and code keep their own direction: a Hebrew question in the English UI reads right to left, and an English answer in the Arabic UI reads left to right.
+- Numbers, sizes, durations and dates follow the language. Arabic uses Latin digits.
+- Suggested prompts are written in the UI language, and the model replies in the language you write in.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Enter | Send the message |
+| Shift+Enter | New line |
+| Ctrl+Enter / ⌘+Enter | Send. On touch screens, Enter inserts a new line, so use this or the Send button. |
+| Esc | Closes the innermost open thing: the message editor, then a menu or popover, then a dialog, then the sidebar drawer. With nothing open and focus in the chat, it stops the reply being written. |
+| Shift+Esc | Move focus to the message box (chat view) |
+| Ctrl+Shift+O / ⌘+Shift+O | New chat (chat view) |
+| Arrow keys | Move through menus, tabs and option groups (mirrored in Hebrew and Arabic) |
+
+## How the harness helps small models
+
+- **5,000-token split (`DEFAULT_BROWSER_BUDGET`):** files up to 5,000 tokens stay inline. Larger files become ~200–350 token cards paired with exact tools (`search_document`, `read_document`, `get_document_overview`, `aggregate_table`, `analyze_whole_document`).
+- **Exact counting and math in code:** `group_by` (`shape`, `hour`, `minute`, `day`, `capture`) and `aggregate_table` (`count`, `sum`, `avg`, `min`, `max`, `count_distinct`) compute results in TypeScript, so the model does not have to guess sums.
+- **Small-model resilience:** a lenient `<tool_call>` and JSON repair parser, stand-in masking of older tool rounds (`keepFullRounds: 2`), deduplication of repeated calls, one retry nudge for empty or malformed replies, a language-lock directive, and verification of `(filename L123)` citations.
+- **Sandbox (`run_js_sandbox`):** model scripts and custom tools run in an isolated Blob Web Worker with network and storage blocked and a 2-second timeout.
+
+## Local development
+
+Needs Node.js 20.16+ or 22.3+ (the deploy workflow uses Node 22).
 
 ```bash
 npm install
 npm run dev
 ```
 
-### Checks & Production Build
+### Checks and production build
 
 ```bash
 npm run typecheck
@@ -56,7 +82,7 @@ npm test
 npm run build
 ```
 
-To build with a subpath (e.g. GitHub Pages):
+To build for a subpath (for example GitHub Pages):
 
 ```bash
 VITE_BASE_PATH="/tiny-harness-studio/" npm run build

@@ -1,0 +1,458 @@
+/* Composer (spec §6.1, §6.2). Prefix cv-. Logical properties only; motion ≤ 180 ms. */
+
+.cv-composer-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  inline-size: 100%;
+}
+
+/* Notices above the box: "Answering in “…” · View", "Sends once a model is running · Cancel". */
+.cv-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  max-inline-size: 100%;
+  padding-block: 5px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.cv-notice__text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-notice .cv-link {
+  flex: none;
+}
+
+/* The box */
+
+.cv-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: var(--surface-1);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  transition:
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+
+.cv-composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+}
+
+.cv-composer__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block-start: 2px;
+  padding-inline: 2px;
+}
+
+/* File chips */
+
+.cv-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cv-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: min(280px, 100%);
+  min-block-size: 30px;
+  padding-block: 2px;
+  padding-inline: 10px 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-size: 12.5px;
+}
+
+.cv-file__icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.cv-file__name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-file__size {
+  flex: none;
+  color: var(--cv-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Queued message and paste-as-file offer */
+
+.cv-queued,
+.cv-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  inline-size: 100%;
+  min-block-size: 30px;
+  padding-block: 4px;
+  padding-inline: 10px 4px;
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  border-radius: 10px;
+  background: var(--amber-dim);
+  color: var(--ink-1);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.cv-offer {
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+
+.cv-queued__icon {
+  flex: none;
+  color: var(--amber);
+}
+
+.cv-offer__icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.cv-queued__label {
+  flex: none;
+}
+
+.cv-queued__text {
+  flex: 1 1 120px;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-offer__text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  color: var(--ink-2);
+}
+
+.cv-queued .cv-link,
+.cv-offer .cv-link {
+  flex: none;
+  padding-inline: 6px;
+}
+
+/* Input row */
+
+.cv-composer__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.cv-composer__input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 32px;
+  padding-block: 5px;
+  padding-inline: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--chat-font-size);
+  line-height: 22px;
+  unicode-bidi: plaintext;
+  resize: none;
+  overflow-y: hidden;
+  /* Focus shows on the box's border; ChatLayout.css keeps a transparent outline on the text box for
+     forced-colors mode, where border colours are overridden. */
+  outline: none;
+}
+
+.cv-composer__input::placeholder {
+  color: var(--cv-ink-muted);
+  opacity: 1;
+}
+
+.cv-composer__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* Think toggle */
+
+.cv-think {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding-block: 0;
+  padding-inline: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+.cv-think:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--surface-3);
+  color: var(--ink-1);
+}
+
+.cv-think[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.cv-think:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/*
+ * aria-disabled (locked while a reply runs): looks like :disabled but keeps focus. Its colours fade
+ * to half, as opacity 0.5 would; not the whole toggle, as opacity would fade the focus ring too.
+ */
+.cv-think[aria-disabled="true"] {
+  border-color: color-mix(in srgb, var(--line-strong) 50%, transparent);
+  color: color-mix(in srgb, var(--ink-2) 50%, transparent);
+  cursor: not-allowed;
+}
+
+.cv-think[aria-disabled="true"][aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent-dim) 50%, transparent);
+  color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+/* Forced colours replace the faded colours: grey the locked toggle out in system colours. */
+@media (forced-colors: active) {
+  .cv-think[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
+.cv-think:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Send / Stop */
+
+.cv-send.ui-icon-button {
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface-0);
+}
+
+.cv-send.ui-icon-button:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--accent) 86%, white);
+  color: var(--surface-0);
+}
+
+.cv-send.ui-icon-button:disabled {
+  background: var(--surface-3);
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+/* aria-disabled (another chat is answering): the disabled look, keeping focus and its ring. */
+.cv-send.ui-icon-button[aria-disabled="true"] {
+  background: var(--surface-3);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+/* Forced colours replace the colours above: grey the waiting Send out in system colours. */
+@media (forced-colors: active) {
+  .cv-send.ui-icon-button[aria-disabled="true"] {
+    color: GrayText;
+  }
+}
+
+.cv-send--stop.ui-icon-button,
+.cv-send--stop.ui-icon-button:hover:not(:disabled) {
+  background: var(--ink-1);
+  color: var(--surface-0);
+}
+
+/* Hint row under the box */
+
+.cv-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 14px;
+  min-block-size: 18px;
+  padding-inline: 8px;
+  color: var(--cv-ink-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.cv-hint__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cv-hint kbd {
+  padding-block: 0;
+  padding-inline: 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 11px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Context meter */
+
+.cv-ctx {
+  display: inline-flex;
+  line-height: 0;
+}
+
+.cv-ctx__track {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.cv-ctx__arc {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke-dasharray 160ms var(--ease);
+}
+
+.cv-ctx--high .cv-ctx__arc {
+  stroke: var(--amber);
+}
+
+.cv-ctx--over .cv-ctx__arc {
+  stroke: var(--rose);
+}
+
+.cv-hint__dropped {
+  color: var(--ink-2);
+}
+
+@media (pointer: coarse) {
+  /* 16px stops iOS from zooming into the field. */
+  .cv-composer__input {
+    font-size: 16px;
+    line-height: 24px;
+    min-block-size: 40px;
+    padding-block: 8px;
+  }
+
+  .cv-think {
+    min-block-size: 40px;
+  }
+
+  .cv-hint__keys {
+    display: none;
+  }
+
+  /* Text actions in the notices and chips ("View", "Cancel", "Attach as a file instead"): a 40px
+     tall target (spec §8). The negative margins let it overhang the pill's padding, so the pill
+     itself grows only a little. */
+  .cv-notice .cv-link,
+  .cv-queued .cv-link,
+  .cv-offer .cv-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 40px;
+    margin-block: -8px;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .cv-composer {
+    border-radius: 18px;
+  }
+
+  /* Attached files stay on one row that scrolls sideways (names are cut with an ellipsis), so a
+     few files do not push the conversation off a phone screen. The end edge fades (mirrored in
+     RTL); the end padding is as wide as the fade, so the last chip is fully visible once scrolled
+     to. The block padding keeps focus rings inside the scroll box. */
+  .cv-files {
+    flex-wrap: nowrap;
+    inline-size: 100%;
+    margin-block: -3px;
+    padding-block: 3px;
+    padding-inline: 3px 20px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scroll-padding-inline: 3px;
+    scrollbar-width: thin;
+    -webkit-mask-image: linear-gradient(calc(90deg * var(--dir-sign)), #000 calc(100% - 20px), transparent);
+    mask-image: linear-gradient(calc(90deg * var(--dir-sign)), #000 calc(100% - 20px), transparent);
+  }
+
+  .cv-file {
+    flex: none;
+    max-inline-size: min(220px, 70vw);
+    scroll-snap-align: start;
+  }
+
+  .cv-think__label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cv-think {
+    padding-inline: 9px;
+  }
+}

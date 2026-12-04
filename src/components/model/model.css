@@ -1,0 +1,1498 @@
+/*
+ * Model UI (workstream C): pill, model bar, launcher, cards, progress, errors, server form,
+ * downloads, picker. Prefix `ml-`. Logical properties only; horizontal transforms use
+ * var(--dir-sign). Motion ≤ 180 ms (attention pulse aside) and off under reduced motion.
+ */
+
+/* ------------------------------------------------------------------ buttons and links */
+
+.ml-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 34px;
+  padding-block: 7px;
+  padding-inline: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
+}
+
+.ml-btn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--surface-3);
+}
+
+.ml-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/*
+ * aria-disabled: looks like :disabled but keeps focus (Connect while connecting, a confirming button
+ * while its action runs). Its colours fade, as opacity 0.6 would, and each variant below fades or
+ * greys its own; not the whole button, as opacity would fade the focus ring it keeps.
+ */
+.ml-btn[aria-disabled="true"] {
+  border-color: color-mix(in srgb, var(--line-strong) 60%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  color: color-mix(in srgb, var(--ink-1) 60%, transparent);
+  cursor: not-allowed;
+}
+
+.ml-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ml-btn--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #04111d;
+  font-weight: 600;
+}
+
+.ml-btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: #63cdfa;
+}
+
+.ml-btn--primary:disabled,
+.ml-btn--primary[aria-disabled="true"] {
+  border-color: var(--line-strong);
+  background: var(--surface-3);
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+.ml-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.ml-btn--ghost:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--surface-3);
+  color: var(--ink-1);
+}
+
+.ml-btn--ghost[aria-disabled="true"] {
+  border-color: transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink-2) 60%, transparent);
+}
+
+.ml-btn--danger {
+  border-color: rgba(244, 63, 94, 0.4);
+  background: var(--rose-dim);
+  color: #fda4af;
+}
+
+.ml-btn--danger:hover:not(:disabled, [aria-disabled="true"]) {
+  background: rgba(244, 63, 94, 0.24);
+}
+
+.ml-btn--danger[aria-disabled="true"] {
+  border-color: rgba(244, 63, 94, 0.24);
+  background: color-mix(in srgb, var(--rose-dim) 60%, transparent);
+  color: color-mix(in srgb, #fda4af 60%, transparent);
+}
+
+/* Forced colours replace the faded colours: grey the busy button out in system colours. */
+@media (forced-colors: active) {
+  .ml-btn[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
+.ml-btn--sm {
+  min-block-size: 30px;
+  padding-block: 5px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.ml-btn--lg {
+  min-block-size: 42px;
+  padding-block: 10px;
+  padding-inline: 18px;
+  border-radius: 11px;
+  font-size: 14px;
+}
+
+.ml-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.ml-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.ml-link--muted {
+  color: var(--ink-2);
+}
+
+.ml-link--muted:hover {
+  color: var(--ink-1);
+}
+
+@media (pointer: coarse) {
+  .ml-btn {
+    min-block-size: 44px;
+  }
+
+  .ml-btn--sm {
+    min-block-size: 40px;
+  }
+
+  .ml-link {
+    min-block-size: 40px;
+  }
+}
+
+.ml-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ml-muted {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ml-hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ml-section-title {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Focus lands here after a removal; ring only when the user is on the keyboard. */
+.ml-section-title:focus {
+  outline: none;
+}
+
+.ml-section-title:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/*
+ * Segments joined by a middle dot ("Downloading · 512 MB of 1.4 GB · ~2 min left"). The dot ends
+ * the segment before it, so when a row wraps it stays at the end of the line instead of starting
+ * the next one.
+ */
+.ml-seg:not(:last-child)::after {
+  content: "·";
+  padding-inline: 0.4em;
+  color: var(--ink-3);
+}
+
+.ml-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 1px;
+  padding-inline: 7px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.ml-badge--ok {
+  background: var(--emerald-dim);
+  color: #34d399;
+}
+
+.ml-badge--warn {
+  background: var(--amber-dim);
+  color: #fbbf24;
+}
+
+.ml-count {
+  display: inline-block;
+  min-inline-size: 20px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------ status dot */
+
+.ml-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.ml-dot[data-status="ready"] {
+  background: var(--emerald);
+}
+
+.ml-dot[data-status="unverified"],
+.ml-dot[data-status="loading"] {
+  background: var(--amber);
+}
+
+.ml-dot[data-status="loading"],
+.ml-dot[data-busy="true"] {
+  animation: ml-dot-pulse 1.2s ease-in-out infinite;
+}
+
+.ml-dot[data-status="error"] {
+  background: var(--rose);
+}
+
+.ml-dot[data-status="demo"] {
+  background: var(--accent);
+}
+
+@keyframes ml-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ------------------------------------------------------------------ attention pulse */
+
+@keyframes ml-attention-a {
+  0% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(56, 189, 248, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+  }
+}
+
+/* Same frames, second name: switching classes restarts the animation on every change. */
+@keyframes ml-attention-b {
+  0% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(56, 189, 248, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+  }
+}
+
+.ml-pill--pulse-1,
+.ml-bar--pulse-1 {
+  border-color: var(--accent);
+  animation: ml-attention-a 0.7s var(--ease) 2;
+}
+
+.ml-pill--pulse-2,
+.ml-bar--pulse-2 {
+  border-color: var(--accent);
+  animation: ml-attention-b 0.7s var(--ease) 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-pill--pulse-1,
+  .ml-pill--pulse-2,
+  .ml-bar--pulse-1,
+  .ml-bar--pulse-2 {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .ml-dot[data-status="loading"],
+  .ml-dot[data-busy="true"] {
+    animation: none;
+  }
+
+  .ml-btn,
+  .ml-link,
+  .ml-pill,
+  .ml-progress__fill,
+  .ml-disclosure,
+  .ml-disclosure__chevron,
+  .ml-card,
+  .ml-select,
+  .ml-input {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ pill */
+
+.ml-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: min(56vw, 320px);
+  min-block-size: 32px;
+  padding-block: 5px;
+  padding-inline: 12px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+
+.ml-pill:hover {
+  background: var(--surface-3);
+}
+
+.ml-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ml-pill__label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-pill__chevron {
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
+
+@media (pointer: coarse) {
+  .ml-pill {
+    min-block-size: 40px;
+  }
+}
+
+/* ------------------------------------------------------------------ callouts and details */
+
+.ml-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 12px;
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ml-callout p {
+  margin: 0;
+}
+
+.ml-callout--warn {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: var(--amber-dim);
+}
+
+.ml-callout--warn .ml-callout__icon {
+  color: var(--amber);
+}
+
+.ml-callout--error {
+  border-color: rgba(244, 63, 94, 0.38);
+  background: var(--rose-dim);
+}
+
+.ml-callout--error .ml-callout__icon {
+  color: #fb7185;
+}
+
+.ml-callout__icon {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+}
+
+.ml-callout__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.ml-callout__title {
+  font-weight: 600;
+}
+
+.ml-callout__hint {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.ml-callout__hint code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* Copyable commands (Ollama setup): label, then the whole command on one left-to-right line. */
+.ml-commands {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ml-command {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ml-command__label {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.ml-command__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 3px;
+  padding-inline: 10px 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+}
+
+.ml-command__code {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ml-command__copy {
+  flex-shrink: 0;
+}
+
+.ml-callout__close {
+  margin-block: -4px;
+  margin-inline-end: -6px;
+}
+
+.ml-details summary {
+  inline-size: fit-content;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.ml-details summary:hover {
+  color: var(--ink-1);
+}
+
+.ml-details pre {
+  max-block-size: 160px;
+  margin-block: 6px 0;
+  margin-inline: 0;
+  padding-block: 8px;
+  padding-inline: 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ inline confirm */
+
+.ml-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.ml-confirm__text {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ progress */
+
+.ml-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.ml-progress:focus {
+  outline: none;
+}
+
+.ml-progress:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ml-progress--full {
+  padding-block: 14px;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+}
+
+.ml-progress--compact {
+  flex: 1;
+  gap: 8px;
+}
+
+.ml-progress__head,
+.ml-progress__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.ml-progress__head {
+  justify-content: space-between;
+}
+
+.ml-progress__title {
+  color: var(--ink-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ml-progress--compact .ml-progress__title {
+  font-size: 13px;
+}
+
+.ml-progress__percent {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ml-progress__row .ml-progress__status {
+  flex: 1 1 160px;
+}
+
+/* Compact progress: the title and the status share one wrapping line beside the percent. */
+.ml-progress__summary {
+  display: flex;
+  flex: 1 1 300px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-inline-size: 0;
+}
+
+/* The compact Stop / Cancel button shows its icon below 600 px only (model bar, below). */
+.ml-progress__cancel-icon {
+  display: none;
+  flex-shrink: 0;
+}
+
+.ml-progress__track {
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.ml-progress__fill {
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: inline-size 180ms var(--ease);
+}
+
+.ml-progress__status {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ model bar */
+
+.ml-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 10px;
+  padding-inline: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.ml-bar--plain {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ml-bar--plain > .ml-callout {
+  flex: 1;
+}
+
+/*
+ * Another tab is loading a model: a full-width line above the bar's own text. It may be narrower
+ * than its text (min-inline-size: 0), so the one-line text below 600 px ends in an ellipsis inside
+ * the bar instead of running past it.
+ */
+.ml-bar__note {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: flex-start;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ml-bar__note-icon {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: var(--amber);
+}
+
+.ml-bar__text {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* "Choose another model" shows its icon below 600 px only, where the label folds into it. */
+.ml-bar__another-icon {
+  display: none;
+  flex-shrink: 0;
+}
+
+/* "Load here anyway?" in place of the bar's row: flat, the question then its buttons. */
+.ml-bar__confirm {
+  flex: 1 1 100%;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.ml-bar__confirm > .ml-confirm__text {
+  flex: 1 1 260px;
+  min-inline-size: 0;
+}
+
+.ml-bar__confirm > .ml-actions {
+  margin-inline-start: auto;
+}
+
+/* The question repeats the "loading in another tab" line: only the question stays. */
+.ml-bar:has(.ml-confirm) > .ml-bar__note {
+  display: none;
+}
+
+/*
+ * Below 600 px each view is one row where it fits (about 54 px tall instead of 90): the text at the
+ * inline start, the buttons at the inline end, at least 40 px tall. "Continue with {model}" takes
+ * two lines at most (no taller than the buttons), cut with an ellipsis at the end, and never splits
+ * or cuts the model name, the only text naming what Start loads. "Choose another model" and the
+ * progress Stop / Cancel fold into their icons (their labels stay for screen readers, their titles
+ * name them on hover). An error message and a question never cut their text: they wrap, and their
+ * buttons move to a second row when they do not fit beside it. Flex and logical properties mirror
+ * it all in RTL.
+ */
+@media (max-width: 599.98px) {
+  .ml-bar {
+    gap: 6px 8px;
+    padding-block: 6px;
+    padding-inline: 12px;
+  }
+
+  .ml-bar--plain {
+    padding: 0;
+  }
+
+  .ml-bar .ml-btn {
+    min-block-size: 40px;
+  }
+
+  .ml-bar__text {
+    display: -webkit-box;
+    flex: 1 1 150px;
+    overflow: hidden;
+    font-size: 13px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* The model name moves to the second line whole rather than break or end in the ellipsis. */
+  .ml-bar__text > bdi {
+    white-space: nowrap;
+  }
+
+  .ml-bar__actions {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-inline-start: auto;
+  }
+
+  .ml-bar__another,
+  .ml-progress__cancel {
+    position: relative;
+    min-inline-size: 40px;
+    padding-inline: 0;
+  }
+
+  .ml-bar__another {
+    border-color: var(--line-strong);
+  }
+
+  .ml-bar__another-icon,
+  .ml-progress__cancel-icon {
+    display: block;
+  }
+
+  .ml-bar__another-label,
+  .ml-progress__cancel-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .ml-bar__note {
+    align-items: center;
+    font-size: 12px;
+  }
+
+  .ml-bar__note-icon {
+    margin-block-start: 0;
+  }
+
+  .ml-bar__note-text {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Loading: the title over the status (two short lines), the percent, the icon button; the bar below. */
+  .ml-progress--compact {
+    gap: 6px;
+  }
+
+  .ml-progress--compact .ml-progress__row {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .ml-progress__summary {
+    flex: 1 1 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .ml-progress__row .ml-progress__status {
+    flex: none;
+    font-size: 12px;
+  }
+
+  .ml-progress__summary > .ml-progress__title,
+  .ml-progress__summary > .ml-progress__status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ml-progress--compact .ml-progress__percent,
+  .ml-progress--compact .ml-progress__cancel {
+    flex: none;
+  }
+
+  /*
+   * Error: the message beside its buttons when they fit, else above them; Details and a question
+   * below. The message is never cut: it is the only translated explanation ("Details" holds the
+   * library's raw English text). All top-aligned on a first row as tall as the buttons (40 px):
+   * the icon, the message's first line and the button labels share its middle in both layouts.
+   * (Centred on the whole block, the icon ended up beside the later lines of a wrapped message.)
+   */
+  .ml-error--compact {
+    align-items: flex-start;
+    padding-block: 6px;
+    padding-inline: 12px;
+  }
+
+  /* (40 px row - 16 px icon) / 2 */
+  .ml-error--compact > .ml-callout__icon {
+    margin-block-start: 12px;
+  }
+
+  .ml-error--compact > .ml-callout__body {
+    flex-flow: row wrap;
+    align-items: flex-start;
+    gap: 6px 8px;
+  }
+
+  .ml-error--compact .ml-error__message {
+    flex: 1 1 160px;
+    min-inline-size: 0;
+    /* (40 px row - 19.5 px line: 13 px text × line-height 1.5) / 2 */
+    margin-block-start: 10.25px;
+  }
+
+  /* Several actions wrap among themselves, packed at the inline end. */
+  .ml-error--compact > .ml-callout__body > .ml-actions {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+  }
+
+  .ml-error--compact > .ml-callout__body > .ml-confirm,
+  .ml-error--compact > .ml-callout__body > .ml-details[open] {
+    flex: 1 1 100%;
+  }
+
+  .ml-error--compact .ml-details > summary {
+    padding-block: 11px;
+  }
+}
+
+/* ------------------------------------------------------------------ launcher */
+
+.ml-launcher {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.ml-launcher--hero {
+  max-inline-size: 640px;
+  margin-inline: auto;
+  padding-block: 24px 16px;
+  padding-inline: 16px;
+}
+
+.ml-launcher__header {
+  text-align: center;
+}
+
+.ml-launcher__title {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: clamp(22px, 3.2vw, 28px);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.ml-launcher__subtitle {
+  max-inline-size: 52ch;
+  margin-block: 8px 0;
+  margin-inline: auto;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.ml-launcher__demo {
+  align-self: center;
+}
+
+.ml-launcher--hero > .ml-btn:not(.ml-primary__button) {
+  align-self: center;
+}
+
+.ml-launcher__footer {
+  display: flex;
+  justify-content: center;
+  padding-block-start: 4px;
+}
+
+.ml-continue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding-block: 14px;
+  padding-inline: 16px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 14px;
+  background: var(--emerald-dim);
+}
+
+.ml-continue__text {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.ml-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ml-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.ml-disclosure {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding-block: 4px;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  transition: color 140ms var(--ease);
+}
+
+.ml-disclosure:hover {
+  color: var(--ink-1);
+}
+
+.ml-disclosure__chevron {
+  flex-shrink: 0;
+  transition: transform 160ms var(--ease);
+}
+
+/* Closed: the chevron points along the reading direction (right in LTR, left in RTL). */
+.ml-disclosure[aria-expanded="false"] .ml-disclosure__chevron {
+  transform: rotate(calc(-90deg * var(--dir-sign)));
+}
+
+@media (pointer: coarse) {
+  .ml-disclosure {
+    min-block-size: 40px;
+  }
+}
+
+.ml-all {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ml-primary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ml-primary .ml-confirm {
+  align-self: stretch;
+}
+
+.ml-server-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ml-server-panel {
+  padding-block: 14px;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-1);
+}
+
+/* ------------------------------------------------------------------ model cards */
+
+.ml-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 10px;
+}
+
+.ml-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ml-card {
+  display: flex;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface-1);
+  color: var(--ink-1);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 140ms var(--ease),
+    background-color 140ms var(--ease);
+}
+
+.ml-card:hover:not([aria-disabled="true"]) {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.ml-card[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.ml-card[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ml-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ml-card__radio {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 2px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.ml-card[aria-checked="true"] .ml-card__radio {
+  border-color: var(--accent);
+}
+
+.ml-card[aria-checked="true"] .ml-card__radio::after {
+  content: "";
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.ml-card__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.ml-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.ml-card__name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* "Recommended for this device" can be wider than a featured card: wrap it inside the card. */
+.ml-card__head .ml-badge {
+  max-inline-size: 100%;
+  border-radius: 9px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ml-card__desc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ml-card__role {
+  color: var(--ink-1);
+  font-size: 13px;
+}
+
+.ml-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ml-tag {
+  padding-block: 1px;
+  padding-inline: 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.ml-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.ml-card__size--ok {
+  color: #34d399;
+}
+
+.ml-card__fit {
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.ml-card__unsupported {
+  color: #fbbf24;
+}
+
+.ml-card--row {
+  align-items: center;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border-radius: 10px;
+}
+
+.ml-card--row .ml-card__radio {
+  margin-block-start: 0;
+}
+
+.ml-card--row .ml-card__main {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.ml-card--row .ml-card__desc {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.ml-card--row .ml-card__role {
+  font-size: 12.5px;
+}
+
+@media (max-width: 599px) {
+  .ml-launcher--hero {
+    padding-block: 16px 12px;
+    padding-inline: 4px;
+  }
+
+  .ml-cards {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .ml-cards .ml-card {
+    padding-block: 10px;
+    padding-inline: 12px;
+    border-radius: 12px;
+  }
+
+  .ml-cards .ml-tags {
+    display: none;
+  }
+
+  .ml-primary {
+    align-items: stretch;
+  }
+
+  .ml-primary__button {
+    inline-size: 100%;
+  }
+}
+
+/* ------------------------------------------------------------------ forms */
+
+.ml-server {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ml-server:focus {
+  outline: none;
+}
+
+.ml-server:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ml-server__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.ml-server__ok {
+  flex-shrink: 0;
+  color: var(--emerald);
+}
+
+.ml-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.ml-field > label {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ml-input,
+.ml-select {
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-block: 7px;
+  padding-inline: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-0);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 13.5px;
+  transition: border-color 140ms var(--ease);
+}
+
+.ml-input::placeholder {
+  color: var(--ink-3);
+}
+
+.ml-input:focus-visible,
+.ml-select:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ml-input[aria-invalid="true"] {
+  border-color: var(--rose);
+}
+
+.ml-select:disabled,
+.ml-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Text typed by people follows its own direction. */
+textarea.ml-input {
+  min-block-size: 96px;
+  resize: vertical;
+  line-height: 1.5;
+  unicode-bidi: plaintext;
+}
+
+@media (pointer: coarse) {
+  .ml-input,
+  .ml-select {
+    min-block-size: 44px;
+    font-size: 16px;
+  }
+}
+
+/* ------------------------------------------------------------------ downloaded models */
+
+.ml-downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ml-downloads__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ml-downloads__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-block-size: 40px;
+  padding-block: 4px;
+  padding-inline: 12px 4px;
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+
+.ml-downloads__row > .ml-confirm {
+  flex: 1;
+  margin-block: 4px;
+  margin-inline-end: 8px;
+}
+
+.ml-downloads__name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  color: var(--ink-1);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ml-downloads__size {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ picker */
+
+.ml-picker__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-block-start: 16px;
+}
+
+/* The tab panel is a Tab stop (tabIndex 0): a ring from the keyboard, none after a click. */
+.ml-picker__panel:focus {
+  outline: none;
+}
+
+.ml-picker__panel:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ml-picker__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  inline-size: 100%;
+}

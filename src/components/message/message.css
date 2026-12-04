@@ -1,0 +1,542 @@
+/*
+ * Chat messages (spec §5.1–5.2, §5.5, §8). Prefix: msg-. Logical properties only.
+ *
+ * Quiet text uses --msg-quiet (#8a93a2, ≥ 5.9:1 on --surface-0/1); --ink-3 is decorative only
+ * (≈ 4.1:1). Motion stays within 120–180 ms and switches off under prefers-reduced-motion.
+ */
+
+/* ---------------------------------------------------------------- Row */
+
+.msg-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+  /* Room for focus rings: settled rows use paint containment (content-visibility). */
+  padding-block: 8px;
+  padding-inline: 4px;
+  margin-inline: -4px;
+  font-size: var(--chat-font-size, 15px);
+  line-height: var(--chat-line-height, 1.65);
+  color: var(--ink-1);
+}
+
+/* Finished rows skip layout and paint while off screen (spec §5.5). */
+.msg-item--settled {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+.msg-item--assistant {
+  padding-block-end: 12px;
+}
+
+.msg-item--compact {
+  gap: 4px;
+  padding-block: 4px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.msg-item--compact.msg-item--assistant {
+  padding-block-end: 6px;
+}
+
+/* A reply that took focus after Regenerate / Retry / Edit → Send: the ring stays inside the row. */
+.msg-item.msg-item--assistant:focus {
+  outline: none;
+}
+
+.msg-item.msg-item--assistant:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+/* ---------------------------------------------------------------- User bubble */
+
+.msg-user__bubble {
+  align-self: end;
+  max-inline-size: 85%;
+  min-inline-size: 0;
+  padding-block: 10px;
+  padding-inline: 16px;
+  border-radius: var(--radius-xl, 18px);
+  border-end-end-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.msg-user__text {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.msg-item--compact .msg-user__bubble {
+  padding-block: 7px;
+  padding-inline: 12px;
+  border-radius: 14px;
+  border-end-end-radius: 5px;
+}
+
+/* ---------------------------------------------------------------- Actions and footer */
+
+.msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+
+.msg-actions--user {
+  align-self: end;
+  margin-block-start: -4px;
+}
+
+.msg-item:hover .msg-actions,
+.msg-item:focus-within .msg-actions,
+.msg-item--last .msg-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .msg-actions {
+    opacity: 1;
+  }
+}
+
+.msg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-block-size: 28px;
+}
+
+.msg-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--msg-quiet, #8a93a2);
+}
+
+.msg-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-cited {
+  color: var(--emerald);
+}
+
+.msg-cited--partial {
+  color: var(--amber);
+}
+
+.msg-tag {
+  display: inline-flex;
+  align-items: center;
+  padding-block: 0;
+  padding-inline: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--msg-quiet, #8a93a2);
+  white-space: nowrap;
+}
+
+.msg-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 0;
+  margin-inline: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--msg-quiet, #8a93a2);
+}
+
+.msg-note > svg {
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------------- Buttons (text + icon) */
+
+.msg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 30px;
+  padding-block: 4px;
+  padding-inline: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.msg-btn > svg {
+  flex-shrink: 0;
+}
+
+.msg-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--ink-1);
+}
+
+.msg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.msg-btn--solid {
+  border-color: transparent;
+  background: var(--surface-3);
+  color: var(--ink-1);
+}
+
+.msg-btn--solid:hover:not(:disabled) {
+  background: var(--line-strong);
+}
+
+.msg-btn--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #04121c;
+  font-weight: 600;
+}
+
+.msg-btn--primary:hover:not(:disabled) {
+  background: #67cdfa;
+  color: #04121c;
+}
+
+@media (pointer: coarse) {
+  .msg-btn {
+    min-block-size: 40px;
+    padding-inline: 14px;
+  }
+}
+
+/* ---------------------------------------------------------------- Error callout */
+
+.msg-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-1);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.msg-callout--error {
+  border-color: rgba(244, 63, 94, 0.4);
+  background: var(--rose-dim);
+}
+
+.msg-callout--warn {
+  border-color: rgba(245, 158, 11, 0.38);
+  background: var(--amber-dim);
+}
+
+.msg-callout__icon {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: var(--ink-2);
+}
+
+.msg-callout--error .msg-callout__icon {
+  color: var(--rose);
+}
+
+.msg-callout--warn .msg-callout__icon {
+  color: var(--amber);
+}
+
+.msg-callout__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.msg-callout__title {
+  margin-block: 0;
+  margin-inline: 0;
+  color: var(--ink-1);
+}
+
+.msg-callout__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.msg-details {
+  font-size: 13px;
+}
+
+.msg-details[open] {
+  flex-basis: 100%;
+}
+
+.msg-details__summary {
+  display: list-item;
+  padding-block: 4px;
+  padding-inline: 2px;
+  border-radius: 6px;
+  color: var(--msg-quiet, #8a93a2);
+  cursor: pointer;
+}
+
+.msg-details__summary:hover {
+  color: var(--ink-1);
+}
+
+.msg-details__body {
+  max-block-size: 200px;
+  margin-block-start: 6px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+/* ---------------------------------------------------------------- Body, source, fallbacks */
+
+.msg-body {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.msg-source,
+.msg-raw {
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.msg-source {
+  max-block-size: 60vh;
+  padding-block: 12px;
+  padding-inline: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.msg-raw--reasoning {
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--line-strong);
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.msg-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  color: var(--msg-quiet, #8a93a2);
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------- Waiting for the first token */
+
+.msg-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 26px;
+  color: var(--msg-quiet, #8a93a2);
+  font-size: 14px;
+}
+
+.msg-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.msg-dots > span {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  animation: msg-dot 1.2s var(--ease) infinite;
+}
+
+.msg-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.msg-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes msg-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.msg-timer {
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Inline editor */
+
+.msg-item--editing {
+  content-visibility: visible;
+}
+
+.msg-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inline-size: 100%;
+  padding-block: 10px 8px;
+  padding-inline: 14px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface-2);
+  transition: border-color 140ms var(--ease);
+}
+
+.msg-editor:focus-within {
+  border-color: var(--accent);
+}
+
+/* The editor's border shows focus, but forced-colors mode overrides border colours (and Nerd Mode
+   has no generic ring for text boxes): the text box keeps a transparent ring that mode draws. */
+.msg-editor .msg-editor__input:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.msg-editor__input {
+  inline-size: 100%;
+  min-block-size: 26px;
+  max-block-size: 320px;
+  padding-block: 0;
+  padding-inline: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  line-height: 1.6;
+  unicode-bidi: plaintext;
+}
+
+.msg-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.msg-editor__note {
+  margin-block: 0;
+  margin-inline: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--msg-quiet, #8a93a2);
+}
+
+.msg-editor__hint {
+  margin-block: 0;
+  margin-inline: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--amber);
+}
+
+.msg-editor__buttons {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+@media (pointer: coarse) {
+  .msg-editor__input {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ---------------------------------------------------------------- Arabic */
+
+/* More room for tall letters and diacritics in the UI text around a message (spec §2.8). */
+.msg-item:lang(ar) :is(.msg-meta-line, .msg-note, .msg-callout, .msg-empty, .msg-waiting, .msg-editor__note, .msg-editor__hint, .msg-btn, .msg-tag) {
+  line-height: 1.75;
+}
+
+/* ---------------------------------------------------------------- Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-actions,
+  .msg-btn,
+  .msg-editor {
+    transition: none;
+  }
+
+  .msg-dots > span {
+    animation: none;
+    opacity: 0.6;
+  }
+}

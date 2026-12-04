@@ -1,51 +1,75 @@
-import { useEffect, useState } from "react";
-import { Activity, FileText, X } from "lucide-react";
+import { useEffect, useRef, useState, type JSX } from "react";
+import { Activity } from "lucide-react";
 import type { DocumentMeta, DocumentStore } from "../harness/types";
+import { useI18n } from "../i18n/I18nProvider";
+import { isolate } from "./shell/logic";
+import { Dialog } from "./ui";
+
+type LinePreviewTarget = { documentName: string; line: number; endLine?: number };
 
 type LinePreviewModalProps = {
-  target: { documentName: string; line: number; endLine?: number } | null;
+  target: LinePreviewTarget | null;
   documents: DocumentMeta[];
   store: DocumentStore;
   onClose: () => void;
-  onInspectInNerd: (target: { documentName: string; line: number; endLine?: number }) => void;
+  onInspectInNerd: (target: LinePreviewTarget) => void;
 };
 
-export function LinePreviewModal({
-  target,
-  documents,
-  store,
-  onClose,
-  onInspectInNerd,
-}: LinePreviewModalProps) {
-  const [lines, setLines] = useState<string[]>([]);
-  const [startLine, setStartLine] = useState(1);
-  const [docMeta, setDocMeta] = useState<DocumentMeta | null>(null);
+type PreviewState =
+  | { status: "loading" }
+  | { status: "missing"; for: LinePreviewTarget }
+  | { status: "ready"; for: LinePreviewTarget; doc: DocumentMeta; start: number; lines: string[] };
+
+/** Lines of context shown above and below the cited range. */
+const BEFORE = 10;
+const AFTER = 12;
+
+function findDocument(documents: readonly DocumentMeta[], name: string): DocumentMeta | undefined {
+  const lower = name.toLowerCase();
+  return documents.find((d) => {
+    const own = d.name.toLowerCase();
+    return own === lower || own.endsWith(`/${lower}`) || lower.endsWith(`/${own}`);
+  });
+}
+
+/**
+ * Citation preview: the cited lines of a file with some context, in a dialog. "Inspect in Nerd
+ * Mode" hands the target to the caller (the dialog closes first).
+ *
+ * Focus starts on Close, the primary action of this read-only dialog, and never on "Inspect in Nerd
+ * Mode", where Enter would leave the chat view. The lines are a labelled region in the tab order
+ * (present while they load too), so they can be scrolled from the keyboard.
+ */
+export function LinePreviewModal({ target, documents, store, onClose, onInspectInNerd }: LinePreviewModalProps): JSX.Element | null {
+  const { t } = useI18n();
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const [loaded, setPreview] = useState<PreviewState>({ status: "loading" });
+  // A result for an earlier target counts as still loading (no flash of the previous file).
+  const preview: PreviewState = loaded.status !== "loading" && loaded.for === target ? loaded : { status: "loading" };
 
   useEffect(() => {
     if (!target) return;
-    const lower = target.documentName.toLowerCase();
-    const matched = documents.find(
-      (d) =>
-        d.name.toLowerCase() === lower ||
-        d.name.toLowerCase().endsWith(`/${lower}`) ||
-        lower.endsWith(`/${d.name.toLowerCase()}`),
-    );
-    if (!matched) {
-      setDocMeta(null);
-      setLines([]);
+    const doc = findDocument(documents, target.documentName);
+    if (!doc) {
+      setPreview({ status: "missing", for: target });
       return;
     }
-    setDocMeta(matched);
-
     let cancelled = false;
-    const start = Math.max(1, target.line - 10);
-    const end = Math.min(matched.lines, (target.endLine ?? target.line) + 12);
-    setStartLine(start);
-
-    store.readLines(matched.id, start, end).then((res) => {
-      if (!cancelled) setLines(res);
-    });
-
+    const start = Math.max(1, target.line - BEFORE);
+    const end = Math.max(start, Math.min(doc.lines, (target.endLine ?? target.line) + AFTER));
+    store
+      .readLines(doc.id, start, end)
+      .then((lines) => {
+        if (cancelled) return;
+        setPreview(
+          Array.isArray(lines) && lines.length > 0
+            ? { status: "ready", for: target, doc, start, lines }
+            : { status: "missing", for: target },
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setPreview({ status: "missing", for: target });
+      });
     return () => {
       cancelled = true;
     };
@@ -53,64 +77,70 @@ export function LinePreviewModal({
 
   if (!target) return null;
 
-  const endTarget = target.endLine ?? target.line;
+  const endTarget = Math.max(target.endLine ?? target.line, target.line);
+  const rangeText =
+    endTarget !== target.line
+      ? t("nerd.heatmap.range", { from: String(target.line), to: String(endTarget) })
+      : t("nerd.heatmap.line", { line: String(target.line) });
+  const name = preview.status === "ready" ? preview.doc.name : target.documentName;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <FileText size={14} style={{ color: "var(--emerald)" }} />
-            <span className="mono" style={{ fontWeight: 700, fontSize: 13 }}>
-              {docMeta?.name ?? target.documentName}
-            </span>
-            <span className="badge badge-emerald mono">
-              L{target.line}
-              {endTarget !== target.line ? `–L${endTarget}` : ""}
-            </span>
-          </div>
-          <button type="button" className="btn btn-xs btn-ghost" onClick={onClose}>
-            <X size={14} />
-          </button>
-        </div>
-
-        <div className="modal-body" style={{ padding: 0 }}>
-          {lines.length === 0 ? (
-            <div style={{ padding: 20, color: "var(--text-muted)", fontSize: 12 }}>
-              Line preview unavailable for this file.
-            </div>
-          ) : (
-            <div className="line-viewer-body" style={{ maxHeight: 380 }}>
-              {lines.map((lineText, idx) => {
-                const ln = startLine + idx;
-                const isTarget = ln >= target.line && ln <= endTarget;
-                return (
-                  <div key={ln} className={`code-line ${isTarget ? "highlight-cited" : ""}`}>
-                    <span className="code-ln">{ln}</span>
-                    <span className="code-txt">{lineText || " "}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="modal-footer" style={{ justifyContent: "space-between" }}>
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      className="nerd-preview"
+      initialFocusRef={closeRef}
+      title={
+        <span className="nerd-file-name" dir="auto">
+          {name}
+        </span>
+      }
+      description={rangeText}
+      footer={
+        <>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn"
             onClick={() => {
               onClose();
               onInspectInNerd(target);
             }}
           >
-            <Activity size={13} /> Inspect in Nerd Heatmap
+            <Activity size={14} aria-hidden /> {t("nerd.preview.inspect")}
           </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
-            Close
+          <button ref={closeRef} type="button" className="btn btn-primary" onClick={onClose}>
+            {t("common.close")}
           </button>
-        </div>
+        </>
+      }
+    >
+      <div
+        className="nerd-lines nerd-lines--preview"
+        dir="ltr"
+        role="region"
+        tabIndex={0}
+        aria-label={t("nerd.heatmap.viewerLabel", { name: isolate(name) })}
+      >
+        {preview.status === "ready" ? (
+          preview.lines.map((lineText, idx) => {
+            const ln = preview.start + idx;
+            const cited = ln >= target.line && ln <= endTarget;
+            return (
+              <div key={ln} className={`nerd-line${cited ? " is-cited" : ""}`}>
+                <span className="nerd-line__no">{ln}</span>
+                <span className="nerd-line__text" dir="auto">
+                  {lineText || " "}
+                </span>
+              </div>
+            );
+          })
+        ) : (
+          <p className="nerd-empty" dir="auto">
+            {preview.status === "loading" ? t("common.loading") : t("nerd.preview.unavailable")}
+          </p>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }

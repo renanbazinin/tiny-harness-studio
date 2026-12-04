@@ -1,222 +1,233 @@
-import { useMemo, useState } from "react";
-import { Download, Filter, Terminal } from "lucide-react";
+import { memo, useCallback, useMemo, useState, type JSX } from "react";
+import { Braces, Download, ListFilter } from "lucide-react";
 import type { HarnessEvent } from "../harness/types";
+import { useI18n } from "../i18n/I18nProvider";
+import type { Locale } from "../i18n/locales";
+import { downloadText } from "../lib/clipboard";
+import {
+  classifyFilter,
+  describeTraceEvent,
+  isTraceEvent,
+  safeJsonStringify,
+  type TraceFilter,
+  type TraceI18n,
+  type TraceRowView,
+} from "./eventTraceLogic";
+import { IconButton } from "./ui";
 
 type EventTraceProps = {
   events: HarnessEvent[];
+  /** Start with every visible row in JSON form (tests, deep links). Default false. */
+  initialShowJson?: boolean;
 };
 
-type TraceFilter = "all" | "plan" | "tools" | "resilience" | "budget" | "citations";
+const FILTERS: readonly TraceFilter[] = ["all", "plan", "tools", "resilience", "budget", "citations"];
 
-function classifyFilter(ev: HarnessEvent): TraceFilter {
-  switch (ev.type) {
-    case "plan":
-      return "plan";
-    case "tool_call_start":
-    case "tool_call_end":
-      return "tools";
-    case "masking_applied":
-    case "nudge_retry":
-    case "overflow_recovery":
-    case "error":
-      return "resilience";
-    case "token_budget":
-      return "budget";
-    case "citations_verified":
-    case "coverage_update":
-      return "citations";
-    default:
-      return "all";
-  }
+/** Rows rendered at first; older rows are behind "Show earlier events". */
+const WINDOW = 200;
+/** Rows added per "Show earlier events" click. */
+const WINDOW_STEP = 500;
+/** Longest JSON shown for one event; the export always has everything. */
+const JSON_PREVIEW_CHARS = 12_000;
+
+/** Pretty JSON of an event, cut to {@link JSON_PREVIEW_CHARS}, cached per event object. */
+const jsonCache = new WeakMap<object, string>();
+
+function eventJson(ev: HarnessEvent): string {
+  const cached = jsonCache.get(ev);
+  if (cached !== undefined) return cached;
+  const full = safeJsonStringify(ev, 2);
+  const shown = full.length > JSON_PREVIEW_CHARS ? `${full.slice(0, JSON_PREVIEW_CHARS)}\n…` : full;
+  jsonCache.set(ev, shown);
+  return shown;
 }
 
-function badgeForEvent(ev: HarnessEvent): { cls: string; label: string } {
-  switch (ev.type) {
-    case "plan":
-      return { cls: "badge-emerald", label: "PLAN 5K" };
-    case "turn_start":
-      return { cls: "badge-muted", label: `TURN ${ev.turn}` };
-    case "token_budget":
-      return { cls: "badge-cyan", label: "BUDGET" };
-    case "tool_call_start":
-      return { cls: "badge-cyan", label: "TOOL START" };
-    case "tool_call_end":
-      return { cls: ev.step.error ? "badge-rose" : "badge-emerald", label: "TOOL END" };
-    case "masking_applied":
-      return { cls: "badge-violet", label: "MASKING" };
-    case "nudge_retry":
-      return { cls: "badge-amber", label: "NUDGE" };
-    case "overflow_recovery":
-      return { cls: "badge-rose", label: "OVERFLOW" };
-    case "coverage_update":
-      return { cls: "badge-cyan", label: "COVERAGE" };
-    case "citations_verified":
-      return { cls: "badge-emerald", label: "CITATIONS" };
-    case "complete":
-      return { cls: "badge-emerald", label: "COMPLETE" };
-    case "error":
-      return { cls: "badge-rose", label: "ERROR" };
-    default:
-      return { cls: "badge-muted", label: ev.type.toUpperCase() };
+/** Row views per locale, cached per event object (rows re-render on every new event while a reply runs). */
+const viewCache = new Map<Locale, WeakMap<object, TraceRowView>>();
+
+function cachedView(ev: HarnessEvent, i18n: TraceI18n): TraceRowView {
+  let perLocale = viewCache.get(i18n.t.locale);
+  if (!perLocale) {
+    perLocale = new WeakMap();
+    viewCache.set(i18n.t.locale, perLocale);
   }
+  let view = perLocale.get(ev);
+  if (!view) {
+    view = describeTraceEvent(ev, i18n);
+    perLocale.set(ev, view);
+  }
+  return view;
 }
 
-function summarizeEvent(ev: HarnessEvent): string {
-  switch (ev.type) {
-    case "plan": {
-      const inlineCount = ev.plan.inline.length;
-      const cardCount = ev.plan.searchable.length;
-      const reasons = ev.plan.decisions
-        .map((d) => `${d.name}->${d.placement.toUpperCase()} (${d.estimatedTokens}t: ${d.reason})`)
-        .join("; ");
-      return ev.bypassHarness
-        ? `Bypassed harness (Raw Truncation mode)`
-        : `Threshold ${ev.plan.inlineThreshold.toLocaleString()} tok: ${inlineCount} inline, ${cardCount} card+tools. ${reasons}`;
-    }
-    case "turn_start":
-      return `Started turn ${ev.turn}/${ev.maxTurns} (${ev.phase})`;
-    case "token_budget":
-      return `Sent ${ev.snapshot.totalSentTokens.toLocaleString()} / ${ev.snapshot.contextTokens.toLocaleString()} tok (${ev.snapshot.savingsPercent.toFixed(1)}% saved vs raw)`;
-    case "tool_call_start":
-      return `${ev.name}${ev.repaired ? " [REPAIRED]" : ""}: ${ev.describe}`;
-    case "tool_call_end":
-      return `${ev.step.name} finished in ${ev.step.durationMs}ms (${ev.step.resultTokens} tok)${ev.step.deduped ? " [DEDUP]" : ""}${ev.step.repaired ? " [REPAIRED]" : ""} — ${ev.step.summary}`;
-    case "masking_applied":
-      return `Masked ${ev.roundsMasked} older round(s) beyond keepFullRounds=${ev.keepFullRounds}, freed ${ev.tokensFreed.toLocaleString()} tok`;
-    case "nudge_retry":
-      return `Retried turn ${ev.turn} (attempt ${ev.attempt}, reason=${ev.reason})`;
-    case "overflow_recovery":
-      return `Recovered overflow on turn ${ev.turn} via ${ev.strategy}: ${ev.details}`;
-    case "coverage_update":
-      return `Updated coverage across ${Object.keys(ev.coverage).length} document(s)`;
-    case "citations_verified":
-      return `Verified ${ev.report.supported}/${ev.report.checked} citations (${ev.report.unsupported.length} unsupported, ${ev.report.unchecked} unchecked)`;
-    case "complete":
-      return `Completed in ${ev.result.turns} turn(s), ${ev.result.finalSentTokens.toLocaleString()} final tok (${ev.result.savingsPercent.toFixed(1)}% saved)`;
-    case "error":
-      return `${ev.kind ? `[${ev.kind}] ` : ""}${ev.message}`;
-    default:
-      return "";
-  }
-}
+type TraceRowProps = {
+  ev: HarnessEvent;
+  view: TraceRowView;
+  open: boolean;
+  showLabel: string;
+  hideLabel: string;
+  onToggle: (ev: HarnessEvent) => void;
+};
 
-export function EventTrace({ events }: EventTraceProps) {
+const TraceRow = memo(function TraceRow({ ev, view, open, showLabel, hideLabel, onToggle }: TraceRowProps): JSX.Element {
+  return (
+    <li className="nerd-trace__row">
+      <div className="nerd-trace__row-head">
+        <span className={`badge ${view.cls}`} dir="ltr">
+          {view.label}
+        </span>
+        <span className="nerd-trace__time mono" dir="ltr">
+          {view.time}
+        </span>
+        <IconButton
+          size="sm"
+          className="nerd-trace__json-toggle"
+          label={open ? hideLabel : showLabel}
+          aria-expanded={open}
+          icon={<Braces size={14} aria-hidden />}
+          onClick={() => onToggle(ev)}
+        />
+      </div>
+      {view.summary !== "" ? (
+        <p className="nerd-trace__summary" dir="auto">
+          {view.summary}
+        </p>
+      ) : null}
+      {open ? (
+        <pre className="nerd-code" dir="ltr">
+          {eventJson(ev)}
+        </pre>
+      ) : null}
+    </li>
+  );
+});
+
+/**
+ * Harness event log: filter chips, newest {@link WINDOW} rows (older rows on demand), per-row or
+ * global JSON, and an export of every event. Never throws on malformed or self-referencing events.
+ */
+export function EventTrace({ events, initialShowJson = false }: EventTraceProps): JSX.Element {
+  const { t, fmt } = useI18n();
   const [filter, setFilter] = useState<TraceFilter>("all");
-  const [showJson, setShowJson] = useState<boolean>(false);
+  const [showJson, setShowJson] = useState<boolean>(initialShowJson);
+  const [limit, setLimit] = useState<number>(WINDOW);
+  const [openRows, setOpenRows] = useState<ReadonlySet<HarnessEvent>>(() => new Set());
 
-  const visibleEvents = useMemo(() => {
-    const nonDelta = events.filter((e) => e.type !== "text_delta");
-    if (filter === "all") return nonDelta;
-    return nonDelta.filter((e) => classifyFilter(e) === filter);
-  }, [events, filter]);
+  const i18n = useMemo<TraceI18n>(() => ({ t, fmt }), [t, fmt]);
 
-  const handleExport = () => {
-    const payload = JSON.stringify(events.filter((e) => e.type !== "text_delta"), null, 2);
-    const blob = new Blob([payload], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `tinyharness-trace-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const traceEvents = useMemo(
+    () =>
+      (Array.isArray(events) ? events : []).filter(
+        (e) => isTraceEvent(e) && e.type !== "text_delta" && e.type !== "thinking_delta",
+      ),
+    [events],
+  );
+
+  const counts = useMemo(() => {
+    const out: Record<TraceFilter, number> = { all: traceEvents.length, plan: 0, tools: 0, resilience: 0, budget: 0, citations: 0 };
+    for (const ev of traceEvents) {
+      const kind = classifyFilter(ev);
+      if (kind !== "all") out[kind] += 1;
+    }
+    return out;
+  }, [traceEvents]);
+
+  const visibleEvents = useMemo(
+    () => (filter === "all" ? traceEvents : traceEvents.filter((e) => classifyFilter(e) === filter)),
+    [traceEvents, filter],
+  );
+
+  const shown = visibleEvents.length > limit ? visibleEvents.slice(visibleEvents.length - limit) : visibleEvents;
+  const hidden = visibleEvents.length - shown.length;
+
+  const toggleRow = useCallback((ev: HarnessEvent) => {
+    setOpenRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(ev)) next.delete(ev);
+      else next.add(ev);
+      return next;
+    });
+  }, []);
+
+  const selectFilter = (next: TraceFilter): void => {
+    setFilter(next);
+    setLimit(WINDOW);
   };
 
-  const filters: Array<{ id: TraceFilter; label: string }> = [
-    { id: "all", label: "All" },
-    { id: "plan", label: "5K Split" },
-    { id: "tools", label: "Tools" },
-    { id: "resilience", label: "Resilience" },
-    { id: "budget", label: "Budget" },
-    { id: "citations", label: "Citations" },
-  ];
+  const handleExport = (): void => {
+    downloadText(
+      `tinyharness-trace-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+      safeJsonStringify(traceEvents, 2),
+      "application/json",
+    );
+  };
+
+  const showLabel = t("nerd.trace.rowJsonShow");
+  const hideLabel = t("nerd.trace.rowJsonHide");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <div className="section-header">
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Terminal size={13} /> Harness Event Trace
-          </span>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+    <div className="nerd-trace">
+      <div className="nerd-section-head">
+        <h3 className="nerd-heading">{t("nerd.trace.heading")}</h3>
+        <span className="nerd-muted">{t("nerd.trace.count", { count: traceEvents.length })}</span>
+        <div className="nerd-section-head__actions">
           <button
             type="button"
-            className={`btn btn-xs ${showJson ? "btn-primary" : ""}`}
-            onClick={() => setShowJson((v) => !v)}
+            className="btn btn-sm btn-ghost"
+            aria-pressed={showJson}
+            disabled={traceEvents.length === 0}
+            onClick={() => {
+              setShowJson((v) => !v);
+              setOpenRows(new Set());
+            }}
           >
-            {showJson ? "Human View" : "JSON View"}
+            <Braces size={14} aria-hidden /> {t("nerd.trace.showJson")}
           </button>
-          <button
-            type="button"
-            className="btn btn-xs"
-            disabled={events.length === 0}
-            onClick={handleExport}
-          >
-            <Download size={11} /> Export JSON
+          <button type="button" className="btn btn-sm" disabled={traceEvents.length === 0} onClick={handleExport}>
+            <Download size={14} aria-hidden /> {t("nerd.trace.export")}
           </button>
         </div>
       </div>
 
-      {/* Filter Pills */}
-      <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-        <Filter size={12} style={{ color: "var(--text-muted)" }} />
-        {filters.map((f) => (
+      <div className="nerd-chips" role="group" aria-label={t("nerd.trace.filter.label")}>
+        <ListFilter size={14} aria-hidden className="nerd-chips__icon" />
+        {FILTERS.map((id) => (
           <button
-            key={f.id}
+            key={id}
             type="button"
-            className={`btn btn-xs ${filter === f.id ? "btn-primary" : ""}`}
-            onClick={() => setFilter(f.id)}
+            className="nerd-chip"
+            aria-pressed={filter === id}
+            disabled={id !== "all" && counts[id] === 0 && filter !== id}
+            onClick={() => selectFilter(id)}
           >
-            {f.label}
+            {t(`nerd.trace.filter.${id}`)}
+            <span className="nerd-chip__count mono">{fmt.number(counts[id])}</span>
           </button>
         ))}
       </div>
 
       {visibleEvents.length === 0 ? (
-        <div
-          style={{
-            padding: 18,
-            borderRadius: "var(--radius-md)",
-            border: "1px dashed var(--border-default)",
-            textAlign: "center",
-            color: "var(--text-muted)",
-            fontSize: 12,
-          }}
-        >
-          No trace events matching this filter yet.
-        </div>
+        <p className="nerd-empty">{traceEvents.length === 0 ? t("nerd.trace.empty") : t("nerd.trace.emptyFilter")}</p>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {visibleEvents.map((ev, idx) => {
-            const b = badgeForEvent(ev);
-            const time = new Date(ev.timestamp).toLocaleTimeString([], {
-              hour12: false,
-              hour: "2-digit",
-              minute: "2-digit",
-              second: "2-digit",
-            });
-            return (
-              <div key={`${ev.type}-${ev.timestamp}-${idx}`} className="trace-row">
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <span className={`badge ${b.cls}`}>{b.label}</span>
-                  <span className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                    {time}
-                  </span>
-                </div>
-                {showJson ? (
-                  <pre className="code-pre" style={{ maxHeight: 140 }}>
-                    {JSON.stringify(ev, null, 2)}
-                  </pre>
-                ) : (
-                  <div style={{ fontSize: 11.5, color: "var(--text-secondary)", wordBreak: "break-word" }}>
-                    {summarizeEvent(ev)}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <>
+          {hidden > 0 ? (
+            <button type="button" className="btn btn-sm btn-ghost nerd-trace__earlier" onClick={() => setLimit((n) => n + WINDOW_STEP)}>
+              {t("nerd.trace.showEarlier", { count: Math.min(hidden, WINDOW_STEP) })}
+            </button>
+          ) : null}
+          <ol className="nerd-trace__list">
+            {shown.map((ev, index) => (
+              <TraceRow
+                key={`${hidden + index}`}
+                ev={ev}
+                view={cachedView(ev, i18n)}
+                open={showJson !== openRows.has(ev)}
+                showLabel={showLabel}
+                hideLabel={hideLabel}
+                onToggle={toggleRow}
+              />
+            ))}
+          </ol>
+        </>
       )}
     </div>
   );

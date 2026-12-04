@@ -1,0 +1,167 @@
+/*
+ * Shared pieces of the chat shell (spec §8): text buttons and inline links. Prefix cv-.
+ * Logical properties only; motion ≤ 180 ms (the global reduced-motion rule shortens it).
+ */
+
+:root {
+  /*
+   * Muted text of the shell: ~6:1 or better on every surface (spec §8 asks ≥ 4.5:1). --ink-3
+   * (4.7:1 to 5.8:1) is used for icons, borders, placeholders and disabled controls.
+   */
+  --cv-ink-muted: color-mix(in srgb, var(--ink-2) 55%, var(--ink-3));
+}
+
+.cv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding-block: 6px;
+  padding-inline: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+.cv-btn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--surface-3);
+}
+
+.cv-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/*
+ * aria-disabled: looks like :disabled but keeps focus (a button busy with its own action, e.g.
+ * Attach while the pasted text saves). Its colours fade to half, as opacity 0.5 would, and each
+ * variant below fades its own; not the whole button, as opacity would fade the focus ring it keeps.
+ */
+.cv-btn[aria-disabled="true"] {
+  border-color: color-mix(in srgb, var(--line-strong) 50%, transparent);
+  color: color-mix(in srgb, var(--ink-1) 50%, transparent);
+  cursor: not-allowed;
+}
+
+.cv-btn--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--surface-0);
+  font-weight: 600;
+}
+
+.cv-btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--accent) 86%, white);
+}
+
+.cv-btn--primary[aria-disabled="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--surface-0);
+}
+
+.cv-btn--ghost {
+  border-color: transparent;
+  color: var(--ink-2);
+}
+
+.cv-btn--ghost:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--ink-1);
+}
+
+.cv-btn--ghost[aria-disabled="true"] {
+  border-color: transparent;
+  color: color-mix(in srgb, var(--ink-2) 50%, transparent);
+}
+
+.cv-btn--danger {
+  border-color: color-mix(in srgb, var(--rose) 45%, transparent);
+  color: #fda4af;
+}
+
+.cv-btn--danger:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--rose-dim);
+}
+
+.cv-btn--danger[aria-disabled="true"] {
+  border-color: color-mix(in srgb, var(--rose) 22%, transparent);
+  color: color-mix(in srgb, #fda4af 50%, transparent);
+}
+
+/* Forced colours replace the faded colours: grey the busy button out in system colours. */
+@media (forced-colors: active) {
+  .cv-btn[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
+.cv-btn--sm {
+  min-block-size: 28px;
+  padding-block: 4px;
+  padding-inline: 10px;
+  font-size: 12.5px;
+}
+
+/* The chat column's scroller (message list and empty states). */
+.cv-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+
+/* A quiet text action inside a sentence or notice ("View", "Cancel"). */
+.cv-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cv-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.cv-btn:focus-visible,
+.cv-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cv-link:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .cv-btn {
+    min-block-size: 40px;
+  }
+
+  .cv-btn--sm {
+    min-block-size: 36px;
+  }
+}

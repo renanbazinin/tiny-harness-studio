@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildCsvProfile,
   buildLogProfile,
@@ -212,6 +212,52 @@ describe("MemoryDocumentStore & IndexedDbDocumentStore fallback", () => {
       expect(await store.readLines("doc-1", 4, 99)).toEqual(["delta", "epsilon"]);
       expect(await store.delete("doc-1")).toBe(true);
       expect(await store.get("doc-1")).toBeUndefined();
+    }
+  });
+
+  // Review finding (upload errors): a full quota aborts the write transaction when it commits, with
+  // an "abort" event and no "error" event, so put() never settled and the upload hung.
+  it("rejects a write the browser aborts for a full quota, and does not serve it from the line cache", async () => {
+    const quota = new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    type Handlers = { result?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void };
+    type FakeTx = { error: DOMException | null; oncomplete?: () => void; onerror?: () => void; onabort?: () => void };
+    const fakeIndexedDb = {
+      open(): Handlers {
+        const request: Handlers = {};
+        request.result = {
+          objectStoreNames: { contains: () => true },
+          transaction(): FakeTx & { objectStore(): unknown } {
+            const tx: FakeTx & { objectStore(): unknown } = {
+              error: null,
+              objectStore: () => ({
+                put: () => ({}),
+                get: () => {
+                  const read: Handlers = {};
+                  queueMicrotask(() => read.onsuccess?.());
+                  return read;
+                },
+              }),
+            };
+            // Writes fail at commit: the transaction aborts with the quota error.
+            setTimeout(() => {
+              tx.error = quota;
+              tx.onabort?.();
+            }, 0);
+            return tx;
+          },
+        };
+        setTimeout(() => request.onsuccess?.(), 0);
+        return request;
+      },
+    };
+    vi.stubGlobal("indexedDB", fakeIndexedDb);
+    try {
+      const store = new IndexedDbDocumentStore("quota-test");
+      const doc = await ingestDocument({ id: "big", name: "big.log", text: "alpha\nbeta" });
+      await expect(store.put(doc)).rejects.toBe(quota);
+      expect(await store.get("big")).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

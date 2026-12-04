@@ -217,7 +217,7 @@ describe("harness-eval end-to-end scenarios", () => {
 
     expect(bypassRes.bypassed).toBe(true);
     expect(bypassRes.steps.length).toBe(0);
-    expect(bypassRes.text).toContain("Raw Truncation Mode");
+    expect(bypassRes.text).toContain("Raw truncation");
     expect(bypassRes.text).not.toContain("NVMe controller firmware stall");
   });
 

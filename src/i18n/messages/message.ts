@@ -1,0 +1,106 @@
+/**
+ * Chat messages (src/components/message): user bubble, assistant body, footer actions and
+ * metadata, inline editor, waiting state. Owned by workstream B.
+ *
+ * Error headlines live in `errors.chat.*`, finish reasons in `common.finish.*`, shared verbs
+ * (Copy, Edit, Regenerate, Retry, Details) in `common.*`.
+ */
+import { defineMessages } from "./define";
+
+/** Namespace "message": chat messages. */
+export const message = defineMessages({
+  en: {
+    "message.author.user": "You said",
+    "message.author.assistant": "Assistant replied",
+    "message.noAnswer": "No answer text",
+    "message.waiting": "Reading your message… {time}",
+    "message.generating": "Generating a reply…",
+    "message.status.done": "Reply ready",
+    "message.viewSource": "View source",
+    "message.source": "Message source",
+    "message.details": "Reply details",
+    "message.answeredBy": "Answered by {model}",
+    "message.totalTime": "Total reply time",
+    "message.cited": "{supported}/{checked} cited",
+    "message.citedTitle": "Citations found in the attached files: {supported} of {checked}",
+    "message.historyDropped": {
+      one: "{count} earlier message wasn't sent (it didn't fit)",
+      other: "{count} earlier messages weren't sent (they didn't fit)",
+    },
+    "message.edit.label": "Edit message",
+    "message.edit.note": "Replies after this will be replaced",
+    "message.edit.needsModel": "No model is ready yet. Send again when a model is running.",
+  },
+  ru: {
+    "message.author.user": "Вы написали",
+    "message.author.assistant": "Ответ ассистента",
+    "message.noAnswer": "Нет текста ответа",
+    "message.waiting": "Читает сообщение… {time}",
+    "message.generating": "Ответ генерируется…",
+    "message.status.done": "Ответ готов",
+    "message.viewSource": "Исходный текст",
+    "message.source": "Исходный текст сообщения",
+    "message.details": "Сведения об ответе",
+    "message.answeredBy": "Ответила модель {model}",
+    "message.totalTime": "Общее время ответа",
+    "message.cited": "Ссылки: {supported}/{checked}",
+    "message.citedTitle": "Ссылки на строки, найденные в прикреплённых файлах: {supported} из {checked}",
+    "message.historyDropped": {
+      one: "{count} предыдущее сообщение не отправлено (не поместилось)",
+      few: "{count} предыдущих сообщения не отправлены (не поместились)",
+      many: "{count} предыдущих сообщений не отправлены (не поместились)",
+      other: "{count} предыдущих сообщения не отправлены (не поместились)",
+    },
+    "message.edit.label": "Изменить сообщение",
+    "message.edit.note": "Ответы после этого сообщения будут заменены",
+    "message.edit.needsModel": "Нет готовой модели. Отправьте снова, когда модель запустится.",
+  },
+  he: {
+    "message.author.user": "ההודעה שלך",
+    "message.author.assistant": "תשובה",
+    "message.noAnswer": "אין טקסט בתשובה",
+    "message.waiting": "קריאת ההודעה… {time}",
+    "message.generating": "יצירת תשובה…",
+    "message.status.done": "התשובה מוכנה",
+    "message.viewSource": "הצגת המקור",
+    "message.source": "טקסט המקור של ההודעה",
+    "message.details": "פרטי התשובה",
+    "message.answeredBy": "תשובה מהמודל {model}",
+    "message.totalTime": "זמן התשובה הכולל",
+    "message.cited": "ציטוטים: {supported}/{checked}",
+    "message.citedTitle": "ציטוטים שנמצאו בקבצים המצורפים: {supported} מתוך {checked}",
+    "message.historyDropped": {
+      one: "הודעה קודמת אחת לא נשלחה (לא היה מקום)",
+      two: "שתי הודעות קודמות לא נשלחו (לא היה מקום)",
+      other: "{count} הודעות קודמות לא נשלחו (לא היה מקום)",
+    },
+    "message.edit.label": "עריכת ההודעה",
+    "message.edit.note": "התשובות שאחרי ההודעה הזו יוחלפו",
+    "message.edit.needsModel": "אין עדיין מודל מוכן. אפשר לשלוח שוב אחרי הפעלת מודל.",
+  },
+  ar: {
+    "message.author.user": "رسالتك",
+    "message.author.assistant": "رد المساعد",
+    "message.noAnswer": "لا يوجد نص للإجابة",
+    "message.waiting": "جارٍ قراءة رسالتك… {time}",
+    "message.generating": "جارٍ إنشاء الرد…",
+    "message.status.done": "الرد جاهز",
+    "message.viewSource": "عرض المصدر",
+    "message.source": "النص المصدر للرسالة",
+    "message.details": "تفاصيل الرد",
+    "message.answeredBy": "الرد من {model}",
+    "message.totalTime": "إجمالي وقت الرد",
+    "message.cited": "الاستشهادات: {supported}/{checked}",
+    "message.citedTitle": "الاستشهادات الموجودة في الملفات المرفقة: {supported} من {checked}",
+    "message.historyDropped": {
+      one: "لم تُرسل رسالة سابقة واحدة (لم تتّسع)",
+      two: "لم تُرسل رسالتان سابقتان (لم تتّسعا)",
+      few: "لم تُرسل {count} رسائل سابقة (لم تتّسع)",
+      many: "لم تُرسل {count} رسالة سابقة (لم تتّسع)",
+      other: "لم تُرسل {count} رسالة سابقة (لم تتّسع)",
+    },
+    "message.edit.label": "تعديل الرسالة",
+    "message.edit.note": "ستُستبدل الردود التي تلي هذه الرسالة",
+    "message.edit.needsModel": "لا يوجد نموذج جاهز بعد. أعد الإرسال بعد تشغيل نموذج.",
+  },
+});
