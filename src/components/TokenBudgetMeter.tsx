@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 import { Gauge, TrendingDown } from "lucide-react";
-import type { AskResult, Budget, DocumentPlan, TurnBudgetSnapshot } from "../harness/types";
+import type { AskResult, Budget, DocumentPlan, TurnBudgetSnapshot } from "keyhole-harness";
 import { useI18n } from "../i18n/I18nProvider";
 
 type TokenBudgetMeterProps = {

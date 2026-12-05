@@ -10,7 +10,7 @@ export default defineConfig({
     format: "es",
   },
   optimizeDeps: {
-    exclude: ["@mlc-ai/web-llm"],
+    exclude: ["@mlc-ai/web-llm", "keyhole-harness"],
   },
   build: {
     target: "es2022",

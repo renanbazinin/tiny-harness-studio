@@ -14,7 +14,7 @@
  *
  * Time always comes in as an argument; nothing here reads the clock.
  */
-import type { ToolStepRecord } from "../../harness/types";
+import type { ToolStepRecord } from "keyhole-harness";
 import { activityFromLegacyThinking, summarizeActivity, type ActivitySummary } from "../../state/activity";
 import type { ActivityStep, MessageMetrics } from "../../state/types";
 import type { ToolActivityStep } from "./toolLabels";

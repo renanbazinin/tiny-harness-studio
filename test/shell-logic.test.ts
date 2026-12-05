@@ -50,8 +50,8 @@ import {
   visibleToasts,
   type SuggestionChip,
 } from "../src/components/shell/logic";
-import type { DocumentFormat, DocumentPlan } from "../src/harness/types";
-import { estimateTokens } from "../src/harness/tokens";
+import type { DocumentFormat, DocumentPlan } from "keyhole-harness";
+import { estimateTokens } from "keyhole-harness";
 import { createTranslator, SUPPORTED_LOCALES } from "../src/i18n";
 import { buildSampleFiles, SAMPLE_FILE_IDS } from "../src/samples";
 import { loadProgressDisplay } from "../src/state/loadProgress";

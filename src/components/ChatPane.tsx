@@ -28,7 +28,7 @@ import {
   SquarePen,
   Wrench,
 } from "lucide-react";
-import type { DocumentMeta, ToolStepRecord } from "../harness/types";
+import type { DocumentMeta, ToolStepRecord } from "keyhole-harness";
 import { Auto, Ltr, useI18n } from "../i18n/I18nProvider";
 import type { MessageKey } from "../i18n/translate";
 import { isModalOpen } from "../lib/modal";

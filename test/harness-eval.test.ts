@@ -10,9 +10,9 @@ import {
   type ModelAdapter,
   type ModelReply,
   type ModelRequest,
-} from "../src/harness/index.js";
+} from "keyhole-harness";
 import { buildSampleFiles } from "../src/samples/index.js";
-import { createJsSandboxTool } from "../src/sandbox/index.js";
+import { createJsSandboxTool } from "keyhole-harness/sandbox";
 
 async function loadSampleStore() {
   const store = new MemoryDocumentStore();

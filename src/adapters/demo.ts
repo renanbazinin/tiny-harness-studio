@@ -2,7 +2,7 @@
  * The scripted demo's code. The app loads it on demand through `./demo-loader.ts` (its own chunk in
  * the build); import `createDemoHarnessAdapter` from `src/adapters` for an adapter usable at once.
  */
-import { estimateTokens } from "../harness/tokens.js";
+import { estimateTokens } from "keyhole-harness";
 import type {
   GenerateText,
   ModelAdapter,
@@ -12,7 +12,7 @@ import type {
   SendHooks,
   ToolCall,
   ToolResult,
-} from "../harness/types.js";
+} from "keyhole-harness";
 import { LOCALE_INFO, type Locale } from "../i18n/locales.js";
 import { createTranslator } from "../i18n/translate.js";
 import { truncateAtWord } from "../lib/graphemes.js";

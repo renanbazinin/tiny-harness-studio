@@ -29,7 +29,7 @@ import ReactMarkdown, { type Options as ReactMarkdownOptions, type UrlTransform 
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import type { CitationReport } from "../../harness/types";
+import type { CitationReport } from "keyhole-harness";
 import { useI18n } from "../../i18n";
 import { cx, useIsoLayoutEffect } from "../ui/utils";
 import { canonicalName, restoreMarkers } from "./citations";

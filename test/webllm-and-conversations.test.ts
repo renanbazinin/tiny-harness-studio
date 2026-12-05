@@ -18,9 +18,9 @@ import {
   type ChatMessage,
   type ModelAdapter,
   type ModelRequest,
-} from "../src/harness/index.js";
+} from "keyhole-harness";
 import { buildSampleFiles } from "../src/samples/index.js";
-import { createJsSandboxTool } from "../src/sandbox/index.js";
+import { createJsSandboxTool } from "keyhole-harness/sandbox";
 
 describe("WebLLM model catalog & worker freeze guards", () => {
   it("verifies every preset ID exists verbatim in @mlc-ai/web-llm prebuiltAppConfig", () => {

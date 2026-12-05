@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { ExecutionTimeline, type ActiveToolCall } from "../src/components/ExecutionTimeline";
 import { LinePreviewModal } from "../src/components/LinePreviewModal";
 import { Dialog } from "../src/components/ui";
-import type { DocumentStore, HarnessEvent } from "../src/harness/types";
+import type { DocumentStore, HarnessEvent } from "keyhole-harness";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import { SUPPORTED_LOCALES, type Locale } from "../src/i18n/locales";
 import { createTranslator, type MessageKey, type TranslateVars } from "../src/i18n/translate";

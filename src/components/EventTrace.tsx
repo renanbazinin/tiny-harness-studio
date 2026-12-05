@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useState, type JSX } from "react";
 import { Braces, Download, ListFilter } from "lucide-react";
-import type { HarnessEvent } from "../harness/types";
+import type { HarnessEvent } from "keyhole-harness";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Locale } from "../i18n/locales";
 import { downloadText } from "../lib/clipboard";

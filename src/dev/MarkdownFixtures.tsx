@@ -12,7 +12,7 @@ import { normalizeModelMarkdown } from "../components/markdown/normalize";
 import { findCitations } from "../components/markdown/citations";
 import { Markdown, type CitationJumpTarget } from "../components/markdown/Markdown";
 import { LanguageMenu, Switch } from "../components/ui";
-import type { CitationReport, LineCitation } from "../harness/types";
+import type { CitationReport, LineCitation } from "keyhole-harness";
 import { Ltr, useI18n } from "../i18n";
 import "../components/markdown/dev.css";
 

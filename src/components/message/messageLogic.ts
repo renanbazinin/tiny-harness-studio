@@ -3,7 +3,7 @@
  * "answer is visible" rule, the empty-answer state, what the inline editor does with a send result
  * and its keys, and the status a finished reply announces. No React, no DOM, no clock.
  */
-import type { CitationReport } from "../../harness/types";
+import type { CitationReport } from "keyhole-harness";
 import type { SendResult } from "../../hooks/studioLogic";
 import { finishReasonCode, type FinishReasonCode } from "../../state/format";
 import type { ChatErrorCode, ChatUiMessage, MessageMetrics } from "../../state/types";

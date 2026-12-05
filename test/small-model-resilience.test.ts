@@ -13,7 +13,7 @@ import {
   type ModelMessage,
   type ModelReply,
   type ModelRequest,
-} from "../src/harness/index.js";
+} from "keyhole-harness";
 
 describe("tool-parser.ts small-model resilience", () => {
   it("repairs trailing commas, single quotes, unquoted keys, and Python literals", () => {

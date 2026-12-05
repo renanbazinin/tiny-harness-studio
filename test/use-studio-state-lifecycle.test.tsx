@@ -9,7 +9,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { WEBLLM_PRESETS } from "../src/adapters/webllm";
+import { WEBLLM_PRESETS } from "keyhole-harness/webllm";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 

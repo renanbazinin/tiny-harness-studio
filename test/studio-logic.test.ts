@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { OPENAI_PROVIDER_PRESETS, type OpenAiModelListResult } from "../src/adapters/openai";
-import { WEBLLM_PRESETS, type WebGpuSupport } from "../src/adapters/webllm";
-import type { AskResult, Budget, DocumentPlan, HarnessEvent } from "../src/harness/types";
+import { OPENAI_PROVIDER_PRESETS, type OpenAiModelListResult } from "keyhole-harness/openai";
+import { WEBLLM_PRESETS, type WebGpuSupport } from "keyhole-harness/webllm";
+import type { AskResult, Budget, DocumentPlan, HarnessEvent } from "keyhole-harness";
 import { MESSAGES } from "../src/i18n/messages";
 import {
   ALL_CHAT_ERROR_CODES,

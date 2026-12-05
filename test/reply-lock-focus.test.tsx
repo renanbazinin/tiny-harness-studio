@@ -29,7 +29,7 @@ import { isolate, runPlace } from "../src/components/shell/logic";
 import { useRunChangeFocus } from "../src/components/shell/runChangeFocus";
 import { Sidebar } from "../src/components/Sidebar";
 import { Switch } from "../src/components/ui";
-import type { DocumentMeta, HarnessEvent } from "../src/harness/types";
+import type { DocumentMeta, HarnessEvent } from "keyhole-harness";
 import type { StudioState } from "../src/hooks/useStudioState";
 import { createTranslator } from "../src/i18n";
 import type { ChatUiMessage } from "../src/state/types";

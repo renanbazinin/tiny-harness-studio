@@ -1,5 +1,5 @@
-import type { AskResult, HarnessEvent, ToolStepRecord } from "../harness/types";
-import { estimateTokens } from "../harness/tokens";
+import type { AskResult, HarnessEvent, ToolStepRecord } from "keyhole-harness";
+import { estimateTokens } from "keyhole-harness";
 import type { ActivityStep, MessageMetrics, NoticeCode } from "./types";
 
 /**

@@ -11,7 +11,7 @@
  * Bidi note: he / ar messages never start with a Latin word (the paragraph direction stays RTL
  * even under dir="auto"), and "/v1" is preceded by U+200E so the slash stays with "v1".
  */
-import type { OpenAiProviderPresetId } from "../../adapters/openai";
+import type { OpenAiProviderPresetId } from "keyhole-harness/openai";
 import type { ChatErrorCode, ConnectErrorCode, LoadErrorCode, UploadErrorCode } from "../../state/types";
 import { defineMessages, prefixed, type CodeMessages } from "./define";
 

@@ -5,6 +5,8 @@
  * - isChunkLoadError: Chrome, Firefox, Safari and Vite wording, in the message or the cause chain;
  *   other network failures are not it. isStaleChunkError: the same, but never while offline
  *   (isOffline: `navigator.onLine` false), when browsers word a chunk they could not fetch alike.
+ *   keyhole-harness reads its own copy of the wording (classifyLoadError): the same list goes
+ *   through both copies.
  * - The page-wide flag: set once, the banner's dismissal kept apart from it, listeners,
  *   noteAppUpdateError and importAppChunk; never set offline.
  * - installAppUpdateListener: Vite's "vite:preloadError" on any EventTarget, never cancelled.
@@ -19,6 +21,7 @@
 import type { JSX } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { classifyLoadError } from "../src/adapters";
 import { StudioViews } from "../src/App";
 import { ErrorCallout } from "../src/components/message/ErrorCallout";
 import { errorViewOf } from "../src/components/message/messageLogic";
@@ -98,6 +101,7 @@ describe("isChunkLoadError and isStaleChunkError", () => {
   it.each(chunkErrors)("recognise %s", (_label, error) => {
     expect(isChunkLoadError(error)).toBe(true);
     expect(isStaleChunkError(error)).toBe(true);
+    expect(classifyLoadError(error).code).toBe("app-updated");
   });
 
   it.each<[string, unknown]>([
@@ -112,6 +116,7 @@ describe("isChunkLoadError and isStaleChunkError", () => {
   ])("do not take %s for it", (_label, error) => {
     expect(isChunkLoadError(error)).toBe(false);
     expect(isStaleChunkError(error)).toBe(false);
+    expect(classifyLoadError(error).code).not.toBe("app-updated");
   });
 
   it("offline, still see a chunk that could not be loaded, but never an update", () => {

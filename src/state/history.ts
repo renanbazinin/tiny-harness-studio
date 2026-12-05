@@ -1,5 +1,5 @@
-import { estimateTokens } from "../harness/tokens";
-import type { ChatTurn } from "../harness/types";
+import { estimateTokens } from "keyhole-harness";
+import type { ChatTurn } from "keyhole-harness";
 import type { ChatUiMessage } from "./types";
 
 /**

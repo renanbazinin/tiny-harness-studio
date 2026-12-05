@@ -18,7 +18,7 @@
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ingestDocument, type DocumentMeta, type MemoryDocumentStore, type StoredDocument } from "../src/harness";
+import { ingestDocument, type DocumentMeta, type MemoryDocumentStore, type StoredDocument } from "keyhole-harness";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
 import { buildSampleFiles, SAMPLE_FILE_IDS } from "../src/samples";
 import { CONVERSATION_STORAGE_KEY_PREFIX, createConversationStore } from "../src/state/conversations";
@@ -79,8 +79,8 @@ const lab = vi.hoisted(() => {
   return { gate, state, createFakeEngine };
 });
 
-vi.mock("../src/harness", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/harness")>();
+vi.mock("keyhole-harness", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("keyhole-harness")>();
   const db = new actual.MemoryDocumentStore();
   lab.state.db = db;
   /** Each page load opens its own store on the same documents, as with IndexedDB. */

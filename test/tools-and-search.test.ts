@@ -8,7 +8,7 @@ import {
   MemoryDocumentStore,
   searchDocument,
   TOOL_NAMES,
-} from "../src/harness/index.js";
+} from "keyhole-harness";
 
 describe("search_document", () => {
   it("supports exact, regex, keywords BM25, wholeWord, order='last', paging cursor, and auto-context boost", async () => {

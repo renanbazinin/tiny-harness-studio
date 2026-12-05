@@ -4,7 +4,7 @@
  * ends, a new jump handler) reaches the chips through this context instead of through props.
  */
 import { createContext } from "react";
-import type { CitationReport } from "../../harness/types";
+import type { CitationReport } from "keyhole-harness";
 
 /** A citation chip's target: open the cited lines of a file. */
 export type CitationJumpTarget = { documentName: string; line: number; endLine?: number };

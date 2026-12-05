@@ -28,7 +28,7 @@ import {
   serializeLoadGuard,
   UploadError,
 } from "../src/hooks/studioLogic";
-import { ModelRequestError } from "../src/harness";
+import { ModelRequestError } from "keyhole-harness";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
 import { isAppUpdated, resetAppUpdate } from "../src/lib/appUpdate";
 import { stubOnLine } from "./helpers/offline";

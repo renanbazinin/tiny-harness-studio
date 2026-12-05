@@ -1,4 +1,4 @@
-import { modelErrorOf, safeErrorMessage } from "../harness/errors";
+import { modelErrorOf, safeErrorMessage } from "keyhole-harness";
 import { isChunkLoadError, isOffline } from "../lib/appUpdate";
 import type {
   AskResult,
@@ -13,7 +13,7 @@ import type {
   ModelUsage,
   SendHooks,
   ToolStepRecord,
-} from "../harness/types";
+} from "keyhole-harness";
 import {
   addClosedThinking,
   addNarration,
@@ -1061,7 +1061,7 @@ const KIND_TO_CODE: Record<ModelErrorKind, ChatErrorCode> = {
   invalid: "invalid-request",
 };
 
-/** Device-lost wording; keep in step with `isWebGpuDeviceLost` (src/adapters/webllm.ts). */
+/** Device-lost wording; keep in step with `isWebGpuDeviceLost` (keyhole-harness, src/adapters/webllm.ts). */
 const GPU_LOST_WORDING =
   /\bdevice\s+(?:was\s+|is\s+|has\s+been\s+|got\s+)?lost\b|\bdevicelost|\blost\s+the\s+(?:Web)?GPU\s+device\b|\bdevice[\s_-]*(?:removed|hung|reset)\b|\bVK_ERROR_DEVICE_LOST\b|\bDXGI_ERROR_DEVICE_(?:REMOVED|HUNG|RESET)\b|\bGPU\s+(?:device\s+|connection\s+|process\s+)?(?:was\s+|has\s+been\s+)?(?:lost|crashed)\b|\binstance\s+(?:dropped|reference\s+no\s+longer\s+exists)\b/i;
 
