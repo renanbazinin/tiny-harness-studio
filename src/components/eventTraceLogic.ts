@@ -4,7 +4,7 @@
  * module exports only components and Vite's React Fast Refresh can update it in place. The chat
  * column and the execution flow use `safeJsonStringify` for tool arguments and results.
  */
-import type { HarnessEvent } from "../harness/types";
+import type { HarnessEvent } from "keyhole-harness";
 import { createFormatters, type Formatters } from "../i18n/format";
 import { LOCALE_INFO, type Locale } from "../i18n/locales";
 import { createTranslator, type Translator } from "../i18n/translate";

@@ -28,7 +28,7 @@ import {
   replyEndAnnouncement,
 } from "../src/components/message/messageLogic";
 import { claimReplyFocus, focusWithinOrLost, REPLY_FOCUS_TTL_MS, requestReplyFocus } from "../src/components/message/replyFocus";
-import type { ToolStepRecord } from "../src/harness/types";
+import type { ToolStepRecord } from "keyhole-harness";
 import { ALL_CHAT_ERROR_CODES } from "../src/hooks/studioLogic";
 import { createFormatters } from "../src/i18n/format";
 import { I18nProvider } from "../src/i18n/I18nProvider";

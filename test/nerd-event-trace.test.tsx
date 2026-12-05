@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { EventTrace } from "../src/components/EventTrace";
 import { describeTraceEvent, isTraceEvent } from "../src/components/eventTraceLogic";
-import type { AskResult, HarnessEvent, ToolStepRecord, TurnBudgetSnapshot } from "../src/harness/types";
+import type { AskResult, HarnessEvent, ToolStepRecord, TurnBudgetSnapshot } from "keyhole-harness";
 import { createFormatters } from "../src/i18n/format";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales";

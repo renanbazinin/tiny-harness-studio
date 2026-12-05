@@ -25,6 +25,7 @@
     "@mlc-ai/web-llm": "^0.2.79",
     "highlight.js": "^11.12.0",
     "katex": "^0.16.47",
+    "keyhole-harness": "github:renanbazinin/keyhole-harness#23423a3258bb43e391267d0701501e04a1cac175",
     "lucide-react": "^0.475.0",
     "mdast-util-find-and-replace": "^3.0.5",
     "react": "^19.0.0",

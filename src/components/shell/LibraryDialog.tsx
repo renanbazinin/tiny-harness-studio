@@ -12,7 +12,7 @@
  */
 import { FileText, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type JSX, type KeyboardEvent } from "react";
-import type { DocumentMeta } from "../../harness/types";
+import type { DocumentMeta } from "keyhole-harness";
 import { useI18n } from "../../i18n";
 import { focusIsLost, useFocusDeparture } from "../model/modelHooks";
 import { Dialog, IconButton, Spinner } from "../ui";

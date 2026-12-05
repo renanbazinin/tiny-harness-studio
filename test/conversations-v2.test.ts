@@ -24,7 +24,7 @@ import {
   type StorageLike,
 } from "../src/state/conversations";
 import type { ActivityStep, ChatUiMessage, Conversation } from "../src/state/types";
-import type { ToolStepRecord } from "../src/harness/types";
+import type { ToolStepRecord } from "keyhole-harness";
 
 /** In-memory Web Storage. Like browsers it counts key + value characters against a quota. */
 class MemoryStorage implements StorageLike {

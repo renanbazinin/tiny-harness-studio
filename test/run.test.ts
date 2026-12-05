@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createOpenAiAdapter, listOpenAiModels, type TextRetractHooks } from "../src/adapters/openai";
-import { ModelRequestError } from "../src/harness/errors";
-import { askWithHarness, MemoryDocumentStore } from "../src/harness/index.js";
+import { createOpenAiAdapter, listOpenAiModels, type TextRetractHooks } from "keyhole-harness/openai";
+import { ModelRequestError } from "keyhole-harness";
+import { askWithHarness, MemoryDocumentStore } from "keyhole-harness";
 import type {
   AskResult,
   Budget,
@@ -18,7 +18,7 @@ import type {
   SendHooks,
   ToolStepRecord,
   TurnBudgetSnapshot,
-} from "../src/harness/types";
+} from "keyhole-harness";
 import { addClosedThinking, addNarration, addNotice, reasoningTextOf, summarizeActivity } from "../src/state/activity";
 import {
   chatErrorFromUnknown,

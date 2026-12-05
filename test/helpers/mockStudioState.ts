@@ -31,8 +31,8 @@ import {
   type CachedModelInfo,
   type WebGpuSupport,
 } from "../../src/adapters";
-import { IndexedDbDocumentStore, planDocuments, resolveBudget } from "../../src/harness";
-import type { Budget, CitationReport, DocumentFormat, DocumentMeta, ToolStepRecord } from "../../src/harness/types";
+import { IndexedDbDocumentStore, planDocuments, resolveBudget } from "keyhole-harness";
+import type { Budget, CitationReport, DocumentFormat, DocumentMeta, ToolStepRecord } from "keyhole-harness";
 import {
   deriveModelStatus,
   isModelStatusReady,

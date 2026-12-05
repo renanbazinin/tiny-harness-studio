@@ -5,11 +5,11 @@ import {
   MemoryDocumentStore,
   type ModelAdapter,
   type ModelRequest,
-} from "../src/harness/index.js";
+} from "keyhole-harness";
 import {
   buildCustomExtraTools,
   isValidCustomToolName,
-} from "../src/sandbox/custom-tools.js";
+} from "keyhole-harness/sandbox";
 import {
   CUSTOM_TOOL_TEMPLATES,
   type CustomToolSpec,

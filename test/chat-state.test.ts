@@ -22,9 +22,9 @@ import {
   formatTokens,
   tokensPerSecond,
 } from "../src/state/format";
-import { parseWebLlmProgressText, resolveLoadableModelId } from "../src/adapters/webllm";
+import { parseWebLlmProgressText, resolveLoadableModelId } from "keyhole-harness/webllm";
 import type { ActivityStep, ChatUiMessage, Conversation } from "../src/state/types";
-import type { HarnessEvent, ToolStepRecord } from "../src/harness/types";
+import type { HarnessEvent, ToolStepRecord } from "keyhole-harness";
 
 const toolStep = (over: Partial<ToolStepRecord> = {}): ToolStepRecord => ({
   id: "call_1_1",

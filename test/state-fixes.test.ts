@@ -3,8 +3,8 @@
  * across retries, and the shared hook / usage types.
  */
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { TextRetractHooks } from "../src/adapters/openai";
-import type { WebLlmUsageReport } from "../src/adapters/webllm";
+import type { TextRetractHooks } from "keyhole-harness/openai";
+import type { WebLlmUsageReport } from "keyhole-harness/webllm";
 import {
   askWithHarness,
   ingestDocument,
@@ -15,7 +15,7 @@ import {
   type ModelAdapter,
   type ModelReply,
   type SendHooks,
-} from "../src/harness/index.js";
+} from "keyhole-harness";
 import type { ConfigImportErrorCode as LogicConfigImportErrorCode } from "../src/hooks/studioLogic";
 import type { ConfigImportErrorCode } from "../src/state/types";
 

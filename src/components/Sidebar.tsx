@@ -34,13 +34,13 @@ import {
   Wrench,
 } from "lucide-react";
 import { getWebLlmPreset } from "../adapters";
-import { TOOL_NAMES } from "../harness/tools";
-import type { DocumentMeta, DocumentPlan } from "../harness/types";
+import { TOOL_NAMES } from "keyhole-harness";
+import type { DocumentMeta, DocumentPlan } from "keyhole-harness";
 import { effectiveContextTokens } from "../hooks/studioLogic";
 import type { StudioState } from "../hooks/useStudioState";
 import { Auto, Ltr, useI18n } from "../i18n/I18nProvider";
 import { downloadText } from "../lib/clipboard";
-import { isValidCustomToolName } from "../sandbox/custom-tools";
+import { isValidCustomToolName } from "keyhole-harness/sandbox";
 import { loadProgressDisplay, type LoadProgressState } from "../state/loadProgress";
 import {
   CUSTOM_TOOL_TEMPLATES,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ChatPane } from "../src/components/ChatPane";
 import { EventTrace } from "../src/components/EventTrace";
 import { describeTraceEvent, isTraceEvent, safeJsonStringify } from "../src/components/eventTraceLogic";
-import type { HarnessEvent, ToolStepRecord } from "../src/harness/types";
+import type { HarnessEvent, ToolStepRecord } from "keyhole-harness";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { ChatUiMessage } from "../src/state/types";
 

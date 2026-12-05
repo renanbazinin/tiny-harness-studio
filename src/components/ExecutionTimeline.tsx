@@ -16,7 +16,7 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
-import type { HarnessEvent, ToolStepRecord } from "../harness/types";
+import type { HarnessEvent, ToolStepRecord } from "keyhole-harness";
 import { useI18n } from "../i18n/I18nProvider";
 import { safeJsonStringify } from "./eventTraceLogic";
 import { Spinner } from "./ui";

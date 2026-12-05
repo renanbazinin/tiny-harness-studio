@@ -1,6 +1,6 @@
 import type { OpenAiProviderPresetId } from "../adapters";
-import { DEFAULT_BROWSER_BUDGET } from "../harness/budget";
-import type { CitationReport, ToolStepRecord } from "../harness/types";
+import { DEFAULT_BROWSER_BUDGET } from "keyhole-harness";
+import type { CitationReport, ToolStepRecord } from "keyhole-harness";
 
 export type UiMode = "minimal" | "nerd";
 

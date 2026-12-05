@@ -1,4 +1,4 @@
-import { estimateTokens } from "../harness/tokens.js";
+import { estimateTokens } from "keyhole-harness";
 
 export type SampleFileSpec = {
   id: string;

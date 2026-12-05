@@ -7,8 +7,8 @@
  * token yet; a failed load rejects that call like any other model error, and the next call tries
  * to load again.
  */
-import { until } from "../harness/errors.js";
-import type { ModelAdapter, ModelCapabilities } from "../harness/types.js";
+import { until } from "keyhole-harness";
+import type { ModelAdapter, ModelCapabilities } from "keyhole-harness";
 import type { Locale } from "../i18n/locales.js";
 import { importAppChunk } from "../lib/appUpdate.js";
 

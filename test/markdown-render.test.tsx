@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CodeBlock } from "../src/components/markdown/CodeBlock";
 import { Markdown, expandMarkdown, preloadMarkdownExtras, type MarkdownProps } from "../src/components/markdown/Markdown";
 import { cellAlignClass } from "../src/components/markdown/plugins";
-import type { CitationReport } from "../src/harness/types";
+import type { CitationReport } from "keyhole-harness";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales";
 import { fixtureText, MARKDOWN_FIXTURES } from "./fixtures/markdown";

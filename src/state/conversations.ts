@@ -1,4 +1,4 @@
-import type { ToolStepRecord } from "../harness/types";
+import type { ToolStepRecord } from "keyhole-harness";
 import { graphemesOf } from "../lib/graphemes";
 import { finalizeActivity } from "./activity";
 import type {

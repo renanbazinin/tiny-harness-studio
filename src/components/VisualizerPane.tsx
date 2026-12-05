@@ -10,7 +10,7 @@ import type {
   HarnessEvent,
   ToolStepRecord,
   TurnBudgetSnapshot,
-} from "../harness/types";
+} from "keyhole-harness";
 import { useI18n } from "../i18n/I18nProvider";
 import { DocumentHeatmap, type LineJumpTarget } from "./DocumentHeatmap";
 import { ErrorBoundary } from "./ErrorBoundary";

@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ChatPane, type ChatPaneProps } from "../src/components/ChatPane";
 import { escapeStopsReply } from "../src/components/chatPaneLogic";
-import type { DocumentMeta, ToolStepRecord } from "../src/harness/types";
+import type { DocumentMeta, ToolStepRecord } from "keyhole-harness";
 import { createFormatters } from "../src/i18n/format";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales";

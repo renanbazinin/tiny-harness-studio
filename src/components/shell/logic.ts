@@ -6,8 +6,8 @@
  * Unit-tested in test/shell-logic.test.ts.
  */
 import type { CachedModelInfo } from "../../adapters";
-import { estimateTokens } from "../../harness/tokens";
-import type { DocumentFormat, DocumentMeta, DocumentPlan } from "../../harness/types";
+import { estimateTokens } from "keyhole-harness";
+import type { DocumentFormat, DocumentMeta, DocumentPlan } from "keyhole-harness";
 import { effectiveContextTokens } from "../../hooks/studioLogic";
 import type { SendResult } from "../../hooks/useStudioState";
 import { localeDirection, type Locale } from "../../i18n/locales";

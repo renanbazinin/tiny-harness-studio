@@ -15,7 +15,7 @@
  * (`model.feature.<WebLlmModelFeature>`) and by hardware fit (`model.fit.<WebLlmPresetFit>`).
  * The English fields of preset objects (label, tag, pitch, …) are never shown.
  */
-import type { WebLlmModelFeature, WebLlmPresetFit } from "../../adapters/webllm";
+import type { WebLlmModelFeature, WebLlmPresetFit } from "keyhole-harness/webllm";
 import { defineMessages, prefixed, type CodeMessages } from "./define";
 
 /** Namespace "model": model pill, bar, launcher, picker, server form and downloads. */

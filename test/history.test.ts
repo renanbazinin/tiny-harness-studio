@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { estimateTokens } from "../src/harness/tokens";
-import type { AskOptions } from "../src/harness/types";
+import { estimateTokens } from "keyhole-harness";
+import type { AskOptions } from "keyhole-harness";
 import {
   buildHistory,
   HISTORY_BUDGET_FRACTION,

@@ -15,7 +15,7 @@ import {
   type ToolActivityStep,
   type ToolLabelSource,
 } from "../src/components/message/toolLabels";
-import type { ToolStepRecord } from "../src/harness/types";
+import type { ToolStepRecord } from "keyhole-harness";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales";
 

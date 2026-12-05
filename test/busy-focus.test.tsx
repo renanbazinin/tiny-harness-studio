@@ -36,7 +36,7 @@ import { PasteTextDialog } from "../src/components/shell/PasteTextDialog";
 import type { PushToast } from "../src/components/shell/Toasts";
 import { Sidebar } from "../src/components/Sidebar";
 import { Dialog } from "../src/components/ui";
-import type { DocumentMeta } from "../src/harness/types";
+import type { DocumentMeta } from "keyhole-harness";
 import type { CacheDeleteResult } from "../src/hooks/studioLogic";
 import type { StudioState } from "../src/hooks/useStudioState";
 import { createTranslator } from "../src/i18n";

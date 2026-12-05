@@ -14,14 +14,34 @@ export {
   type OpenAiAdapterOptions,
   type OpenAiProviderPreset,
   type OpenAiProviderPresetId,
-} from "./openai.js";
+} from "keyhole-harness/openai";
+
+import { importAppChunk } from "../lib/appUpdate.js";
+import {
+  createWebLlmAdapter as createPackageWebLlmAdapter,
+  deleteModelFromCache as deletePackageModelFromCache,
+  importWebLlmRuntime,
+  type WebLlmAdapter,
+  type WebLlmAdapterOptions,
+} from "keyhole-harness/webllm";
+
+// The package loads the web-llm runtime with a plain import. Here it goes through `importAppChunk`,
+// so a runtime chunk that a newer deploy removed marks the page out of date.
+export function createWebLlmAdapter(options: WebLlmAdapterOptions = {}): WebLlmAdapter {
+  return createPackageWebLlmAdapter({
+    ...options,
+    loadRuntime: options.loadRuntime ?? (() => importAppChunk(importWebLlmRuntime)),
+  });
+}
+
+export function deleteModelFromCache(modelId: string): Promise<void> {
+  return importAppChunk(() => deletePackageModelFromCache(modelId));
+}
 
 export {
   checkWebGpuSupport,
   classifyLoadError,
-  createWebLlmAdapter,
   DEFAULT_WEBLLM_MODEL,
-  deleteModelFromCache,
   FEATURED_WEBLLM_PRESET_IDS,
   FEATURED_WEBLLM_PRESETS,
   fitForVramMB,
@@ -60,4 +80,4 @@ export {
   type WebLlmEngineLike,
   type WebLlmInitProgress,
   type WebLlmPreset,
-} from "./webllm.js";
+} from "keyhole-harness/webllm";

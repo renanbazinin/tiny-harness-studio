@@ -38,7 +38,7 @@ import {
   isWebGpuDeviceLost,
   WEBGPU_ADAPTER_TIMEOUT_MS,
   WEBGPU_ADAPTER_TIMEOUT_REASON,
-} from "../src/adapters/webllm.js";
+} from "keyhole-harness/webllm";
 import {
   aggregateTable,
   askWithHarness,
@@ -48,7 +48,7 @@ import {
   ModelRequestError,
   withRetry,
   type ModelRequest,
-} from "../src/harness/index.js";
+} from "keyhole-harness";
 import { loadErrorAfterDownload } from "../src/hooks/studioLogic.js";
 import { chatErrorFromUnknown } from "../src/state/run.js";
 import type { Locale } from "../src/i18n/locales.js";

@@ -1,5 +1,5 @@
 /**
- * Citation chips: the grammar (mirroring src/harness/citations.ts),
+ * Citation chips: the grammar (mirroring keyhole-harness, src/harness/citations.ts),
  * where citations are never looked for, the private-use markers that carry them through the
  * Markdown parser, how a chip reads its status from the harness's citation report, and agreement
  * with the harness on Instant Demo replies in every UI language.
@@ -21,8 +21,8 @@ import {
   type CitationRef,
 } from "../src/components/markdown/citations";
 import { Markdown } from "../src/components/markdown/Markdown";
-import { askWithHarness, checkCitations, ingestDocument, MemoryDocumentStore } from "../src/harness/index.js";
-import type { CitationReport, Evidence, LineCitation } from "../src/harness/types";
+import { askWithHarness, checkCitations, ingestDocument, MemoryDocumentStore } from "keyhole-harness";
+import type { CitationReport, Evidence, LineCitation } from "keyhole-harness";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales.js";
 import { buildSampleFiles } from "../src/samples/index.js";

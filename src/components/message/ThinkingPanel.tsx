@@ -6,7 +6,7 @@
  */
 import { TriangleAlert, Brain, Check, ChevronDown, Copy, Info, MessageSquareQuote, ScanSearch, Wrench } from "lucide-react";
 import { memo, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type JSX, type ReactNode } from "react";
-import { estimateTokens } from "../../harness/tokens";
+import { estimateTokens } from "keyhole-harness";
 import { Auto, useI18n } from "../../i18n";
 import { useCopyFeedback } from "../../lib/clipboard";
 import { reasoningTextOf } from "../../state/activity";

@@ -26,7 +26,7 @@ import {
   type StoredDocument,
   type ToolStepRecord,
   type TurnBudgetSnapshot,
-} from "../harness";
+} from "keyhole-harness";
 import {
   checkWebGpuSupport,
   classifyLoadError,
@@ -50,8 +50,8 @@ import {
   type WebLlmPreset,
 } from "../adapters";
 import { buildSampleFiles, SAMPLE_FILE_IDS } from "../samples";
-import { createJsSandboxTool } from "../sandbox";
-import { buildCustomExtraTools } from "../sandbox/custom-tools";
+import { createJsSandboxTool } from "keyhole-harness/sandbox";
+import { buildCustomExtraTools } from "keyhole-harness/sandbox";
 import { useI18n } from "../i18n/I18nProvider";
 import { markAppUpdated } from "../lib/appUpdate";
 import { downloadText } from "../lib/clipboard";

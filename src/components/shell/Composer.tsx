@@ -33,7 +33,7 @@ import {
   type RefObject,
 } from "react";
 import { getWebLlmPreset } from "../../adapters";
-import { estimateTokens } from "../../harness/tokens";
+import { estimateTokens } from "keyhole-harness";
 import type { StudioState } from "../../hooks/useStudioState";
 import { Auto, Ltr, useI18n } from "../../i18n";
 import { buildHistory } from "../../state/history";

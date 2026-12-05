@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from "react";
 import { Activity } from "lucide-react";
-import type { DocumentMeta, DocumentStore } from "../harness/types";
+import type { DocumentMeta, DocumentStore } from "keyhole-harness";
 import { useI18n } from "../i18n/I18nProvider";
 import { isolate } from "./shell/logic";
 import { Dialog } from "./ui";

@@ -20,7 +20,7 @@ import {
   type PanelInputs,
   type PanelState,
 } from "../src/components/message/thinkingPanelState";
-import type { ToolStepRecord } from "../src/harness/types";
+import type { ToolStepRecord } from "keyhole-harness";
 import type { ActivityStep, MessageMetrics } from "../src/state/types";
 
 const T0 = 1_000_000;

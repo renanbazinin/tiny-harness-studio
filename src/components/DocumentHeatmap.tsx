@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX, type MouseEvent } from "react";
 import { ChevronLeft, ChevronRight, Eye, FileText } from "lucide-react";
-import type { CoverageFileEntry, CoverageMap, DocumentMeta, DocumentPlan, DocumentStore, NumberRange } from "../harness/types";
+import type { CoverageFileEntry, CoverageMap, DocumentMeta, DocumentPlan, DocumentStore, NumberRange } from "keyhole-harness";
 import { useI18n } from "../i18n/I18nProvider";
 import { isolate } from "./shell/logic";
 import { IconButton } from "./ui";

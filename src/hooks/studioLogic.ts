@@ -6,7 +6,7 @@
  * clock: time and ids come in as arguments, inputs are never mutated, and unchanged inputs keep
  * their identity where noted.
  */
-import { OPENAI_PROVIDER_PRESETS, type OpenAiModelListResult } from "../adapters/openai";
+import { OPENAI_PROVIDER_PRESETS, type OpenAiModelListResult } from "keyhole-harness/openai";
 import {
   getWebLlmPreset,
   presetAvailability,
@@ -15,8 +15,8 @@ import {
   type CachedModelInfo,
   type WebGpuSupport,
   type WebLlmPreset,
-} from "../adapters/webllm";
-import type { AskResult, HarnessEvent } from "../harness/types";
+} from "keyhole-harness/webllm";
+import type { AskResult, HarnessEvent } from "keyhole-harness";
 import { isQuotaError, sortConversations } from "../state/conversations";
 import {
   DEFAULT_HARNESS_UI_CONFIG,
