@@ -52,7 +52,6 @@ import {
   documentPromptTokens,
   fieldDir,
   focusIndexAfterRemoval,
-  hasAllSamples,
   isLongPaste,
   isolate,
   normalizeNewlines,
@@ -103,7 +102,6 @@ export type ComposerProps = {
   onFiles: (files: File[]) => void;
   onPasteText: () => void;
   onOpenLibrary: () => void;
-  onLoadSamples: () => void;
   onToast: PushToast;
 };
 
@@ -153,7 +151,6 @@ export function Composer({
   onFiles,
   onPasteText,
   onOpenLibrary,
-  onLoadSamples,
   onToast,
 }: ComposerProps): JSX.Element {
   const { t, rich, fmt, dir } = useI18n();
@@ -388,7 +385,6 @@ export function Composer({
   const hint = backendHint(backendTab, studio.openAiConfig.baseUrl);
   const draftEmpty = inputText.trim() === "";
   const hasChips = queued !== null || offer !== null || chatDocuments.length > 0;
-  const samplesAttached = hasAllSamples(studio.chatDocumentIds);
 
   return (
     <div className="cv-composer-wrap">
@@ -475,10 +471,8 @@ export function Composer({
         <div className="cv-composer__row">
           <AttachMenu
             libraryCount={studio.documents.length}
-            samplesAttached={samplesAttached}
             onUpload={onUploadFiles}
             onPaste={onPasteText}
-            onSamples={onLoadSamples}
             onLibrary={onOpenLibrary}
           />
           <textarea

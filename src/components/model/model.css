@@ -992,10 +992,6 @@
   line-height: 1.6;
 }
 
-.ml-launcher__demo {
-  align-self: center;
-}
-
 .ml-launcher--hero > .ml-btn:not(.ml-primary__button) {
   align-self: center;
 }
@@ -1492,7 +1488,7 @@ textarea.ml-input {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: end;
   gap: 8px 12px;
   inline-size: 100%;
 }

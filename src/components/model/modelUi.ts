@@ -447,8 +447,6 @@ export type LauncherView = {
   chooserCollapsed: boolean;
   /** The server form starts expanded (no WebGPU, or the server backend is active). */
   serverExpanded: boolean;
-  /** The demo is offered as a button instead of a small link. */
-  demoProminent: boolean;
 };
 
 export function launcherView(input: LauncherInput): LauncherView {
@@ -474,7 +472,6 @@ export function launcherView(input: LauncherInput): LauncherView {
     chooserHidden: unsupported,
     chooserCollapsed: input.variant === "hero" && !unsupported && (continueId !== null || showProgress),
     serverExpanded: unsupported || input.backendTab === "openai",
-    demoProminent: unsupported,
   };
 }
 

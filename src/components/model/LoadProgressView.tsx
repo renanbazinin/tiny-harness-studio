@@ -14,15 +14,8 @@ export type LoadProgressViewProps = {
   studio: StudioState;
   /** full = launcher card (title, bar, status, actions); compact = one row for the model bar. */
   variant: "full" | "compact";
-  /** Offer "Try the demo while you wait" during the download (hero only). */
-  showDemoLink?: boolean;
   /** The region (focusable with tabIndex -1), so a launcher can move focus here after "Start". */
   regionRef?: Ref<HTMLDivElement>;
-  /**
-   * Receives each control that comes and goes while the view stays ("Try the demo while you wait"
-   * goes once the download is done), so the host can tell whether focus went down with it.
-   */
-  partRef?: Ref<HTMLButtonElement>;
 };
 
 /**
@@ -31,7 +24,7 @@ export type LoadProgressViewProps = {
  * elapsed time, and "Stop download" (parts are kept) or Cancel. Renders nothing when no model loads.
  * Owns its 1 s ticker so only this component re-renders every second.
  */
-export function LoadProgressView({ studio, variant, showDemoLink = false, regionRef, partRef }: LoadProgressViewProps): JSX.Element | null {
+export function LoadProgressView({ studio, variant, regionRef }: LoadProgressViewProps): JSX.Element | null {
   const { t, fmt, rich } = useI18n();
   const id = useId();
   const presetId = studio.loadingPresetId;
@@ -172,11 +165,6 @@ export function LoadProgressView({ studio, variant, showDemoLink = false, region
       <div className="ml-actions">
         {cancel}
         {downloading ? <span className="ml-muted">{t("model.progress.partsKept")}</span> : null}
-        {showDemoLink && downloading && studio.backendTab !== "demo" ? (
-          <button ref={partRef} type="button" className="ml-link ml-progress__demo" onClick={() => void studio.switchToDemo()}>
-            {t("model.demoWhileWaiting")}
-          </button>
-        ) : null}
       </div>
       {live}
     </div>

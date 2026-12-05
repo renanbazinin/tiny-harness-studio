@@ -4,19 +4,18 @@
  * and the attach menu's "From library (n)". The chat itself only ever shows its own files.
  * Mount it only while open.
  *
- * Focus: a button busy with its own action (Delete while the file is deleted, Load
- * sample files while they load) looks disabled (aria-disabled) but keeps focus. When the action
- * ends, focus that went down with its button moves on: to the row that took the deleted row's
- * place (else Upload), or to Done once the samples are in the chat; a failed delete gives it back
- * to the row's trash button. Focus the user moved elsewhere meanwhile stays there.
+ * Focus: Delete looks disabled (aria-disabled) while the file is deleted but keeps focus. When the
+ * delete ends, focus that went down with its button moves on to the row that took the deleted row's
+ * place (else Upload); a failed delete gives it back to the row's trash button. Focus the user moved
+ * elsewhere meanwhile stays there.
  */
 import { FileText, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import type { DocumentMeta } from "../../harness/types";
 import { useI18n } from "../../i18n";
-import { focusIsLost, useFocusDeparture } from "../model/modelHooks";
+import { focusIsLost } from "../model/modelHooks";
 import { Dialog, IconButton, Spinner } from "../ui";
-import { hasAllSamples, isolate } from "./logic";
+import { isolate } from "./logic";
 import type { PushToast } from "./Toasts";
 import "./shell.css";
 import "./LibraryDialog.css";
@@ -33,8 +32,6 @@ export type LibraryDialogProps = {
   onDelete: (id: string) => Promise<void>;
   /** Open the file picker. */
   onUpload: () => void;
-  onLoadSamples: () => void;
-  samplesBusy: boolean;
   onToast: PushToast;
 };
 
@@ -161,15 +158,11 @@ export function LibraryDialog({
   onDetach,
   onDelete,
   onUpload,
-  onLoadSamples,
-  samplesBusy,
   onToast,
 }: LibraryDialogProps): JSX.Element {
   const { t } = useI18n();
   const listRef = useRef<HTMLUListElement | null>(null);
   const uploadRef = useRef<HTMLButtonElement | null>(null);
-  const doneRef = useRef<HTMLButtonElement | null>(null);
-  const samples = useFocusDeparture();
   const [focusRow, setFocusRow] = useState<number | null>(null);
   const attached = new Set(attachedIds);
 
@@ -183,14 +176,6 @@ export function LibraryDialog({
     const target = buttons && buttons.length > 0 ? buttons[Math.min(focusRow, buttons.length - 1)] : undefined;
     (target ?? uploadRef.current)?.focus();
   }, [focusRow, documents]);
-
-  // "Load sample files" goes away once the samples are in the chat: focus that went down with it
-  // moves to Done.
-  useEffect(() => {
-    if (!samples.focusWentDown.current) return;
-    samples.focusWentDown.current = false;
-    if (focusIsLost()) doneRef.current?.focus({ preventScroll: true });
-  });
 
   const remove = async (id: string): Promise<void> => {
     const index = documents.findIndex((doc) => doc.id === id);
@@ -208,8 +193,6 @@ export function LibraryDialog({
     else onAttach(id);
   };
 
-  const samplesDone = hasAllSamples(attachedIds);
-
   return (
     <Dialog
       open
@@ -222,24 +205,8 @@ export function LibraryDialog({
           <button ref={uploadRef} type="button" className="cv-btn" onClick={onUpload}>
             {t("composer.attach.upload")}
           </button>
-          {samplesDone ? null : (
-            // aria-disabled, not disabled, while the samples load: the button keeps focus.
-            <button
-              ref={samples.ref}
-              type="button"
-              className="cv-btn cv-btn--ghost"
-              onClick={() => {
-                if (!samplesBusy) onLoadSamples();
-              }}
-              aria-disabled={samplesBusy || undefined}
-              aria-busy={samplesBusy || undefined}
-            >
-              {samplesBusy ? <Spinner size={12} label="" /> : null}
-              {t("chat.loadSamples")}
-            </button>
-          )}
           <span className="cv-lib__spacer" />
-          <button ref={doneRef} type="button" className="cv-btn cv-btn--primary" onClick={onClose}>
+          <button type="button" className="cv-btn cv-btn--primary" onClick={onClose}>
             {t("common.done")}
           </button>
         </>

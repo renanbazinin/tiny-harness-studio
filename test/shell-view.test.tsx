@@ -412,7 +412,6 @@ describe("Composer details", () => {
         onFiles={noop}
         onPasteText={noop}
         onOpenLibrary={noop}
-        onLoadSamples={noop}
         onToast={noop}
       />,
       locale,
@@ -450,8 +449,6 @@ describe("dialogs, toasts and overlays", () => {
         onDetach={noop}
         onDelete={async () => undefined}
         onUpload={noop}
-        onLoadSamples={noop}
-        samplesBusy={false}
         onToast={noop}
       />,
     );
@@ -461,7 +458,8 @@ describe("dialogs, toasts and overlays", () => {
     expect(markup).toContain(tr("en", "app.files.detach"));
     expect(markup).toContain(tr("en", "app.files.attach"));
     expect(markup).toContain(tr("en", "sidebar.library.lines", { count: MOCK_DOCUMENTS.outageLog.lines }));
-    expect(markup).toContain(tr("en", "chat.loadSamples"));
+    // The sample files come with the scripted demo, not from here.
+    expect(markup).not.toContain(tr("en", "chat.loadSamples"));
   });
 
   it("shows an empty library", () => {
@@ -474,8 +472,6 @@ describe("dialogs, toasts and overlays", () => {
         onDetach={noop}
         onDelete={async () => undefined}
         onUpload={noop}
-        onLoadSamples={noop}
-        samplesBusy={false}
         onToast={noop}
       />,
       "ar",
@@ -581,8 +577,6 @@ describe("Arabic lists of Latin file types", () => {
           onDetach={() => undefined}
           onDelete={async () => undefined}
           onUpload={() => undefined}
-          onLoadSamples={() => undefined}
-          samplesBusy={false}
           onToast={() => undefined}
         />,
         "ar",

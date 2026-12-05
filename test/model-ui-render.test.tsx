@@ -88,7 +88,7 @@ const gpuLost: StudioState = mockStudioState({
   cachedModels: returnVisit.cachedModels,
 });
 
-/** "Try the demo while you wait": the demo answers while Gemma 2 2B keeps downloading. */
+/** The demo (opened from Settings) answers while Gemma 2 2B keeps downloading. */
 const demoWhileLoading: StudioState = {
   ...loading,
   ...mockModelFields({ backendTab: "demo", loadingPresetId: GEMMA_2B }),
@@ -296,7 +296,8 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(all.attrs["aria-expanded"]).toBe("false");
     expect(all.inner).toContain(`>${esc(fmt.number(OTHER_COUNT))}</span>`);
     expect(button(html, text("model.serverLink")).attrs["aria-expanded"]).toBe("false");
-    expect(html).toContain(text("model.demoLink"));
+    // The scripted demo starts from Settings only.
+    expect(html).not.toMatch(/demo/i);
     expect(html).not.toContain('role="progressbar"');
     expect(html).not.toContain('role="alert"');
   });
@@ -312,7 +313,7 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(primary?.inner).toContain(rich("model.action.download", { size: esc(fmt.megabytes(1400)) }));
   });
 
-  it("no WebGPU: explanation with details, no cards, the server form open and the demo as a button", () => {
+  it("no WebGPU: explanation with details, no cards, the server form open, no demo", () => {
     const html = hero(noWebGpu);
     expect(html).toContain(text("errors.load.webgpu-unsupported"));
     expect(html).toContain(`<pre dir="ltr">${esc("navigator.gpu is not available in this browser.")}</pre>`);
@@ -330,8 +331,8 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(host).not.toBeNull();
     expect(html).toContain(rich("model.server.runsOn", { host: ltr(host ?? "") }));
 
-    const demoButton = button(html, text("model.demoLink"));
-    expect(demoButton.attrs.class).toBe("ml-btn");
+    // The scripted demo starts from Settings only.
+    expect(html).not.toMatch(/demo/i);
   });
 
   it("downloaded before: Continue with the last model, the cards behind Choose another model", () => {
@@ -351,7 +352,7 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(html).not.toContain(rich("model.continue", { model: ltr(gemma) }));
   });
 
-  it("loading: one progress bar with amounts, time left and elapsed, Stop download, the demo while waiting", () => {
+  it("loading: one progress bar with amounts, time left and elapsed, Stop download, no demo link", () => {
     const progress = loading.loadProgress;
     if (!progress) throw new Error("the loading mock has no progress");
     const display = loadProgressDisplay(progress, MOCK_NOW);
@@ -375,7 +376,8 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
 
     expect(button(html, text("model.progress.stopDownload")).attrs.type).toBe("button");
     expect(html).toContain(text("model.progress.partsKept"));
-    expect(html).toContain(text("model.demoWhileWaiting"));
+    // The scripted demo starts from Settings only.
+    expect(html).not.toMatch(/demo/i);
     expect(button(html, text("model.chooseAnother")).attrs["aria-expanded"]).toBe("false");
     expect(radios(html)).toHaveLength(0);
   });
@@ -393,7 +395,8 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(button(html, text("common.cancel")).attrs.type).toBe("button");
     expect(html).not.toContain(text("model.progress.stopDownload"));
     expect(html).not.toContain(text("model.progress.partsKept"));
-    expect(html).not.toContain(text("model.demoWhileWaiting"));
+    // The scripted demo starts from Settings only.
+    expect(html).not.toMatch(/demo/i);
   });
 
   it("load failed: the error with Try again, Back to the previous model, a smaller model highlighted", () => {
@@ -519,7 +522,8 @@ describe.each(SUPPORTED_LOCALES)("model picker (%s)", (locale) => {
     const storage = firstVisit.storageEstimate;
     expect(storage).not.toBeNull();
     expect(html).toContain(text("model.storage", { used: fmt.bytes(storage?.usage), quota: fmt.bytes(storage?.quota) }));
-    expect(html).toContain(text("model.seeDemo"));
+    // The scripted demo starts from Settings only.
+    expect(html).not.toMatch(/demo/i);
     expect(html).toContain(text("common.settings"));
   });
 

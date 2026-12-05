@@ -140,7 +140,7 @@ export const nerd = defineMessages({
       other:
         "Files up to {count} tokens are sent in full; larger ones become a short card that the model searches with tools. Every step shows up in the inspector.",
     },
-    "nerd.chat.emptyNoFiles": "Load the sample files or add your own in Setup.",
+    "nerd.chat.emptyNoFiles": "Add your files in Setup.",
     "nerd.chat.emptyWithFiles": "Pick a question or ask your own.",
     "nerd.chat.placeholder": "Ask anything",
     "nerd.chat.placeholderFiles": "Ask about the files in this chat",
@@ -437,7 +437,7 @@ export const nerd = defineMessages({
       other:
         "Файлы до {count} токена отправляются целиком, а файлы больше превращаются в краткую карточку, по которой модель ищет инструментами. Каждый шаг виден в инспекторе.",
     },
-    "nerd.chat.emptyNoFiles": "Добавьте файлы-примеры или свои файлы в разделе «Настройка».",
+    "nerd.chat.emptyNoFiles": "Добавьте свои файлы в разделе «Настройка».",
     "nerd.chat.emptyWithFiles": "Выберите вопрос или задайте свой.",
     "nerd.chat.placeholder": "Спросите что угодно",
     "nerd.chat.placeholderFiles": "Спросите о файлах этого чата",
@@ -725,7 +725,7 @@ export const nerd = defineMessages({
       other:
         "קבצים עד {count} טוקנים נשלחים במלואם, וקבצים גדולים יותר הופכים לכרטיס קצר שהמודל מחפש בו בעזרת כלים. כל שלב מופיע בחלונית הבדיקה.",
     },
-    "nerd.chat.emptyNoFiles": "אפשר להוסיף את הקבצים לדוגמה או קבצים אחרים בחלונית ההגדרה.",
+    "nerd.chat.emptyNoFiles": "אפשר להוסיף קבצים בחלונית ההגדרה.",
     "nerd.chat.emptyWithFiles": "אפשר לבחור שאלה או לשאול משהו אחר.",
     "nerd.chat.placeholder": "אפשר לשאול כל דבר",
     "nerd.chat.placeholderFiles": "אפשר לשאול על הקבצים בצ׳אט הזה",
@@ -1015,7 +1015,7 @@ export const nerd = defineMessages({
     "nerd.chat.emptyTitle": "شاهد كيف يعمل الإطار",
     "nerd.chat.emptyBody":
       "تُرسَل الملفات حتى {count} من الرموز كاملة، وتتحول الأكبر إلى بطاقة قصيرة يبحث فيها النموذج بالأدوات. تظهر كل خطوة في لوحة الفحص.",
-    "nerd.chat.emptyNoFiles": "أضف الملفات النموذجية أو ملفاتك في لوحة الإعداد.",
+    "nerd.chat.emptyNoFiles": "أضف ملفاتك في لوحة الإعداد.",
     "nerd.chat.emptyWithFiles": "اختر سؤالًا أو اطرح سؤالك.",
     "nerd.chat.placeholder": "اسأل عن أي شيء",
     "nerd.chat.placeholderFiles": "اسأل عن ملفات هذه المحادثة",

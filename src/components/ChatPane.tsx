@@ -21,7 +21,6 @@ import {
   Cpu,
   FlaskConical,
   MessageSquare,
-  PackageOpen,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -42,7 +41,7 @@ import { useRunChangeFocus } from "./shell/runChangeFocus";
 import { escapeStopsReply } from "./chatPaneLogic";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { safeJsonStringify } from "./eventTraceLogic";
-import { focusIsLost, useFocusDeparture } from "./model/modelHooks";
+import { focusIsLost } from "./model/modelHooks";
 
 export type { ChatUiMessage };
 
@@ -62,7 +61,6 @@ export type ChatPaneProps = {
   onStop: () => void;
   /** Start a new chat. */
   onClearChat: () => void;
-  onLoadSamples: () => void;
   onJumpToCitation: (target: CitationJumpTarget) => void;
   /** Prompt waiting for the model to finish loading (null / undefined = nothing queued). */
   queuedText?: string | null;
@@ -200,7 +198,6 @@ export function ChatPane({
   onSend,
   onStop,
   onClearChat,
-  onLoadSamples,
   onJumpToCitation,
   queuedText,
   queuedModelLabel,
@@ -368,19 +365,6 @@ export function ChatPane({
   // that reply ends). Focus continues in the composer, as after Stop.
   const runChange = useRunChangeFocus(isRunning, placeLostFocus);
 
-  // "Load sample files" goes away once the files are in the chat (the starters take its place):
-  // focus that went down with it moves to the first starter, else the composer, unless something
-  // has taken focus since.
-  const samples = useFocusDeparture();
-  useEffect(() => {
-    if (!samples.focusWentDown.current) return;
-    samples.focusWentDown.current = false;
-    if (!focusIsLost() || isModalOpen()) return;
-    const starter = rootRef.current?.querySelector<HTMLElement>(".nerd-starter:not(:disabled)");
-    if (starter) starter.focus();
-    else refocus();
-  });
-
   const draftEmpty = inputText.trim() === "";
   const canSend = !draftEmpty && !isRunning;
   const submit = (): void => {
@@ -437,21 +421,7 @@ export function ChatPane({
       <h3 className="nerd-chat__empty-title">{t("nerd.chat.emptyTitle")}</h3>
       <p className="nerd-chat__empty-body">{t("nerd.chat.emptyBody", { count: inlineThreshold ?? 5000 })}</p>
       {documents.length === 0 ? (
-        <>
-          <p className="nerd-muted">{t("nerd.chat.emptyNoFiles")}</p>
-          {/* aria-disabled, not disabled, while a reply runs (in another chat): it keeps focus. */}
-          <button
-            ref={samples.ref}
-            type="button"
-            className="btn btn-primary"
-            aria-disabled={isRunning || undefined}
-            onClick={() => {
-              if (!isRunning) onLoadSamples();
-            }}
-          >
-            <PackageOpen size={14} aria-hidden /> {t("nerd.files.loadSamples")}
-          </button>
-        </>
+        <p className="nerd-muted">{t("nerd.chat.emptyNoFiles")}</p>
       ) : starters.length > 0 ? (
         <>
           <p className="nerd-muted">{t("nerd.chat.emptyWithFiles")}</p>

@@ -95,10 +95,7 @@ export const model = defineMessages({
     "model.metered": "This downloads {size}. Continue?",
     "model.chooseAnother": "Choose another model",
     "model.serverLink": "Use a local server (Ollama, LM Studio) or an API",
-    "model.demoLink": "See a scripted demo with sample files (no download)",
-    "model.demoWhileWaiting": "Try the demo while you wait",
     "model.useServerInstead": "Connect a server instead",
-    "model.seeDemo": "See the demo",
 
     "model.progress.label": "Loading {model}",
     "model.progress.checking": "Getting ready…",
@@ -224,10 +221,7 @@ export const model = defineMessages({
     "model.metered": "Будет скачано {size}. Продолжить?",
     "model.chooseAnother": "Выбрать другую модель",
     "model.serverLink": "Использовать локальный сервер (Ollama, LM Studio) или API",
-    "model.demoLink": "Посмотреть демо по сценарию с файлами-примерами (без скачивания)",
-    "model.demoWhileWaiting": "Посмотреть демо, пока идёт скачивание",
     "model.useServerInstead": "Подключить сервер",
-    "model.seeDemo": "Посмотреть демо",
 
     "model.progress.label": "Загрузка {model}",
     "model.progress.checking": "Подготовка…",
@@ -356,10 +350,7 @@ export const model = defineMessages({
     "model.metered": "תתבצע הורדה של {size}. להמשיך?",
     "model.chooseAnother": "בחירת מודל אחר",
     "model.serverLink": "שימוש בשרת מקומי (Ollama, \u200FLM Studio) או ב־API",
-    "model.demoLink": "צפייה בהדגמה מתוסרטת עם קבצים לדוגמה (בלי הורדה)",
-    "model.demoWhileWaiting": "אפשר לנסות את ההדגמה בינתיים",
     "model.useServerInstead": "חיבור לשרת במקום",
-    "model.seeDemo": "צפייה בהדגמה",
 
     "model.progress.label": "טעינת {model}",
     "model.progress.checking": "בהכנה…",
@@ -487,10 +478,7 @@ export const model = defineMessages({
     "model.metered": "سيتم تنزيل {size}. هل تريد المتابعة؟",
     "model.chooseAnother": "اختيار نموذج آخر",
     "model.serverLink": "استخدام خادم محلي (Ollama أو LM Studio) أو واجهة API",
-    "model.demoLink": "مشاهدة عرض توضيحي مُعدّ مسبقًا مع ملفات نموذجية (دون تنزيل)",
-    "model.demoWhileWaiting": "جرّب العرض التوضيحي أثناء الانتظار",
     "model.useServerInstead": "الاتصال بخادم بدلًا من ذلك",
-    "model.seeDemo": "مشاهدة العرض التوضيحي",
 
     "model.progress.label": "تحميل {model}",
     "model.progress.checking": "جارٍ التجهيز…",
