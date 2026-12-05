@@ -142,7 +142,6 @@ function renderChat(messages: ChatUiMessage[], extra: { queuedText?: string | nu
         onSend={() => {}}
         onStop={() => {}}
         onClearChat={() => {}}
-        onLoadSamples={() => {}}
         onJumpToCitation={() => {}}
         queuedText={extra.queuedText}
         queuedModelLabel="Gemma 2 2B"

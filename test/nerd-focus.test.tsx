@@ -401,3 +401,47 @@ describe("setup column Unload", () => {
     expectFocusOn(changeModel());
   });
 });
+
+// ---------------------------------------------------------------------------
+// Runtime switch
+// ---------------------------------------------------------------------------
+
+describe("setup column runtime switch", () => {
+  /** Changes the mounted column's studio, as the hook would. */
+  let setStudio: Dispatch<SetStateAction<StudioState>> = () => undefined;
+
+  function LiveSidebar({ initial }: { initial: StudioState }): JSX.Element {
+    const [studio, set] = useState(initial);
+    setStudio = set;
+    return <Sidebar studio={studio} onToast={() => undefined} />;
+  }
+
+  const runtimeLabels = (): string[] => all().filter((e) => e.matches(".nerd-segmented__btn")).map((e) => e.textContent.trim());
+  const backend = (tab: StudioState["backendTab"]) => (prev: StudioState): StudioState => ({ ...prev, ...mockModelFields({ backendTab: tab }) });
+
+  it("starts from a model, in the browser or on a server; Demo shows only while the demo is on", async () => {
+    await mount(<LiveSidebar initial={mockStudioState(mockModelFields({ backendTab: "webgpu" }))} />);
+    expect(runtimeLabels()).toEqual([t("nerd.backend.webgpu"), t("nerd.backend.openai")]);
+
+    // The demo started from Settings: it shows, last, as the runtime in use.
+    await inAct(() => setStudio(backend("demo")));
+    expect(runtimeLabels()).toEqual([t("nerd.backend.webgpu"), t("nerd.backend.openai"), t("nerd.backend.demo")]);
+    expect(buttonNamed(t("nerd.backend.demo")).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("hands focus to Change model when Demo goes away with it (the demo ended)", async () => {
+    await mount(<LiveSidebar initial={mockStudioState(mockModelFields({ backendTab: "demo" }))} />);
+    await focus(buttonNamed(t("nerd.backend.demo")));
+    await inAct(() => setStudio(backend("webgpu")));
+    expect(hasButton(t("nerd.backend.demo"))).toBe(false);
+    expectFocusOn(buttonNamed(t("nerd.model.change")));
+  });
+
+  it("leaves focus where the user moved it when the demo ends", async () => {
+    await mount(<LiveSidebar initial={mockStudioState(mockModelFields({ backendTab: "demo" }))} />);
+    const browser = buttonNamed(t("nerd.backend.webgpu"));
+    await focus(browser);
+    await inAct(() => setStudio(backend("webgpu")));
+    expectFocusOn(browser);
+  });
+});

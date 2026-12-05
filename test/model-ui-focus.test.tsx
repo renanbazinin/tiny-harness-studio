@@ -575,7 +575,8 @@ describe("model bar: the view changes under the focused control", () => {
     );
     await focus(another());
     await pressKey(null, "Enter");
-    // No picker is rendered here: focus stays on the button. The demo starts as the picker closes.
+    // No picker is rendered here: focus stays on the button. Then the picker closes and the bar goes
+    // (the demo, started from Settings, has none).
     await updateStudio({ ...mockModelFields({ backendTab: "demo" }), modelPicker: null });
     expect(all().some((e) => e.matches(".ml-bar"))).toBe(false);
     expect(onFocusLost).toHaveBeenCalledTimes(1);
@@ -780,14 +781,6 @@ describe("launcher: the view changes under the focused control", () => {
     // The no-WebGPU warning's Details, before the server form's text boxes.
     expect(active().localName).toBe("summary");
     expect(active().textContent).toBe(t("common.details"));
-  });
-
-  it("hero: Try the demo while you wait goes once the download is done: focus on the progress", async () => {
-    await mountLauncher({ ...firstVisit, ...downloadingGemma }, "hero");
-    await focus(buttonNamed(t("model.demoWhileWaiting")));
-    await updateStudio({ loadProgress: intoGpu() });
-    expect(hasButton(t("model.demoWhileWaiting"))).toBe(false);
-    expectFocusOn(region());
   });
 
   it("leaves focus where it is when it was not in the launcher", async () => {

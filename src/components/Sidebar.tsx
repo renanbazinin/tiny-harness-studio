@@ -353,10 +353,14 @@ function LoadProgressLine({ state, model, raw, barRef }: LoadProgressLineProps):
 // Model
 // ---------------------------------------------------------------------------
 
+/**
+ * The runtime switch: a model in the browser or on a server. "Demo" shows only while the scripted
+ * demo is on (it starts from Settings › Chat › Advanced), so that a model is the way to start.
+ */
 const BACKENDS: ReadonlyArray<{ id: ModelBackendTab; icon: JSX.Element }> = [
-  { id: "demo", icon: <Sparkles size={14} aria-hidden /> },
   { id: "webgpu", icon: <HardDrive size={14} aria-hidden /> },
   { id: "openai", icon: <Globe size={14} aria-hidden /> },
+  { id: "demo", icon: <Sparkles size={14} aria-hidden /> },
 ];
 
 function ModelSection({ studio, chatOnScreen }: SectionProps & { chatOnScreen: boolean }): JSX.Element {
@@ -399,11 +403,13 @@ function ModelSection({ studio, chatOnScreen }: SectionProps & { chatOnScreen: b
   // bar. When the load ends and its progress bar or Cancel goes away with focus, focus moves to
   // "Change model", which stays. Unload goes away with focus once the model is unloaded (or lost
   // with the GPU): focus moves to "Change model" too, not to "Back to …", where a second Enter
-  // would load the model again. Neither move takes focus from another control.
+  // would load the model again. "Demo" goes away with focus once the demo ends: to "Change model"
+  // too. Neither move takes focus from another control.
   const changeRef = useRef<HTMLButtonElement | null>(null);
   const progressBar = useFocusDeparture();
   const cancelLoad = useFocusDeparture();
   const unload = useFocusDeparture();
+  const demoRuntime = useFocusDeparture();
   const focusProgress = useRef(false);
   useEffect(() => {
     const bar = progressBar.element.current;
@@ -411,7 +417,7 @@ function ModelSection({ studio, chatOnScreen }: SectionProps & { chatOnScreen: b
       focusProgress.current = false;
       if (focusIsLost()) bar.focus({ preventScroll: true });
     }
-    const departures = [progressBar, cancelLoad, unload];
+    const departures = [progressBar, cancelLoad, unload, demoRuntime];
     if (departures.some((departure) => departure.focusWentDown.current)) {
       for (const departure of departures) departure.focusWentDown.current = false;
       if (focusIsLost()) changeRef.current?.focus({ preventScroll: true });
@@ -599,9 +605,10 @@ function ModelSection({ studio, chatOnScreen }: SectionProps & { chatOnScreen: b
       </div>
 
       <div className="nerd-segmented" role="group" aria-label={t("nerd.model.runtime")}>
-        {BACKENDS.map((backend) => (
+        {BACKENDS.filter((backend) => backend.id !== "demo" || backendTab === "demo").map((backend) => (
           <button
             key={backend.id}
+            ref={backend.id === "demo" ? demoRuntime.ref : undefined}
             type="button"
             className="nerd-segmented__btn"
             aria-pressed={backendTab === backend.id}

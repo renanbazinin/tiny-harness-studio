@@ -46,7 +46,6 @@ import {
   expectFocusOn,
   FakeElement,
   focus,
-  hasButton,
   inAct,
   mount,
   pressKey,
@@ -439,7 +438,6 @@ function ComposerHost({ studio, coarse }: { studio: StudioState; coarse: boolean
       onFiles={noop}
       onPasteText={noop}
       onOpenLibrary={noop}
-      onLoadSamples={noop}
       onToast={noop}
     />
   );
@@ -525,7 +523,6 @@ describe("Nerd chat column while a reply generates", () => {
         onSend={noop}
         onStop={noop}
         onClearChat={noop}
-        onLoadSamples={noop}
         onJumpToCitation={noop}
         {...overrides}
       />
@@ -539,7 +536,6 @@ describe("Nerd chat column while a reply generates", () => {
   const textBox = (): FakeElement => query("textarea.nerd-composer__input");
   const composer = (): FakeElement => query(".nerd-composer");
   const sendButton = (): FakeElement => buttonNamed(t("common.send"));
-  const loadSamples = (): FakeElement => buttonNamed(t("nerd.files.loadSamples"));
   const starters = (): FakeElement[] => queryAll(".nerd-starter");
   const elsewhere: Partial<ChatPaneProps> = { isRunning: true, runningElsewhere: { title: "Q3 revenue by region", onView: noop } };
   const idle: Partial<ChatPaneProps> = { isRunning: false, runningElsewhere: null };
@@ -560,53 +556,6 @@ describe("Nerd chat column while a reply generates", () => {
     expectLocked(sendButton(), false);
     await click(sendButton());
     expect(onSend).toHaveBeenCalledTimes(1);
-  });
-
-  it("Load sample files keeps focus while another chat answers, and loads nothing", async () => {
-    const onLoadSamples = vi.fn();
-    await mount(<Pane initial={{ onLoadSamples }} />);
-    await focus(loadSamples());
-    await update(elsewhere);
-    expectFocusOn(loadSamples());
-    expectLocked(loadSamples());
-    await click(loadSamples());
-    await pressKey(null, "Enter");
-    expect(onLoadSamples).not.toHaveBeenCalled();
-
-    await update(idle);
-    expectLocked(loadSamples(), false);
-    await click(loadSamples());
-    expect(onLoadSamples).toHaveBeenCalledTimes(1);
-  });
-
-  describe("Load sample files goes away once the files are in the chat", () => {
-    it("focus moves to the first starter prompt", async () => {
-      await mount(<Pane initial={{}} />);
-      await click(loadSamples());
-      await update({ documents: SAMPLES });
-      expect(hasButton(t("nerd.files.loadSamples"))).toBe(false);
-      expect(starters().length).toBeGreaterThan(0);
-      expectFocusOn(starters()[0] as FakeElement);
-    });
-
-    it("to the text box while the starters are locked (another chat started answering while they loaded)", async () => {
-      await mount(<Pane initial={{}} />);
-      await click(loadSamples());
-      // The button is locked meanwhile, and keeps focus.
-      await update(elsewhere);
-      expectFocusOn(loadSamples());
-      await update({ documents: SAMPLES });
-      expect(starters()[0]?.hasAttribute("disabled")).toBe(true);
-      expectFocusOn(textBox());
-    });
-
-    it("not when the user had moved focus on meanwhile", async () => {
-      await mount(<Pane initial={{}} />);
-      await click(loadSamples());
-      await inAct(() => loadSamples().blur());
-      await update({ documents: SAMPLES });
-      expectFocusLost();
-    });
   });
 
   it("a starter prompt (disabled while another chat answers) hands focus to the text box", async () => {

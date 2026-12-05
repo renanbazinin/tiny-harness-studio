@@ -73,7 +73,6 @@ function props(overrides: Partial<ChatPaneProps> = {}): ChatPaneProps {
     onSend: noop,
     onStop: noop,
     onClearChat: noop,
-    onLoadSamples: noop,
     onJumpToCitation: noop,
     ...overrides,
   };
@@ -241,11 +240,11 @@ describe("messages", () => {
 // ---------------------------------------------------------------------------
 
 describe("empty chat", () => {
-  it("offers the sample files when the chat has no files", () => {
+  it("points to Setup for files when the chat has none, without offering the sample files", () => {
     const html = render();
     expect(html).toContain(tr("en", "nerd.chat.emptyTitle"));
     expect(html).toContain(tr("en", "nerd.chat.emptyNoFiles"));
-    expect(html).toContain(tr("en", "nerd.files.loadSamples"));
+    expect(html).not.toContain(tr("en", "nerd.files.loadSamples"));
     expect(html).not.toContain('class="nerd-starters"');
     expect(html).toContain(`placeholder="${tr("en", "nerd.chat.placeholder")}"`);
   });

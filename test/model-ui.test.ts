@@ -302,12 +302,12 @@ describe("launcher and model bar states", () => {
 
   it("checking the GPU: cards shown, nothing collapsed", () => {
     const view = launcherView({ ...choice({ support: null }), ...base });
-    expect(view).toMatchObject({ gpu: "checking", chooserHidden: false, chooserCollapsed: false, showUnsupported: false, demoProminent: false });
+    expect(view).toMatchObject({ gpu: "checking", chooserHidden: false, chooserCollapsed: false, showUnsupported: false });
   });
 
-  it("no WebGPU: callout, no cards, server form open, demo prominent", () => {
+  it("no WebGPU: callout, no cards, server form open", () => {
     const view = launcherView({ ...choice({ support: NO_WEBGPU }), ...base });
-    expect(view).toMatchObject({ showUnsupported: true, chooserHidden: true, serverExpanded: true, demoProminent: true, continuePresetId: null });
+    expect(view).toMatchObject({ showUnsupported: true, chooserHidden: true, serverExpanded: true, continuePresetId: null });
   });
 
   it("return visit: the hero shows the continue row first with the cards behind 'Choose another model'", () => {
@@ -631,7 +631,7 @@ describe("model and settings wording", () => {
   const HERMES_8B = "Hermes-3-Llama-3.1-8B-q4f16_1-MLC";
 
   it("uses the glossary terms (sample files, citations as on replies)", () => {
-    expect(ru("model.demoLink")).toContain("файлами-примерами");
+    expect(ru("settings.advanced.demoHint")).toContain("Файлы-примеры");
     // The setting names what replies show: "Ссылки" in Russian, "ציטוטים" in Hebrew, "الاستشهادات" in Arabic.
     expect(ru("settings.advanced.harnessHint")).toContain("ссылки на строки");
     expect(ru("message.cited", { supported: 1, checked: 1 })).toContain("Ссылки");

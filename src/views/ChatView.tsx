@@ -391,8 +391,8 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
               ? { modelName: getWebLlmPreset(loaded)?.shortName ?? loaded, onSwitch: switchToWebGpu }
               : undefined
           }
-          // A download started from the launcher keeps going in the demo ("Try the demo while you
-          // wait"): its progress, or its failure, replaces "Load a real model".
+          // A download started before the demo keeps going in it: its progress, or its failure,
+          // replaces "Load a real model".
           realModel={demoRealModel({
             loadingPresetId: studio.loadingPresetId,
             loadProgress: studio.loadProgress,
@@ -422,8 +422,6 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
           chips={chips.map(chipView)}
           onPick={pickSuggestion}
           onAttach={openFilePicker}
-          onLoadSamples={samplesAttached ? undefined : loadSamples}
-          samplesBusy={samplesBusy}
         />
       </EmptyScroller>
     );
@@ -521,7 +519,6 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
               onFiles={onFiles}
               onPasteText={openPaste}
               onOpenLibrary={openLibrary}
-              onLoadSamples={loadSamples}
               onToast={pushToast}
             />
           </div>
@@ -560,8 +557,6 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
           onDetach={studio.detachDocument}
           onDelete={studio.handleDeleteDocument}
           onUpload={openFilePicker}
-          onLoadSamples={loadSamples}
-          samplesBusy={samplesBusy}
           onToast={pushToast}
         />
       ) : null}

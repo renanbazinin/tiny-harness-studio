@@ -60,7 +60,6 @@ export function NerdView({ studio }: NerdViewProps): JSX.Element {
     setSettingsOpen,
     selectConversation,
     handleSend,
-    handleLoadSamples,
     config,
   } = studio;
 
@@ -128,10 +127,6 @@ export function NerdView({ studio }: NerdViewProps): JSX.Element {
     setVizTab("timeline");
     setPane("inspect");
   }, [setVizTab]);
-
-  const onLoadSamples = useCallback(() => {
-    handleLoadSamples().catch(() => pushToast("error", "chat.toast.samplesFailed"));
-  }, [handleLoadSamples, pushToast]);
 
   const onSend = useCallback(
     (prompt?: string) => {
@@ -221,7 +216,6 @@ export function NerdView({ studio }: NerdViewProps): JSX.Element {
               onSend={onSend}
               onStop={studio.handleStop}
               onClearChat={studio.newConversation}
-              onLoadSamples={onLoadSamples}
               onJumpToCitation={onJumpToCitation}
               queuedText={showQueued ? queued.text : null}
               queuedModelLabel={queuedModelLabel}

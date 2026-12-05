@@ -1,4 +1,4 @@
-import { ChevronDown, Download, SquareTerminal, Trash2 } from "lucide-react";
+import { ChevronDown, Download, Play, SquareTerminal, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from "react";
 import { getWebLlmPreset } from "../../adapters";
 import type { StudioState } from "../../hooks/useStudioState";
@@ -143,7 +143,10 @@ export function SettingsModel({ studio, onOpenModelPicker }: SettingsSectionProp
   );
 }
 
-/** Chat: Think (config.showThinking), custom instructions, and the collapsed Advanced section. */
+/**
+ * Chat: Think (config.showThinking), custom instructions, and the collapsed Advanced section. The
+ * scripted demo starts only from Advanced (and Nerd Mode): the rest of the app offers real models.
+ */
 export function SettingsChat({ studio, onClose }: SettingsSectionProps & { onClose: () => void }): JSX.Element {
   const { t, dir } = useI18n();
   const id = useId();
@@ -277,6 +280,22 @@ export function SettingsChat({ studio, onClose }: SettingsSectionProps & { onClo
                 <span>{t("settings.advanced.nerd")}</span>
               </button>
             </div>
+            <div className="st-item">
+              <div className="st-item__text">
+                <p className="ml-hint">{t("settings.advanced.demoHint")}</p>
+              </div>
+              <button
+                type="button"
+                className="ml-btn ml-btn--sm"
+                onClick={() => {
+                  void studio.switchToDemo();
+                  onClose();
+                }}
+              >
+                <Play size={14} aria-hidden="true" />
+                <span>{t("settings.advanced.demo")}</span>
+              </button>
+            </div>
             <ConfirmButton
               className="st-confirm"
               tone="danger"
@@ -405,7 +424,7 @@ export function SettingsData({ studio }: SettingsSectionProps): JSX.Element {
 /**
  * The settings dialog: General (language), Model (current model, auto-load, downloads, storage),
  * Chat (Think, custom instructions, collapsed Advanced: file threshold, context window — fixed at
- * 4K for in-browser models — harness and sandbox switches, Nerd Mode, defaults) and Data (export,
+ * 4K for in-browser models — harness and sandbox switches, Nerd Mode, the scripted demo, defaults) and Data (export,
  * delete all chats, remove downloaded models).
  */
 export function SettingsModal({

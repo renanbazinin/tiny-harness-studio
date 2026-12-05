@@ -77,8 +77,8 @@ const OTHER_PRESETS: readonly WebLlmPreset[] = VISIBLE_WEBLLM_PRESETS.filter((p)
  * The launcher (hero or picker tab), top to bottom: title (hero); crash warning (naming the model
  * whose load crashed, when known); another tab's load; no-WebGPU callout; load progress; load
  * error; "Continue with {model} · on this device [Start]" (hero); the model cards (three featured +
- * "All models"), with the primary button that commits; the server link / form;
- * the demo link (hero); the language menu (hero).
+ * "All models"), with the primary button that commits; the server link / form; the language menu
+ * (hero). The scripted demo is not offered here: it starts from Settings (Chat → Advanced).
  *
  * The highlighted card is local state; only the primary button calls `handleLoadWebLlm`.
  * The Continue and primary buttons carry `data-attention-target`: the chat view focuses the first
@@ -197,8 +197,8 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
 
   // A block goes away with focus in it while the launcher stays: the progress when the load is
   // cancelled, fails or ends (the picker stays open for a load started elsewhere), the crash warning
-  // once dismissed, "Try the demo while you wait" once the download is done, "Choose another model"
-  // once the cards come back… Focus lands on what is there now (`landing`) instead of on <body>.
+  // once dismissed, "Choose another model" once the cards come back… Focus lands on what is there
+  // now (`landing`) instead of on <body>.
   // Only while focus is lost, once per change; after a load started here (its progress), a question
   // (its control) and the metered Cancel (the button) take focus first, above.
   const parts = useFocusDepartures();
@@ -345,10 +345,6 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
     selectedId: selected?.id ?? null,
     onSelect: select,
   };
-  const switchToDemo = (): void => {
-    void studio.switchToDemo();
-  };
-
   return (
     <section ref={sectionRef} className={cx("ml-launcher", `ml-launcher--${variant}`)} aria-labelledby={hero ? titleId : undefined}>
       {hero ? (
@@ -398,7 +394,7 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
       ) : null}
 
       {view.showProgress ? (
-        <LoadProgressView studio={studio} variant="full" showDemoLink={hero} regionRef={progressRegionRef} partRef={parts.ref} />
+        <LoadProgressView studio={studio} variant="full" regionRef={progressRegionRef} />
       ) : null}
 
       {view.showError ? (
@@ -556,19 +552,6 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
           ) : null}
         </div>
       )}
-
-      {hero ? (
-        view.demoProminent ? (
-          <button type="button" className="ml-btn" onClick={switchToDemo}>
-            <Play size={14} aria-hidden="true" />
-            <span>{t("model.demoLink")}</span>
-          </button>
-        ) : (
-          <button type="button" className="ml-link ml-link--muted ml-launcher__demo" onClick={switchToDemo}>
-            {t("model.demoLink")}
-          </button>
-        )
-      ) : null}
 
       {hero ? (
         <footer className="ml-launcher__footer">

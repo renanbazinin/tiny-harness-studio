@@ -53,16 +53,6 @@ export function ModelPickerModal({
     <div className="ml-picker__footer">
       <button
         type="button"
-        className="ml-link ml-link--muted"
-        onClick={() => {
-          void studio.switchToDemo();
-          onClose();
-        }}
-      >
-        {t("model.seeDemo")}
-      </button>
-      <button
-        type="button"
         className="ml-btn ml-btn--ghost"
         onClick={() => {
           onClose();

@@ -2,15 +2,15 @@
  * Empty-chat states:
  * - no model ready (or loading / failed) → the model launcher hero (`ModelLauncher variant="hero"`);
  * - a model is ready → the greeting: "What can I help with?", the model name and four suggestion
- *   chips that fit the model, the language and the attached files, plus Attach files · Load sample files;
- * - the scripted demo → a banner that says it is not a real AI, the sample-file questions and a
- *   "Load a real model" button. While a real model downloads or loads meanwhile ("Try the demo
- *   while you wait") a compact progress line takes the button's place; after a failed load, one
- *   short line and "Choose a model"; once a model is ready, "Switch to {model}".
+ *   chips that fit the model, the language and the attached files, plus Attach files;
+ * - the scripted demo (started from Settings) → a banner that says it is not a real AI, the
+ *   sample-file questions and a "Load a real model" button. While a real model downloads or loads
+ *   meanwhile, a compact progress line takes the button's place; after a failed load, one short line
+ *   and "Choose a model"; once a model is ready, "Switch to {model}".
  * Chips send their prompt at once (`handleSend(prompt)`).
  *
- * "Load sample files" looks disabled while the files load (aria-disabled) but keeps focus, also when
- * loading fails. Once the files are in the chat it goes away: focus that went down with it moves to
+ * The demo's "Load sample files" looks disabled while the files load (aria-disabled) but keeps focus,
+ * also when loading fails. Once the files are in the chat it goes away: focus that went down with it moves to
  * the first suggestion (now about the sample files), else the heading.
  */
 import { FlaskConical, Paperclip, Sparkles, TriangleAlert } from "lucide-react";
@@ -88,18 +88,13 @@ export type GreetingProps = {
   chips: readonly ChipView[];
   onPick: (text: string) => void;
   onAttach: () => void;
-  /** Omit when every sample file is already attached. */
-  onLoadSamples?: () => void;
-  samplesBusy: boolean;
 };
 
 /** Ready, empty chat. */
-export function Greeting({ modelName, chips, onPick, onAttach, onLoadSamples, samplesBusy }: GreetingProps): JSX.Element {
+export function Greeting({ modelName, chips, onPick, onAttach }: GreetingProps): JSX.Element {
   const { t, rich } = useI18n();
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const samplesRef = useSamplesFocusHandOff(rootRef);
   return (
-    <div ref={rootRef} className="cv-empty cv-greeting">
+    <div className="cv-empty cv-greeting">
       <h1 className="cv-greeting__title" tabIndex={-1} data-empty-heading="">
         {t("chat.greeting")}
       </h1>
@@ -110,7 +105,6 @@ export function Greeting({ modelName, chips, onPick, onAttach, onLoadSamples, sa
           <Paperclip size={14} aria-hidden="true" />
           <span>{t("common.attach")}</span>
         </button>
-        {onLoadSamples ? <SamplesButton onLoadSamples={onLoadSamples} busy={samplesBusy} buttonRef={samplesRef} /> : null}
       </div>
     </div>
   );

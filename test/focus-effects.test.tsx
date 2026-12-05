@@ -212,7 +212,6 @@ function ComposerHost({ studio, coarse }: { studio: StudioState; coarse: boolean
       onFiles={noop}
       onPasteText={noop}
       onOpenLibrary={noop}
-      onLoadSamples={noop}
       onToast={noop}
     />
   );
@@ -362,7 +361,6 @@ describe("Nerd chat column", () => {
         onSend={noop}
         onStop={noop}
         onClearChat={noop}
-        onLoadSamples={noop}
         onJumpToCitation={noop}
         {...overrides}
       />
@@ -1332,43 +1330,24 @@ describe("chat view", () => {
       expectFocusLost();
     });
 
-    it.each([
-      {
-        view: "Continue with … · Choose another model",
-        state: () => live(chatWithMessages, { ...mockModelFields({ backendTab: "webgpu", lastLoadedPresetId: GEMMA_2B }), ...pickerHandlers }),
-        opener: () => query(".cv-modelbar .ml-bar__another"),
-      },
-      {
-        view: "No model loaded · Choose model",
-        state: () => live(chatWithMessages, { ...mockModelFields({ backendTab: "webgpu" }), ...pickerHandlers }),
-        // The bar's button (the header's model pill has the same name then).
-        opener: () => query('.cv-modelbar [data-kind="choose"] button'),
-      },
-      {
-        view: "a failed load · Try a smaller model",
-        state: () =>
-          live(chatWithMessages, {
-            ...mockModelFields({ backendTab: "webgpu", webLlmStatus: "error", lastLoadedPresetId: QWEN_08B }),
-            webLlmError: loadFailed.webLlmError,
-            failedPresetId: loadFailed.failedPresetId,
-            fallbackPresetId: loadFailed.fallbackPresetId,
-            cachedModels: loadFailed.cachedModels,
-            ...pickerHandlers,
-          }),
-        opener: () => buttonNamed(t("model.error.smaller")),
-      },
-    ])("$view opens the picker; See the demo there: focus continues in the composer", async ({ state, opener }) => {
-      await mountChat(state());
-      await focus(opener());
+    it("the scripted demo opens from Settings (Chat › Advanced) only: Settings closes, focus returns to its button", async () => {
+      const setSettingsOpen: StudioState["setSettingsOpen"] = (action) =>
+        patch((prev) => ({ settingsOpen: typeof action === "function" ? action(prev.settingsOpen) : action }));
+      await mountChat(live(chatWithMessages, { ...mockModelFields({ backendTab: "webgpu" }), ...pickerHandlers, setSettingsOpen }));
+      const settingsButton = buttonNamed(t("common.settings"));
+      await focus(settingsButton);
       await pressKey(null, "Enter");
       expect(queryAll('[aria-modal="true"]')).toHaveLength(1);
-      await focus(buttonNamed(t("model.seeDemo")));
+      await focus(buttonNamed(t("settings.chat")));
       await pressKey(null, "Enter");
-      // The picker closed and gave focus back to the button that opened it, which then went away
-      // with the bar (the demo is ready at once).
+      expect(hasButton(t("settings.advanced.demo"))).toBe(false);
+      await focus(buttonNamed(t("settings.advanced")));
+      await pressKey(null, "Enter");
+      await focus(buttonNamed(t("settings.advanced.demo")));
+      await pressKey(null, "Enter");
       expect(queryAll('[aria-modal="true"]')).toHaveLength(0);
       expect(barShown()).toBe(false);
-      expectFocusOn(textBox());
+      expectFocusOn(settingsButton);
     });
 
     describe("on touch screens", () => {

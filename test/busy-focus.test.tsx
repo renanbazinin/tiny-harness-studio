@@ -9,10 +9,10 @@
  *   the text saves; a failed save leaves the dialog open with focus there, to try again; a saved
  *   text closes the dialog and focus goes back to the button that opened it;
  * - file library: Delete while the file is deleted (Enter, Esc and Cancel do nothing meanwhile),
- *   then the row that took its place, or the row's trash button again after a failed delete; Load
- *   sample files while they load, then Done; focus the user moved on meanwhile stays where it is;
- * - empty chat (greeting and demo): Load sample files while they load, then the first suggestion
- *   (now about the sample files); a failed load leaves focus on the button;
+ *   then the row that took its place, or the row's trash button again after a failed delete; focus
+ *   the user moved on meanwhile stays where it is. It offers no sample files (they come with the demo);
+ * - the demo's empty chat: Load sample files while they load, then the first suggestion (now about
+ *   the sample files); a failed load leaves focus on the button. A real model's greeting offers none;
  * - asked-first actions (ConfirmButton; here Settings → Data → Remove all downloaded models): the
  *   confirming button while the action runs (Cancel and Esc do nothing meanwhile: the question and
  *   the dialog around it stay), then the row's title (the trigger is disabled with nothing left to
@@ -276,18 +276,16 @@ describe("Nerd Mode's paste dialog: Add", () => {
 describe("file library", () => {
   const { outageLog, salesCsv, handbook } = MOCK_DOCUMENTS;
 
-  type Library = { remove: Pending<[string], void>; load: Pending<[], void>; toast: Mock<PushToast>; close: Mock<() => void> };
+  type Library = { remove: Pending<[string], void>; toast: Mock<PushToast>; close: Mock<() => void> };
 
-  /** The dialog over `documents`; deleting and loading the samples wait for the test, as in the chat view. */
+  /** The dialog over `documents`; deleting waits for the test, as in the chat view. */
   async function mountLibrary(documents: readonly DocumentMeta[]): Promise<Library> {
     const remove = pendingCalls<[string]>();
-    const load = pendingCalls<[]>();
     const toast = vi.fn<PushToast>();
     const close = vi.fn<() => void>();
     function Host(): JSX.Element {
       const [docs, setDocs] = useState<readonly DocumentMeta[]>(documents);
       const [attached, setAttached] = useState<readonly string[]>([]);
-      const [samplesBusy, setSamplesBusy] = useState(false);
       return (
         <LibraryDialog
           onClose={close}
@@ -300,24 +298,12 @@ describe("file library", () => {
             setDocs((prev) => prev.filter((doc) => doc.id !== id));
           }}
           onUpload={() => undefined}
-          onLoadSamples={() => {
-            setSamplesBusy(true);
-            load
-              .fn()
-              .then(() => {
-                setDocs(SAMPLES);
-                setAttached(SAMPLE_IDS);
-              })
-              .catch(() => toast("error", "chat.toast.samplesFailed"))
-              .finally(() => setSamplesBusy(false));
-          }}
-          samplesBusy={samplesBusy}
           onToast={toast}
         />
       );
     }
     await mount(<Host />);
-    return { remove, load, toast, close };
+    return { remove, toast, close };
   }
 
   const rows = (): FakeElement[] => queryAll("li[data-lib-row]");
@@ -330,7 +316,12 @@ describe("file library", () => {
   const trash = (name: string): FakeElement => buttonNamed(t("sidebar.library.delete", { name: isolate(name) }));
   const confirmDelete = (name: string): FakeElement => inRow(name, ".cv-lib__confirm .cv-btn--danger");
   const confirmCancel = (name: string): FakeElement => inRow(name, ".cv-lib__confirm .cv-btn--ghost");
-  const samplesButton = (): FakeElement => buttonNamed(t("chat.loadSamples"));
+
+  it("offers no sample files: they come with the scripted demo", async () => {
+    await mountLibrary([]);
+    expect(hasButton(t("chat.loadSamples"))).toBe(false);
+    expect(hasButton(t("composer.attach.upload"))).toBe(true);
+  });
 
   it("keeps focus on Delete while the file is deleted, then hands it to the row that took its place", async () => {
     const library = await mountLibrary([outageLog, salesCsv, handbook]);
@@ -387,53 +378,13 @@ describe("file library", () => {
     expectFocusOn(done);
   });
 
-  it("keeps focus on Load sample files while they load, then hands it to Done", async () => {
-    const library = await mountLibrary([]);
-    const samples = samplesButton();
-    await click(samples);
-    expect(library.load.fn).toHaveBeenCalledTimes(1);
-    expectBusy(samples);
-    expectFocusOn(samples);
-    await pressKey(null, "Enter");
-    expect(library.load.fn).toHaveBeenCalledTimes(1);
-
-    await library.load.resolve();
-    expect(hasButton(t("chat.loadSamples"))).toBe(false);
-    expect(rows()).toHaveLength(4);
-    expectFocusOn(buttonNamed(t("common.done")));
-  });
-
-  it("leaves focus on Load sample files when loading fails, ready to try again", async () => {
-    const library = await mountLibrary([]);
-    const samples = samplesButton();
-    await click(samples);
-    await library.load.reject();
-    expect(library.toast).toHaveBeenCalledWith("error", "chat.toast.samplesFailed");
-    expectBusy(samples, false);
-    expectFocusOn(samples);
-
-    await pressKey(null, "Enter");
-    expect(library.load.fn).toHaveBeenCalledTimes(2);
-    await library.load.resolve();
-    expectFocusOn(buttonNamed(t("common.done")));
-  });
-
-  it("leaves focus where the user moved it while the samples loaded", async () => {
-    const library = await mountLibrary([]);
-    await click(samplesButton());
-    const upload = buttonNamed(t("composer.attach.upload"));
-    await focus(upload);
-    await library.load.resolve();
-    expect(hasButton(t("chat.loadSamples"))).toBe(false);
-    expectFocusOn(upload);
-  });
 });
 
 // ---------------------------------------------------------------------------
-// Empty chat: Load sample files
+// The demo's empty chat: Load sample files
 // ---------------------------------------------------------------------------
 
-describe("empty chat: Load sample files", () => {
+describe("the demo's empty chat: Load sample files", () => {
   const demoEmpty = mockStudioState(mockModelFields({ backendTab: "demo" }));
 
   /** The chat view over `state`; loading the samples waits for the test, then attaches them as the hook does. */
@@ -458,10 +409,13 @@ describe("empty chat: Load sample files", () => {
     return found;
   }
 
-  describe.each([
-    ["greeting", readyEmpty],
-    ["demo", demoEmpty],
-  ])("%s", (_name, state) => {
+  it("is not offered in a real model's greeting (the sample files come with the demo)", async () => {
+    await mountChat(readyEmpty);
+    expect(samplesButtons()).toHaveLength(0);
+    expect(hasButton(t("chat.loadSamples"))).toBe(false);
+  });
+
+  describe.each([["demo", demoEmpty]])("%s", (_name, state) => {
     it("keeps focus on the button while the files load, then moves it to the first suggestion", async () => {
       const load = await mountChat(state);
       const button = samplesButton();
