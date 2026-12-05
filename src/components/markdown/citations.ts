@@ -5,7 +5,7 @@
  * name. Each citation group is replaced with private-use markers that a remark plugin turns into
  * chip nodes (or back into the literal text inside links).
  *
- * Grammar (mirrors keyhole-harness, src/harness/citations.ts):
+ * Grammar (mirrors keyhole-harness, src/files/citations.ts):
  *   group     = "(" [lead-in] ref ( sep ref )* ")"     — or "[ … ]" not followed by "(" / "["
  *   lead-in   = see · see also · cf. · source: · from · in · per · ראו · ראה · מקור: · בקובץ · מקובץ ·
  *               בגיליון · انظر · راجع · المصدر: · في · من · см. · источник: · из · в

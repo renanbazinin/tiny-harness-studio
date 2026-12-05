@@ -1,5 +1,5 @@
 /**
- * Citation chips: the grammar (mirroring keyhole-harness, src/harness/citations.ts),
+ * Citation chips: the grammar (mirroring keyhole-harness, src/files/citations.ts),
  * where citations are never looked for, the private-use markers that carry them through the
  * Markdown parser, how a chip reads its status from the harness's citation report, and agreement
  * with the harness on Instant Demo replies in every UI language.

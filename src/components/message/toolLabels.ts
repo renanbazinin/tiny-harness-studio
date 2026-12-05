@@ -3,7 +3,7 @@
  * `tools.*` message to show and with which values. Rendering (bidi isolation of the file name and
  * query) happens in ToolStep.tsx (ToolLabelText).
  *
- * The harness's built-in tools (keyhole-harness, src/harness/tools.ts) get a translated label in two forms: one for a
+ * The harness's built-in tools (keyhole-harness, src/files/tools.ts) get a translated label in two forms: one for a
  * finished step ("Searched {file} for “{query}”") and one for the running step and the live panel
  * header ("Searching {file} for “{query}”"). Unknown tools (user-defined custom tools) fall back to
  * the harness's English `describe` line.
@@ -56,7 +56,7 @@ export type ToolLabelFallback = {
 
 export type ToolLabel = ToolLabelMessage | ToolLabelFallback;
 
-/** Built-in tool names (keyhole-harness, src/harness/tools.ts TOOL_NAMES, plus the JS sandbox tool). */
+/** Built-in tool names (keyhole-harness, src/files/tools.ts TOOL_NAMES, plus the JS sandbox tool). */
 export const BUILTIN_TOOL_NAMES = [
   "search_document",
   "read_document",
