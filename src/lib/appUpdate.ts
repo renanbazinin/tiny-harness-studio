@@ -30,6 +30,9 @@
  * request) or Firefox's "NetworkError when attempting to fetch resource." does not match: those are
  * model downloads and server calls, which a retry or a working connection can fix. The words are
  * the same whether a deploy removed the file or the device is offline.
+ *
+ * keyhole-harness holds a copy of this wording (its src/adapters/chunk-load.ts), which
+ * `classifyLoadError` reads. Keep the two in step.
  */
 const CHUNK_LOAD_PATTERN =
   /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS/i;
