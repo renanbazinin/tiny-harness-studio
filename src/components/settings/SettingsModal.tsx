@@ -4,7 +4,8 @@ import { getWebLlmPreset } from "../../adapters";
 import type { StudioState } from "../../hooks/useStudioState";
 import { LOCALE_INFO, Ltr, SUPPORTED_LOCALES, isLocale, useI18n } from "../../i18n";
 import { fieldDir } from "../../lib/bidi";
-import { DEFAULT_HARNESS_UI_CONFIG } from "../../state/types";
+import { DEFAULT_HARNESS_UI_CONFIG, WEB_ACCESS_MODES, isWebAccessMode } from "../../state/types";
+import { WEB_PROVIDER_NAMES } from "../../lib/webAccess";
 import { loadProgressDisplay } from "../../state/loadProgress";
 import { Dialog, Switch, Tabs, tabPanelProps } from "../ui";
 import { DownloadedModels } from "../model/DownloadedModels";
@@ -148,11 +149,12 @@ export function SettingsModel({ studio, onOpenModelPicker }: SettingsSectionProp
  * scripted demo starts only from Advanced (and Nerd Mode): the rest of the app offers real models.
  */
 export function SettingsChat({ studio, onClose }: SettingsSectionProps & { onClose: () => void }): JSX.Element {
-  const { t, dir } = useI18n();
+  const { t, rich, dir } = useI18n();
   const id = useId();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [status, setStatus] = useState("");
   const { config, setConfig } = studio;
+  const provider = config.webAccess === "tavily" || config.webAccess === "exa" ? config.webAccess : null;
   const webgpu = studio.backendTab === "webgpu";
   const tokens = (count: number): string => t("common.tokens", { count });
   const optionLabel = (value: number, fallback: number): string =>
@@ -191,6 +193,49 @@ export function SettingsChat({ studio, onClose }: SettingsSectionProps & { onClo
           {t("settings.chat.instructionsHint")}
         </p>
       </div>
+      <div className="ml-field">
+        <label htmlFor={`${id}-web`}>{t("settings.web")}</label>
+        <select
+          id={`${id}-web`}
+          className="ml-select"
+          value={config.webAccess}
+          aria-describedby={`${id}-web-hint`}
+          onChange={(event) => {
+            const mode = event.target.value;
+            if (isWebAccessMode(mode)) setConfig((prev) => ({ ...prev, webAccess: mode }));
+          }}
+        >
+          {WEB_ACCESS_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {t(`settings.web.${mode}`)}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-web-hint`} className="ml-hint">
+          {provider
+            ? rich("settings.web.keyHint", { provider: <Ltr>{WEB_PROVIDER_NAMES[provider]}</Ltr> })
+            : t(config.webAccess === "keyless" ? "settings.web.keylessHint" : "settings.web.offHint")}
+        </p>
+      </div>
+      {provider ? (
+        <div className="ml-field">
+          <label htmlFor={`${id}-web-key`}>{t("settings.web.key", { provider: WEB_PROVIDER_NAMES[provider] })}</label>
+          <input
+            id={`${id}-web-key`}
+            className="ml-input"
+            type="password"
+            dir="ltr"
+            autoComplete="off"
+            spellCheck={false}
+            value={studio.webSearchKeys[provider]}
+            aria-describedby={`${id}-web-key-hint`}
+            onChange={(event) => studio.setWebSearchKey(provider, event.target.value)}
+          />
+          <p id={`${id}-web-key-hint`} className="ml-hint">
+            {t("settings.web.keyNote")}
+          </p>
+        </div>
+      ) : null}
 
       <div className="st-advanced">
         <button

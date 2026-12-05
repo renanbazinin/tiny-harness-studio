@@ -73,6 +73,10 @@ const API_KEYS = [
   "handleImportConfigJson",
   "autoLoadLastModel",
   "setAutoLoadLastModel",
+  "webSearchKeys",
+  "setWebSearchKey",
+  "urlApproval",
+  "answerUrlApproval",
   "backendTab",
   "setBackendTab",
   "switchToDemo",
@@ -310,8 +314,10 @@ describe("useStudioState (server-rendered)", () => {
     expect(studio.handleImportConfigJson('{"config":{"inlineTokens":3000}}')).toEqual({ ok: true });
 
     studio.setOpenAiConfig((prev) => ({ ...prev, apiKey: "secret-test-key" }));
+    studio.setWebSearchKey("tavily", "secret-web-key");
     const exported = studio.handleExportConfigJson();
     expect(exported).not.toContain("secret-test-key");
+    expect(exported).not.toContain("secret-web-key");
     expect((JSON.parse(exported) as { openAiConfig: { apiKey: string } }).openAiConfig.apiKey).toBe("");
   });
 

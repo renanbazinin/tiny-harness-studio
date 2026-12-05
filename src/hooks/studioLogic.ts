@@ -20,6 +20,7 @@ import type { AskResult, HarnessEvent } from "keyhole-harness";
 import { isQuotaError, sortConversations } from "../state/conversations";
 import {
   DEFAULT_HARNESS_UI_CONFIG,
+  isWebAccessMode,
   type ChatErrorCode,
   type CodedError,
   type ConfigImportErrorCode,
@@ -34,6 +35,7 @@ import {
   type StudioToast,
   type ToastCode,
   type UploadErrorCode,
+  type WebSearchKeys,
 } from "../state/types";
 
 /** Why a settings import was refused (defined in src/state/types; re-exported for existing imports). */
@@ -273,6 +275,7 @@ export function mergeConfig(base: HarnessUiConfig, patch: unknown): HarnessUiCon
     const value = patch[key];
     if (typeof value !== typeof DEFAULT_HARNESS_UI_CONFIG[key]) continue;
     if (typeof value === "number" && !Number.isFinite(value)) continue;
+    if (key === "webAccess" && !isWebAccessMode(value)) continue;
     if (Object.is(value, base[key])) continue;
     out ??= { ...base };
     (out as Record<keyof HarnessUiConfig, unknown>)[key] = value;
@@ -283,6 +286,15 @@ export function mergeConfig(base: HarnessUiConfig, patch: unknown): HarnessUiCon
 /** Harness settings to start with: the defaults plus the valid stored fields. */
 export function readStoredConfig(saved: unknown): HarnessUiConfig {
   return mergeConfig({ ...DEFAULT_HARNESS_UI_CONFIG }, saved);
+}
+
+/** The search API keys of this browser session (string fields only; "" when missing). */
+export function readStoredWebKeys(saved: unknown): WebSearchKeys {
+  const rec = isPlainRecord(saved) ? saved : {};
+  return {
+    tavily: typeof rec.tavily === "string" ? rec.tavily : "",
+    exa: typeof rec.exa === "string" ? rec.exa : "",
+  };
 }
 
 /**

@@ -101,7 +101,16 @@ import {
   type StudioToast,
   type ToastCode,
   type UiMode,
+  type WebKeyProvider,
+  type WebSearchKeys,
 } from "../state/types";
+import {
+  askUrlApproval,
+  pageReaderOf,
+  webAccessPlugin,
+  type PendingApproval,
+  type UrlApprovalRequest,
+} from "../lib/webAccess";
 import type { ActiveToolCall } from "../components/ExecutionTimeline";
 import type { LineJumpTarget } from "../components/DocumentHeatmap";
 import type { VisualizerTab } from "../components/VisualizerPane";
@@ -153,6 +162,7 @@ import {
   readStoredConfig,
   readStoredOpenAiConfig,
   readStoredPresetId,
+  readStoredWebKeys,
   remoteIndexChanges,
   removeDocumentFromConversations,
   retargetQueueEntry,
@@ -221,6 +231,8 @@ const BACKEND_STORAGE_KEY = "tiny-harness.backend.v1";
 const LAST_LOADED_MODEL_STORAGE_KEY = "tiny-harness.last-loaded-model.v1";
 const OPENAI_CONFIG_STORAGE_KEY = "tiny-harness.openai.v1";
 const OPENAI_KEY_SESSION_KEY = "tiny-harness.openai-key.v1";
+/** Web search API keys (sessionStorage, like the model key; never in the exported settings). */
+const WEB_KEYS_SESSION_KEY = "tiny-harness.web-keys.v1";
 const SIDEBAR_STORAGE_KEY = "tiny-harness.sidebar-open.v1";
 /** "Load the last model at startup" setting (default true). */
 const AUTO_LOAD_STORAGE_KEY = "tiny-harness.auto-load.v1";
@@ -599,6 +611,13 @@ export function useStudioState() {
     sanitizeCustomTools(safeReadStorage<unknown>(CUSTOM_TOOLS_STORAGE_KEY, [])),
   );
   const [autoLoadLastModel, setAutoLoadLastModelState, autoLoadRef] = useRefState<boolean>(() => startup.autoLoad);
+  const [webSearchKeys, setWebSearchKeys, webSearchKeysRef] = useRefState<WebSearchKeys>(() =>
+    readStoredWebKeys(safeReadStorage<unknown>(WEB_KEYS_SESSION_KEY, {}, "session")),
+  );
+  /** The page the model asks to fetch, waiting for the user's Allow or Deny (null when none). */
+  const [urlApproval, setUrlApproval] = useState<UrlApprovalRequest | null>(null);
+  /** Answers the pending `urlApproval` (and closes it). */
+  const answerUrlApprovalRef = useRef<PendingApproval["current"]>(null);
 
   // -------------------------------------------------------------------------
   // Documents (library)
@@ -1114,6 +1133,14 @@ export function useStudioState() {
     }
   };
 
+  const answerUrlApproval = useStableCallback((allowed: boolean): void => {
+    answerUrlApprovalRef.current?.(allowed);
+  });
+
+  const setWebSearchKey = useStableCallback((provider: WebKeyProvider, key: string): void => {
+    setWebSearchKeys((prev) => (prev[provider] === key ? prev : { ...prev, [provider]: key }));
+  });
+
   /**
    * Start a reply: resolve the model, build the history, write the question and a streaming
    * reply into the chat (creating it when needed) and run the harness. Returns "needs-model" (and
@@ -1260,6 +1287,14 @@ export function useStudioState() {
           ...(cfg.jsSandboxEnabled ? [createJsSandboxTool()] : []),
           ...buildCustomExtraTools(customToolsRef.current),
         ];
+        const reader = pageReaderOf(cfg.webAccess);
+        const webPlugin = webAccessPlugin(
+          cfg.webAccess,
+          webSearchKeysRef.current,
+          // The harness runs tool calls in order, so one page is asked about at a time.
+          (url) => askUrlApproval({ url, reader }, controller.signal, answerUrlApprovalRef, setUrlApproval),
+          cfg.toolResultCharacters,
+        );
         result = await askWithHarness({
           store,
           model,
@@ -1277,6 +1312,7 @@ export function useStudioState() {
           wholeDocumentAnalysis: cfg.wholeDocumentAnalysis,
           limits: { callsPerTurn: cfg.callsPerTurn },
           extraTools: extraTools.length > 0 ? extraTools : undefined,
+          ...(webPlugin ? { plugins: [webPlugin] } : {}),
           bypassHarness: cfg.bypassHarness,
           signal: controller.signal,
           onEvent: (ev) => {
@@ -2470,6 +2506,10 @@ export function useStudioState() {
   }, [openAiConfig]);
 
   useEffect(() => {
+    safeWriteStorage(WEB_KEYS_SESSION_KEY, webSearchKeys, "session");
+  }, [webSearchKeys]);
+
+  useEffect(() => {
     // A running reply keeps the setting it started with: the engine reads it on every turn and
     // while streaming, so a change now would switch reasoning on or off mid-reply. Each run applies
     // the current setting when it starts (resolveAdapter).
@@ -2733,6 +2773,10 @@ export function useStudioState() {
     handleImportConfigJson,
     autoLoadLastModel,
     setAutoLoadLastModel,
+    webSearchKeys,
+    setWebSearchKey,
+    urlApproval,
+    answerUrlApproval,
 
     // Backends
     backendTab,

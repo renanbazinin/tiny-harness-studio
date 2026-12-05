@@ -198,6 +198,16 @@
   line-height: 1.45;
 }
 
+/* A whole URL to approve (UrlApprovalDialog): wraps anywhere, scrolls when very long. */
+.ml-url {
+  margin: 0;
+  margin-block-end: 10px;
+  max-block-size: 9em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
 .ml-section-title {
   margin: 0;
   color: var(--ink-2);

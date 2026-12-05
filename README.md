@@ -13,7 +13,11 @@ A browser-native chat app for small LLMs, built on the [`llm-large-files`](https
 - A calm, centred chat. Saved conversations sit in the sidebar (search, rename, export as Markdown, delete). Replies can be copied or regenerated, and your own messages edited and resent.
 - A **thinking panel** shows reasoning, tool calls and notices step by step while the reply is written, with timing and token metrics. Citations such as `(prod-outage.log L1204)` open a line preview.
 - **Files belong to a chat.** Attach them with **+** (upload, paste text, or the file library) or drop them on the chat. A new chat starts with no files.
-- **Settings** (sidebar footer, or from the model picker): language, model (unload, load the last model at startup), chat (think before answering, custom instructions), data, and an **Advanced** section (file harness, inline threshold, context window, Nerd Mode).
+- **Settings** (sidebar footer, or from the model picker): language, model (unload, load the last model at startup), chat (think before answering, custom instructions, web access), data, and an **Advanced** section (file harness, inline threshold, context window, Nerd Mode).
+- **Web access** (Settings → Chat, off by default) gives the model `web_search` and `web_fetch`, straight from the browser with no server of ours:
+  - *Free public sources:* searches Wikipedia, Hacker News and GitHub; the browser fetches pages itself, so sites that refuse cross-origin reads give a clear error (Wikipedia articles and GitHub READMEs go through their open APIs).
+  - *Tavily* or *Exa* with your own API key (kept only for the browser session, never exported): searches go to that service; pages are read through [Jina Reader](https://jina.ai/reader/), which sees each address. Without a key, search falls back to the free sources.
+  - Every page asks first: a dialog shows the whole address, and only **Allow** fetches it. Web text reaches the model marked as untrusted, and long pages become a card the model searches like a large file.
 
 ### Nerd Mode
 
