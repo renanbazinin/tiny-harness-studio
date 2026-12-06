@@ -79,7 +79,12 @@ type SectionProps = {
 const CONTEXT_OPTIONS = [4096, 8192, 16384, 32768, 65536, 131072] as const;
 /** Context window of in-browser models when the preset does not say. */
 const BROWSER_CONTEXT_CAP = 4096;
-const BUILT_IN_TOOL_NAMES: ReadonlySet<string> = new Set([...Object.values(TOOL_NAMES), "run_js_sandbox"]);
+const BUILT_IN_TOOL_NAMES: ReadonlySet<string> = new Set([
+  ...Object.values(TOOL_NAMES),
+  "run_js_sandbox",
+  "web_search",
+  "web_fetch",
+]);
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));

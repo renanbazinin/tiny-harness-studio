@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ComponentType, type ElementType, type JSX } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Spinner } from "./components/ui";
+import { UrlApprovalDialog } from "./components/UrlApprovalDialog";
 import { useStudioState, type StudioState } from "./hooks/useStudioState";
 import { useI18n } from "./i18n";
 import { ChatView } from "./views/ChatView";
@@ -44,14 +45,20 @@ function FixturesPage({ Page }: { Page: ElementType }): JSX.Element {
  */
 export function StudioViews({ studio }: { studio: StudioState }): JSX.Element {
   const mode = studio.uiMode;
-  return mode === "nerd" ? (
-    <ErrorBoundary key="nerd" resetKeys={[mode]}>
-      <NerdView studio={studio} />
-    </ErrorBoundary>
-  ) : (
-    <ErrorBoundary key="chat" resetKeys={[mode]}>
-      <ChatView studio={studio} />
-    </ErrorBoundary>
+  return (
+    <>
+      {mode === "nerd" ? (
+        <ErrorBoundary key="nerd" resetKeys={[mode]}>
+          <NerdView studio={studio} />
+        </ErrorBoundary>
+      ) : (
+        <ErrorBoundary key="chat" resetKeys={[mode]}>
+          <ChatView studio={studio} />
+        </ErrorBoundary>
+      )}
+      {/* Outside the views: a page the model asks to fetch is asked about in either mode. */}
+      <UrlApprovalDialog studio={studio} />
+    </>
   );
 }
 

@@ -30,6 +30,19 @@ export const settings = defineMessages({
     "settings.chat.instructionsHint": "The model follows these in every chat.",
     "settings.chat.instructionsPlaceholder": "For example: answer briefly and use metric units.",
 
+    "settings.web": "Web access",
+    "settings.web.off": "Off",
+    "settings.web.keyless": "Free public sources",
+    "settings.web.tavily": "Tavily search (your key)",
+    "settings.web.exa": "Exa search (your key)",
+    "settings.web.offHint": "The model can't search the web or open pages.",
+    "settings.web.keylessHint":
+      "Searches Wikipedia, Hacker News and GitHub. Your browser opens pages itself, and many sites refuse that. You approve each page first.",
+    "settings.web.keyHint":
+      "Searches go to {provider} with your key. Pages are read through Jina Reader, which sees each address. You approve each page first.",
+    "settings.web.key": "{provider} API key",
+    "settings.web.keyNote": "Kept only for this browser session. Without a key, searches use Wikipedia, Hacker News and GitHub.",
+
     "settings.advanced": "Advanced",
     "settings.advanced.inline": "Send files in full up to",
     "settings.advanced.inlineHint": "Larger files are searched with tools instead of being sent whole.",
@@ -89,6 +102,19 @@ export const settings = defineMessages({
     "settings.chat.instructions": "Свои инструкции",
     "settings.chat.instructionsHint": "Модель следует им в каждом чате.",
     "settings.chat.instructionsPlaceholder": "Например: отвечай кратко и используй метрические единицы.",
+
+    "settings.web": "Доступ в интернет",
+    "settings.web.off": "Выключен",
+    "settings.web.keyless": "Бесплатные открытые источники",
+    "settings.web.tavily": "Поиск Tavily (ваш ключ)",
+    "settings.web.exa": "Поиск Exa (ваш ключ)",
+    "settings.web.offHint": "Модель не может искать в интернете и открывать страницы.",
+    "settings.web.keylessHint":
+      "Поиск по Википедии, Hacker News и GitHub. Страницы открывает сам браузер, а многие сайты этого не разрешают. Каждую страницу вы сначала одобряете.",
+    "settings.web.keyHint":
+      "Запросы уходят в {provider} с вашим ключом. Страницы читаются через Jina Reader, который видит каждый адрес. Каждую страницу вы сначала одобряете.",
+    "settings.web.key": "API-ключ {provider}",
+    "settings.web.keyNote": "Хранится только в текущем сеансе браузера. Без ключа поиск идёт по Википедии, Hacker News и GitHub.",
 
     "settings.advanced": "Дополнительно",
     "settings.advanced.inline": "Отправлять файлы целиком до",
@@ -157,6 +183,19 @@ export const settings = defineMessages({
     "settings.chat.instructionsHint": "המודל פועל לפי ההוראות האלה בכל צ׳אט.",
     "settings.chat.instructionsPlaceholder": "לדוגמה: לענות בקצרה ולהשתמש ביחידות מטריות.",
 
+    "settings.web": "גישה לאינטרנט",
+    "settings.web.off": "כבויה",
+    "settings.web.keyless": "מקורות ציבוריים בחינם",
+    "settings.web.tavily": "חיפוש ב־Tavily (עם מפתח API)",
+    "settings.web.exa": "חיפוש ב־Exa (עם מפתח API)",
+    "settings.web.offHint": "המודל לא יכול לחפש באינטרנט או לפתוח דפים.",
+    "settings.web.keylessHint":
+      "חיפוש בוויקיפדיה, ב־Hacker News וב־GitHub. הדפדפן פותח את הדפים בעצמו, ואתרים רבים לא מאפשרים זאת. כל דף דורש אישור לפני שהוא נפתח.",
+    "settings.web.keyHint":
+      "החיפושים נשלחים אל {provider} עם המפתח. הדפים נקראים דרך Jina Reader, שרואה כל כתובת. כל דף דורש אישור לפני שהוא נפתח.",
+    "settings.web.key": "מפתח API של {provider}",
+    "settings.web.keyNote": "נשמר רק בסשן הנוכחי של הדפדפן. בלי מפתח, החיפוש נעשה בוויקיפדיה, ב־Hacker News וב־GitHub.",
+
     "settings.advanced": "מתקדם",
     "settings.advanced.inline": "שליחת קבצים במלואם עד",
     "settings.advanced.inlineHint": "בקבצים גדולים יותר מתבצע חיפוש בעזרת כלים במקום שליחה מלאה.",
@@ -221,6 +260,19 @@ export const settings = defineMessages({
     "settings.chat.instructions": "تعليمات مخصّصة",
     "settings.chat.instructionsHint": "يتّبع النموذج هذه التعليمات في كل محادثة.",
     "settings.chat.instructionsPlaceholder": "مثال: أجب باختصار واستخدم الوحدات المترية.",
+
+    "settings.web": "الوصول إلى الإنترنت",
+    "settings.web.off": "متوقف",
+    "settings.web.keyless": "مصادر عامة مجانية",
+    "settings.web.tavily": "بحث Tavily (بمفتاحك)",
+    "settings.web.exa": "بحث Exa (بمفتاحك)",
+    "settings.web.offHint": "لا يمكن للنموذج البحث في الإنترنت أو فتح الصفحات.",
+    "settings.web.keylessHint":
+      "يبحث في ويكيبيديا وHacker News وGitHub. يفتح المتصفح الصفحات بنفسه، وكثير من المواقع لا يسمح بذلك. تُطلب موافقتك على كل صفحة قبل فتحها.",
+    "settings.web.keyHint":
+      "تُرسَل عمليات البحث إلى {provider} بمفتاحك. تُقرأ الصفحات عبر Jina Reader، الذي يرى كل عنوان. تُطلب موافقتك على كل صفحة قبل فتحها.",
+    "settings.web.key": "مفتاح API الخاص بـ{provider}",
+    "settings.web.keyNote": "يُحفظ لجلسة المتصفح الحالية فقط. دون مفتاح، يجري البحث في ويكيبيديا وHacker News وGitHub.",
 
     "settings.advanced": "متقدّم",
     "settings.advanced.inline": "إرسال الملفات كاملة حتى",

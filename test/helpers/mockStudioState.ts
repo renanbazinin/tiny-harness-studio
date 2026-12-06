@@ -810,6 +810,10 @@ export function mockStudioState(overrides: Partial<StudioState> = {}): StudioSta
     handleImportConfigJson: () => ({ ok: true }),
     autoLoadLastModel: true,
     setAutoLoadLastModel: () => undefined,
+    webSearchKeys: { tavily: "", exa: "" },
+    setWebSearchKey: () => undefined,
+    urlApproval: null,
+    answerUrlApproval: () => undefined,
 
     // Backends
     backendTab: model.backendTab,

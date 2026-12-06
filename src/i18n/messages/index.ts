@@ -25,13 +25,15 @@ import { time } from "./time";
 import { toasts } from "./toasts";
 import { tools } from "./tools";
 import { ui } from "./ui";
+import { web } from "./web";
 
 /**
  * Every namespace, by name. The name must equal the first segment of each of its keys.
  *
  * How the catalogs are split: ui = shared primitives; markdown = Markdown rendering; message,
  * thinking, tools = chat messages and the thinking panel; model, settings = the model UI and the
- * settings dialog; chat, composer, sidebar = the chat shell; nerd = Nerd Mode. app, common,
+ * settings dialog; chat, composer, sidebar = the chat shell; nerd = Nerd Mode; web = approving a
+ * page the model asks to fetch. app, common,
  * errors, notices, time and toasts hold what several of these share.
  */
 export const NAMESPACES = {
@@ -52,6 +54,7 @@ export const NAMESPACES = {
   toasts,
   tools,
   ui,
+  web,
 } as const satisfies Readonly<Record<string, Catalog>>;
 
 /** Registered namespace names ("common", "errors", …). */

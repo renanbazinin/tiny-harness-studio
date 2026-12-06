@@ -23,6 +23,22 @@ export type CustomToolSpec = {
   enabled: boolean;
 };
 
+/**
+ * Web access for the model: off; free public sources (Wikipedia, Hacker News and GitHub search,
+ * pages fetched by the browser); or a search API with the user's key (Tavily, Exa), pages read
+ * through Jina Reader.
+ */
+export const WEB_ACCESS_MODES = ["off", "keyless", "tavily", "exa"] as const;
+export type WebAccessMode = (typeof WEB_ACCESS_MODES)[number];
+/** The web access modes that search with the user's key. */
+export type WebKeyProvider = Exclude<WebAccessMode, "off" | "keyless">;
+/** The user's search API keys, per provider. Kept for the browser session only, never exported. */
+export type WebSearchKeys = Record<WebKeyProvider, string>;
+
+export function isWebAccessMode(value: unknown): value is WebAccessMode {
+  return typeof value === "string" && (WEB_ACCESS_MODES as readonly string[]).includes(value);
+}
+
 export type HarnessUiConfig = {
   // Essential settings (shown in the Settings dialog and in Nerd Mode)
   inlineTokens: number;
@@ -30,6 +46,7 @@ export type HarnessUiConfig = {
   jsSandboxEnabled: boolean;
   showThinking: boolean;
   bypassHarness: boolean;
+  webAccess: WebAccessMode;
 
   // Nerd Mode advanced tweaks
   maxTurns: number;
@@ -47,6 +64,7 @@ export const DEFAULT_HARNESS_UI_CONFIG: HarnessUiConfig = {
   jsSandboxEnabled: true,
   showThinking: true,
   bypassHarness: false,
+  webAccess: "off",
   maxTurns: 8,
   keepFullRounds: 2,
   toolResultCharacters: DEFAULT_BROWSER_BUDGET.toolResultCharacters,
