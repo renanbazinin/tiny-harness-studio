@@ -21,6 +21,7 @@ import {
   LARGE_DOWNLOAD_MB,
   actionDownloadMB,
   barStartLabelKey,
+  cardIdFor,
   connectErrorField,
   connectHints,
   continuePresetId,
@@ -36,10 +37,12 @@ import {
   isLocalHostname,
   isLocalServerUrl,
   isMeteredConnection,
+  isRetiredPreset,
   isSelectable,
   latestFailedToastModel,
   launcherView,
   lightestPresetId,
+  listedPresets,
   matchServerModel,
   modelBarView,
   needsDownloadConfirm,
@@ -96,6 +99,7 @@ function choice(overrides: Partial<ModelChoiceInput> = {}): ModelChoiceInput {
 function selection(overrides: Partial<SelectionInput> = {}): SelectionInput {
   return {
     support: F16,
+    cachedModels: cache(),
     recommendedPresetId: GEMMA_2B,
     lastLoadedPresetId: null,
     loadedPresetId: null,
@@ -537,6 +541,94 @@ describe("failed preset", () => {
     expect(recallLoadAttempt()).toBe(GEMMA_2B);
     forgetLoadAttempt();
     expect(recallLoadAttempt()).toBeNull();
+  });
+});
+
+describe("retired presets (Qwen 3 4B, replaced by Qwen 3.5 4B)", () => {
+  const QWEN3_4B = "Qwen3-4B-q4f16_1-MLC";
+  const QWEN3_4B_F32 = "Qwen3-4B-q4f32_1-MLC";
+  const QWEN35_4B = "Qwen3.5-4B-q4f16_1-MLC";
+  const QWEN_08B_F32 = "Qwen3.5-0.8B-q4f32_1-MLC";
+  const stored = cache({ [QWEN3_4B]: downloaded(QWEN3_4B) });
+  const partly = cache({ [QWEN3_4B]: { cached: false, partialBytes: 300 * MIB, totalBytes: 2158 * MIB } });
+
+  it("tells a retired preset from a hidden FP32 build, and shows each id as its card", () => {
+    expect(WEBLLM_PRESETS.filter(isRetiredPreset).map((p) => p.id)).toEqual([QWEN3_4B]);
+    expect(isRetiredPreset(preset(QWEN3_4B))).toBe(true);
+    expect(isRetiredPreset(WEBLLM_PRESETS.find((p) => p.id === QWEN_08B_F32))).toBe(false);
+    expect(isRetiredPreset(preset(QWEN35_4B))).toBe(false);
+    expect(isRetiredPreset(undefined)).toBe(false);
+    expect(cardIdFor(QWEN3_4B)).toBe(QWEN3_4B);
+    expect(cardIdFor(QWEN3_4B_F32)).toBe(QWEN3_4B);
+    expect(cardIdFor(QWEN_08B_F32)).toBe(QWEN_08B);
+    expect(cardIdFor(GEMMA_2B)).toBe(GEMMA_2B);
+    expect(cardIdFor("not-a-model")).toBeUndefined();
+    expect(presetName(QWEN3_4B_F32)).toBe("Qwen 3 4B");
+    expect(isSelectable(preset(QWEN3_4B), F16)).toBe(true);
+  });
+
+  it("has a card only while it is stored (all or part) or in use", () => {
+    const ids = (input: Partial<ModelChoiceInput>): string[] => listedPresets(choice(input)).map((p) => p.id);
+    const visible = VISIBLE_WEBLLM_PRESETS.map((p) => p.id);
+    expect(ids({})).toEqual(visible);
+    expect(ids({ cachedModels: stored })).toContain(QWEN3_4B);
+    expect(ids({ cachedModels: partly })).toContain(QWEN3_4B);
+    expect(ids({ loadingPresetId: QWEN3_4B })).toContain(QWEN3_4B);
+    expect(ids({ loadedPresetId: QWEN3_4B_F32 })).toContain(QWEN3_4B);
+    expect(ids({ cachedModels: stored })).toHaveLength(visible.length + 1);
+    expect(ids({ cachedModels: cache({ [QWEN_08B_F32]: { cached: true, bytes: 600 * MIB } }) })).toEqual(visible);
+  });
+
+  it("lists a stored copy in Downloaded models with its size, so it can be removed", () => {
+    const list = downloadedModels(cache({ [GEMMA_2B]: downloaded(GEMMA_2B), [QWEN3_4B]: downloaded(QWEN3_4B) }));
+    expect(list.map((m) => [m.preset.id, m.partial])).toEqual(
+      WEBLLM_PRESETS.filter((p) => p.id === GEMMA_2B || p.id === QWEN3_4B).map((p) => [p.id, false]),
+    );
+    expect(totalDownloadedBytes(list)).toBe((preset(GEMMA_2B).downloadMB + preset(QWEN3_4B).downloadMB) * MIB);
+    expect(downloadedModels(partly).map((m) => [m.preset.id, m.partial, m.bytes])).toEqual([[QWEN3_4B, true, 300 * MIB]]);
+  });
+
+  it("offers to continue with it when it was loaded last and is downloaded", () => {
+    expect(continuePresetId({ ...choice({ cachedModels: stored }), lastLoadedPresetId: QWEN3_4B })).toBe(QWEN3_4B);
+    expect(continuePresetId({ ...choice({ cachedModels: stored }), lastLoadedPresetId: QWEN3_4B_F32 })).toBe(QWEN3_4B);
+    expect(continuePresetId({ ...choice({ cachedModels: partly }), lastLoadedPresetId: QWEN3_4B })).toBeNull();
+    expect(continuePresetId({ ...choice(), lastLoadedPresetId: QWEN3_4B })).toBeNull();
+    expect(
+      continuePresetId({ ...choice({ cachedModels: stored, loadedPresetId: QWEN3_4B, backendTab: "openai" }), lastLoadedPresetId: QWEN3_4B }),
+    ).toBe(QWEN3_4B);
+    const bar = { modelReady: false, modelStatus: "none" as const, errorCode: null, lastLoadedPresetId: QWEN3_4B };
+    expect(modelBarView({ ...choice({ cachedModels: stored }), ...bar })).toEqual({ kind: "continue", presetId: QWEN3_4B });
+    expect(modelBarView({ ...choice(), ...bar })).toEqual({ kind: "choose" });
+    const hero = { variant: "hero" as const, lastLoadedPresetId: QWEN3_4B, lastLoadCrashed: false, hasError: false };
+    expect(launcherView({ ...choice({ cachedModels: stored }), ...hero }).continuePresetId).toBe(QWEN3_4B);
+  });
+
+  it("highlights it while it loads or when it was loaded last and is stored, never once it is gone", () => {
+    expect(defaultSelectedPresetId(selection({ cachedModels: stored, lastLoadedPresetId: QWEN3_4B }))).toBe(QWEN3_4B);
+    expect(defaultSelectedPresetId(selection({ loadingPresetId: QWEN3_4B }))).toBe(QWEN3_4B);
+    expect(defaultSelectedPresetId(selection({ loadedPresetId: QWEN3_4B_F32 }))).toBe(QWEN3_4B);
+    expect(defaultSelectedPresetId(selection({ lastLoadedPresetId: QWEN3_4B }))).toBe(GEMMA_2B);
+  });
+
+  it("names it when its load fails or it loses the GPU, so Try again reloads it", () => {
+    const input = {
+      recalled: null,
+      failedToastModel: null,
+      lastLoadedPresetId: null,
+      fallbackPresetId: null,
+      recommendedPresetId: GEMMA_2B,
+    };
+    expect(failedPresetIdFor({ ...input, reported: QWEN3_4B })).toBe(QWEN3_4B);
+    expect(failedPresetIdFor({ ...input, reported: QWEN3_4B_F32 })).toBe(QWEN3_4B);
+    expect(failedPresetIdFor({ ...input, recalled: QWEN3_4B })).toBe(QWEN3_4B);
+    expect(failedPresetIdFor({ ...input, failedToastModel: "Qwen 3 4B" })).toBe(QWEN3_4B);
+    expect(failedPresetIdFor({ ...input, lastLoadedPresetId: QWEN3_4B })).toBe(QWEN3_4B);
+    // The same short name of a listed preset still wins.
+    expect(failedPresetIdFor({ ...input, failedToastModel: "Qwen 3.5 4B" })).toBe(QWEN35_4B);
+    const smaller = smallerPresetId(QWEN3_4B, F16);
+    expect(smaller).not.toBeNull();
+    expect(effectiveVramMB(preset(smaller ?? ""), F16)).toBeLessThan(preset(QWEN3_4B).vramMB);
+    expect(crashRulesOut(QWEN3_4B, { lastLoadCrashed: true, lastLoadCrashedPresetId: QWEN3_4B_F32 })).toBe(true);
   });
 });
 

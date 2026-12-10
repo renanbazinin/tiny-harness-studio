@@ -68,6 +68,32 @@ const partial: StudioState = mockStudioState({
   cachedModels: { ...firstVisit.cachedModels, [GEMMA_2B]: { cached: false, partialBytes: 412 * MIB, totalBytes: 1400 * MIB } },
 });
 
+const QWEN3_4B = "Qwen3-4B-q4f16_1-MLC";
+const QWEN3_4B_BYTES = 2158 * MIB;
+
+/** Qwen 3 4B, no longer listed (Qwen 3.5 4B took its place), downloaded and loaded last time. */
+const retiredReturn: StudioState = mockStudioState({
+  ...mockModelFields({ backendTab: "webgpu", lastLoadedPresetId: QWEN3_4B }),
+  autoLoadLastModel: false,
+  cachedModels: { ...firstVisit.cachedModels, [QWEN3_4B]: { cached: true, bytes: QWEN3_4B_BYTES, totalBytes: QWEN3_4B_BYTES } },
+});
+
+/** As above, after it was removed: nothing downloaded, the last model still Qwen 3 4B. */
+const retiredGone: StudioState = mockStudioState({
+  ...mockModelFields({ backendTab: "webgpu", lastLoadedPresetId: QWEN3_4B }),
+  autoLoadLastModel: false,
+  cachedModels: firstVisit.cachedModels,
+});
+
+/** Qwen 3 4B lost the GPU during a reply (the hook names it). */
+const retiredGpuLost: StudioState = mockStudioState({
+  ...mockModelFields({ backendTab: "webgpu", webLlmStatus: "error", lastLoadedPresetId: QWEN3_4B }),
+  webLlmError: { code: "device-lost", detail: "GPU device was lost." },
+  failedPresetId: QWEN3_4B,
+  fallbackPresetId: QWEN3_4B,
+  cachedModels: retiredReturn.cachedModels,
+});
+
 /** The last load crashed the tab (the hook noticed at startup). */
 const crashed: StudioState = mockStudioState({ lastLoadCrashed: true });
 
@@ -885,6 +911,68 @@ describe.each(SUPPORTED_LOCALES)("settings (%s)", (locale) => {
     const html = render(locale, <SettingsData studio={returnVisit} />);
     const bytes = returnVisit.cachedModels[GEMMA_2B]?.bytes ?? 0;
     expect(html).toContain(text("settings.data.modelsSize", { size: fmt.bytes(bytes) }));
+    expect(button(html, text("common.remove")).attrs.disabled).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A retired model (Qwen 3 4B)
+// ---------------------------------------------------------------------------
+
+describe.each(SUPPORTED_LOCALES)("a retired model still downloaded (%s)", (locale) => {
+  const { t, fmt, text, rich } = kit(locale);
+  const name = shortName(QWEN3_4B);
+  const hero = (studio: StudioState): string => render(locale, <ModelLauncher studio={studio} variant="hero" />);
+  const picker = (studio: StudioState): string =>
+    render(locale, <ModelPickerModal studio={studio} initialTab="device" onClose={noop} />);
+  const bar = (studio: StudioState): string => render(locale, <ModelBar studio={studio} onOpenPicker={noop} />);
+  const count = (n: number): string => `<span class="ml-count">${esc(fmt.number(n))}</span>`;
+
+  it("launcher: Continue with it [Start]", () => {
+    const html = hero(retiredReturn);
+    expect(html).toContain(rich("model.continue", { model: ltr(name) }));
+    expect(button(html, text("model.bar.start")).attrs.disabled).toBeUndefined();
+  });
+
+  it("picker: highlighted in All models (one more) with Start, and in Downloaded models with its size and Remove", () => {
+    const html = picker(retiredReturn);
+    expect(html).toContain(count(OTHER_COUNT + 1));
+    const cards = radios(html);
+    expect(cards.map((c) => c.attrs["data-preset-id"])).toContain(QWEN3_4B);
+    expect(cards.filter((c) => c.attrs["aria-checked"] === "true").map((c) => c.attrs["data-preset-id"])).toEqual([QWEN3_4B]);
+    expect(primaryButton(html)?.inner).toContain(rich("model.start", { model: ltr(name) }));
+    expect(html).toContain(`>${esc(fmt.bytes(QWEN3_4B_BYTES))}</span>`);
+    const remove = tags(html).find((tag) => tag.attrs["aria-label"] === t("model.downloaded.remove", { model: isolate(name) }));
+    expect(remove?.attrs.disabled).toBeUndefined();
+  });
+
+  it("removed: no card, no Continue, the recommendation highlighted", () => {
+    const html = picker(retiredGone);
+    expect(html).toContain(count(OTHER_COUNT));
+    expect(radios(html).map((c) => c.attrs["data-preset-id"])).not.toContain(QWEN3_4B);
+    expect(html).not.toContain(ltr(name));
+    expect(hero(retiredGone)).not.toContain(rich("model.continue", { model: ltr(name) }));
+    expect(bar(retiredGone)).toContain('data-kind="choose"');
+  });
+
+  it("model bar: Continue with it", () => {
+    const html = bar(retiredReturn);
+    expect(html).toContain('data-kind="continue"');
+    expect(html).toContain(rich("model.continue", { model: ltr(name) }));
+  });
+
+  it("GPU lost: the error names it; Try again (no 'Back to' it) and a smaller model", () => {
+    const html = hero(retiredGpuLost);
+    expect(html).toContain(rich("model.error.title", { model: ltr(name) }));
+    expect(html).toContain(text("app.error.tryAgain"));
+    expect(html).not.toContain(rich("model.error.backTo", { model: ltr(name) }));
+    expect(html).toContain(text("model.error.smaller"));
+    expect(buttons(bar(retiredGpuLost)).map((b) => decode(b.inner))).toEqual([t("app.error.tryAgain"), t("model.error.smaller")]);
+  });
+
+  it("data: counts its size, and Remove downloaded models is enabled", () => {
+    const html = render(locale, <SettingsData studio={retiredReturn} />);
+    expect(html).toContain(text("settings.data.modelsSize", { size: fmt.bytes(QWEN3_4B_BYTES) }));
     expect(button(html, text("common.remove")).attrs.disabled).toBeUndefined();
   });
 });

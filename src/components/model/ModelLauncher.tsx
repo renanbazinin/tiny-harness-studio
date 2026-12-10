@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Play, Server, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from "react";
-import { FEATURED_WEBLLM_PRESETS, VISIBLE_WEBLLM_PRESETS, getWebLlmPreset, type WebLlmPreset } from "../../adapters";
+import { FEATURED_WEBLLM_PRESETS, getWebLlmPreset, type WebLlmPreset } from "../../adapters";
 import type { StudioState } from "../../hooks/useStudioState";
 import { Ltr, useI18n } from "../../i18n";
 import { getTabbable, IconButton, LanguageMenu, Spinner } from "../ui";
@@ -31,6 +31,7 @@ import {
   isSelectable,
   latestFailedToastModel,
   launcherView,
+  listedPresets,
   needsDownloadConfirm,
   needsParallelLoadConfirm,
   presetName,
@@ -71,7 +72,6 @@ export type LauncherBodyProps = {
 };
 
 const FEATURED_IDS: ReadonlySet<string> = new Set(FEATURED_WEBLLM_PRESETS.map((p) => p.id));
-const OTHER_PRESETS: readonly WebLlmPreset[] = VISIBLE_WEBLLM_PRESETS.filter((p) => !FEATURED_IDS.has(p.id));
 
 /**
  * The launcher (hero or picker tab), top to bottom: title (hero); crash warning (naming the model
@@ -136,8 +136,11 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
   const smallerId = error && errorSuggestsSmaller(error.code) ? smallerPresetId(failedPresetId, support) : null;
 
   const [picked, setPicked] = useState<string | null>(null);
+  // "All models": the listed presets not featured, and a retired one while it is stored or in use.
+  const otherPresets = listedPresets(choice).filter((p) => !FEATURED_IDS.has(p.id));
   const defaultId = defaultSelectedPresetId({
     support,
+    cachedModels: studio.cachedModels,
     recommendedPresetId: studio.recommendedPresetId,
     lastLoadedPresetId: studio.lastLoadedPresetId,
     loadedPresetId: studio.loadedPresetId,
@@ -148,16 +151,25 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
     failedPresetId,
   });
   const pickedPreset = picked ? getWebLlmPreset(picked) : undefined;
+  // A picked card that left the list (a retired model removed meanwhile) gives way to the default.
+  const pickedListed =
+    pickedPreset !== undefined && (FEATURED_IDS.has(pickedPreset.id) || otherPresets.some((p) => p.id === pickedPreset.id));
   const selected: WebLlmPreset | undefined =
-    pickedPreset && isSelectable(pickedPreset, support) ? pickedPreset : getWebLlmPreset(defaultId);
+    pickedPreset && pickedListed && isSelectable(pickedPreset, support) ? pickedPreset : getWebLlmPreset(defaultId);
   const selectedInOthers = selected !== undefined && !FEATURED_IDS.has(selected.id);
 
   const [chooserOpen, setChooserOpen] = useState(false);
   const [allOpen, setAllOpen] = useState(selectedInOthers);
   const [serverOpen, setServerOpen] = useState<boolean | null>(null);
   const serverExpanded = serverOpen ?? view.serverExpanded;
-  /** "This downloads 1.4 GB. Continue?" is open in place of the primary button. */
-  const [confirming, setConfirming] = useState(false);
+  /** The model "This downloads 1.4 GB. Continue?" is open for, in place of the primary button. */
+  const [confirmingFor, setConfirmingFor] = useState<string | null>(null);
+  // The question is about the highlighted model: it closes when that model is no longer highlighted
+  // (a retired model removed meanwhile leaves the list), so Download never loads another model.
+  const confirming = confirmingFor !== null && confirmingFor === selected?.id;
+  useEffect(() => {
+    if (confirmingFor !== null && !confirming) setConfirmingFor(null);
+  }, [confirmingFor, confirming]);
 
   // Keep the highlighted card visible when it moves into "All models" (e.g. a smaller model).
   useEffect(() => {
@@ -233,7 +245,7 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
     const willLoad = startsNewLoad(presetId, studio);
     rememberLoadAttempt(presetId);
     setPicked(presetId);
-    setConfirming(false);
+    setConfirmingFor(null);
     parallel.close();
     parallelAnswered.current = null;
     pendingFocus.current = willLoad ? "progress" : null;
@@ -246,7 +258,7 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
 
   const select = (presetId: string): void => {
     setPicked(presetId);
-    setConfirming(false);
+    setConfirmingFor(null);
     parallel.close();
     parallelAnswered.current = null;
   };
@@ -265,13 +277,13 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
    */
   const commitPrimary = (presetId: string, downloadMB: number): void => {
     if (parallelAnswered.current !== presetId && asksParallel(presetId)) {
-      setConfirming(false);
+      setConfirmingFor(null);
       parallel.ask("primary", presetId);
       return;
     }
     if (needsDownloadConfirm(downloadMB, metered, largeDownloadConfirmed())) {
       parallel.close();
-      setConfirming(true);
+      setConfirmingFor(presetId);
       return;
     }
     start(presetId);
@@ -344,6 +356,7 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
     backendTab: studio.backendTab,
     selectedId: selected?.id ?? null,
     onSelect: select,
+    departureRef: parts.ref,
   };
   return (
     <section ref={sectionRef} className={cx("ml-launcher", `ml-launcher--${variant}`)} aria-labelledby={hero ? titleId : undefined}>
@@ -466,7 +479,7 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
           ) : null}
           <SectionHeading className="ml-section-title">{t("model.featured")}</SectionHeading>
           <PresetChoices presets={FEATURED_WEBLLM_PRESETS} layout="cards" label={t("model.featured")} {...choiceProps} />
-          {OTHER_PRESETS.length > 0 ? (
+          {otherPresets.length > 0 ? (
             <div className="ml-all">
               <button
                 type="button"
@@ -477,11 +490,11 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
               >
                 <ChevronDown className="ml-disclosure__chevron" size={14} aria-hidden="true" />
                 <span>{t("model.allModels")}</span>
-                <span className="ml-count">{fmt.number(OTHER_PRESETS.length)}</span>
+                <span className="ml-count">{fmt.number(otherPresets.length)}</span>
               </button>
               {allOpen ? (
                 <div id={allId} className="ml-all__list">
-                  <PresetChoices presets={OTHER_PRESETS} layout="rows" label={t("model.otherModels")} {...choiceProps} />
+                  <PresetChoices presets={otherPresets} layout="rows" label={t("model.otherModels")} {...choiceProps} />
                 </div>
               ) : null}
             </div>
@@ -492,6 +505,7 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
             ) : confirming && action ? (
               <InlineConfirm
                 key="metered"
+                rootRef={parts.ref}
                 tone="primary"
                 message={t("model.metered", { size: fmt.megabytes(actionDownloadMB(action)) })}
                 confirmLabel={t("common.download")}
@@ -502,7 +516,7 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
                 onCancel={() => {
                   pendingFocus.current = "primary";
                   parallelAnswered.current = null;
-                  setConfirming(false);
+                  setConfirmingFor(null);
                 }}
               />
             ) : (

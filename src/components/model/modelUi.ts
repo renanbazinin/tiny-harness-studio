@@ -7,6 +7,7 @@ import {
   FEATURED_WEBLLM_PRESETS,
   OPENAI_PROVIDER_PRESETS,
   VISIBLE_WEBLLM_PRESETS,
+  WEBLLM_PRESETS,
   fitForVramMB,
   getWebLlmPreset,
   presetAvailability,
@@ -52,9 +53,54 @@ export function presetFit(preset: WebLlmPreset, support: Support): WebLlmPresetF
   return usesF32Build(preset, support) && preset.f32VramMB ? fitForVramMB(preset.f32VramMB) : preset.fit;
 }
 
-/** A card can be highlighted: the preset can run here, or the GPU check has not finished yet. */
+/**
+ * A preset the library no longer lists: hidden, and not the FP32 build of a listed preset. It is
+ * kept so a saved or downloaded copy still loads (Qwen 3 4B, which Qwen 3.5 4B replaced). It has a
+ * card while it is in browser storage or in use (see `listedPresets`), so it can be started again
+ * and removed.
+ */
+export function isRetiredPreset(preset: WebLlmPreset | undefined): preset is WebLlmPreset {
+  return preset !== undefined && preset.hidden === true && visiblePresetIdFor(preset.id) === undefined;
+}
+
+/**
+ * The card a model id is shown as: its listed preset (a hidden FP32 build maps to its card), or a
+ * retired preset (or its FP32 build) as itself. Undefined for an unknown id.
+ */
+export function cardIdFor(id: string): string | undefined {
+  const listed = visiblePresetIdFor(id);
+  if (listed) return listed;
+  const preset = getWebLlmPreset(id);
+  return isRetiredPreset(preset) ? preset.id : undefined;
+}
+
+/** What decides whether a retired preset has a card. */
+export type ListedInput = {
+  cachedModels: CachedModels;
+  loadedPresetId: string | null;
+  loadingPresetId: string | null;
+};
+
+/** A retired preset keeps its card while its weights are stored (all or part) or it is loading or loaded. */
+function retiredShown(preset: WebLlmPreset, input: ListedInput): boolean {
+  const info = input.cachedModels[preset.id];
+  if (info?.cached === true || (typeof info?.partialBytes === "number" && info.partialBytes > 0)) return true;
+  const inUse = (id: string | null): boolean => id !== null && cardIdFor(id) === preset.id;
+  return inUse(input.loadingPresetId) || inUse(input.loadedPresetId);
+}
+
+/** The presets with a card, in catalog order: every listed preset, and a retired one while it is stored or in use. */
+export function listedPresets(input: ListedInput): WebLlmPreset[] {
+  return WEBLLM_PRESETS.filter((p) => !p.hidden || (isRetiredPreset(p) && retiredShown(p, input)));
+}
+
+/**
+ * A card can be highlighted: the preset can run here, or the GPU check has not finished yet. Hidden
+ * FP32 builds have no card; a retired preset has one only while `listedPresets` lists it, which the
+ * caller checks.
+ */
 export function isSelectable(preset: WebLlmPreset | undefined, support: Support): boolean {
-  if (!preset || preset.hidden) return false;
+  if (!preset || (preset.hidden && !isRetiredPreset(preset))) return false;
   const availability = presetAvailability(preset, support);
   return availability.ok || availability.reason === "checking";
 }
@@ -100,9 +146,9 @@ function knownId(id: string | null | undefined): string | null {
   return typeof id === "string" && id.trim() !== "" ? id : null;
 }
 
-/** The listed preset an id loads (a hidden FP32 build maps to its card), else the id itself. */
+/** The card an id loads (a hidden FP32 build maps to its card; see `cardIdFor`), else the id itself. */
 function listedId(id: string): string {
-  return visiblePresetIdFor(id) ?? id;
+  return cardIdFor(id) ?? id;
 }
 
 /**
@@ -212,6 +258,8 @@ export function remainingMB(size: PresetSize): number {
 /** Inputs for the launcher's default highlighted card. */
 export type SelectionInput = CrashInput & {
   support: Support;
+  /** Decides whether a retired preset has a card to highlight (see `listedPresets`). */
+  cachedModels: CachedModels;
   recommendedPresetId: string;
   lastLoadedPresetId: string | null;
   loadedPresetId: string | null;
@@ -229,8 +277,10 @@ export type SelectionInput = CrashInput & {
 export function defaultSelectedPresetId(input: SelectionInput): string {
   const { support } = input;
   const usable = (id: string | null | undefined): string | null => {
-    const visible = id ? visiblePresetIdFor(id) : undefined;
-    return visible && isSelectable(getWebLlmPreset(visible), support) ? visible : null;
+    const card = id ? cardIdFor(id) : undefined;
+    const preset = card ? getWebLlmPreset(card) : undefined;
+    if (!preset || !isSelectable(preset, support)) return null;
+    return !isRetiredPreset(preset) || retiredShown(preset, input) ? preset.id : null;
   };
   const loading = usable(input.loadingPresetId);
   if (loading) return loading;
@@ -350,9 +400,9 @@ export function actionDownloadMB(action: PrimaryAction): number {
 export function continuePresetId(input: ModelChoiceInput & { lastLoadedPresetId: string | null }): string | null {
   if (input.loadingPresetId !== null) return null;
   if (input.loadedPresetId !== null) {
-    return input.backendTab !== "webgpu" ? (visiblePresetIdFor(input.loadedPresetId) ?? null) : null;
+    return input.backendTab !== "webgpu" ? (cardIdFor(input.loadedPresetId) ?? null) : null;
   }
-  const id = input.lastLoadedPresetId ? visiblePresetIdFor(input.lastLoadedPresetId) : undefined;
+  const id = input.lastLoadedPresetId ? cardIdFor(input.lastLoadedPresetId) : undefined;
   if (!id) return null;
   const preset = getWebLlmPreset(id);
   if (!preset || !isSelectable(preset, input.support)) return null;
@@ -374,13 +424,15 @@ export function failedPresetIdFor(input: {
   fallbackPresetId: string | null;
   recommendedPresetId: string;
 }): string | null {
-  const known = (id: string | null | undefined): string | null => (id ? (visiblePresetIdFor(id) ?? null) : null);
+  const known = (id: string | null | undefined): string | null => (id ? (cardIdFor(id) ?? null) : null);
   const reported = known(input.reported);
   if (reported) return reported;
   const recalled = known(input.recalled);
   if (recalled) return recalled;
   if (input.failedToastModel) {
-    const byName = VISIBLE_WEBLLM_PRESETS.find((p) => p.shortName === input.failedToastModel);
+    const byName =
+      VISIBLE_WEBLLM_PRESETS.find((p) => p.shortName === input.failedToastModel) ??
+      WEBLLM_PRESETS.find((p) => isRetiredPreset(p) && p.shortName === input.failedToastModel);
     if (byName) return byName.id;
   }
   const last = known(input.lastLoadedPresetId);
@@ -655,7 +707,7 @@ export function matchServerModel(wanted: string, models: readonly string[]): str
 // Downloaded models and settings options
 // ---------------------------------------------------------------------------
 
-/** A listed preset with weights in browser storage (complete or an interrupted download). */
+/** A listed or retired preset with weights in browser storage (complete or an interrupted download). */
 export type DownloadedModel = {
   preset: WebLlmPreset;
   partial: boolean;
@@ -667,7 +719,8 @@ export type DownloadedModel = {
 
 export function downloadedModels(cachedModels: CachedModels): DownloadedModel[] {
   const out: DownloadedModel[] = [];
-  for (const preset of VISIBLE_WEBLLM_PRESETS) {
+  for (const preset of WEBLLM_PRESETS) {
+    if (preset.hidden && !isRetiredPreset(preset)) continue;
     const info = cachedModels[preset.id];
     if (!info) continue;
     if (info.cached) {

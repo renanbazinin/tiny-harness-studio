@@ -39,7 +39,7 @@ The developer view. Open it from the sidebar footer, from Settings → Advanced,
 5. **If loading fails** (for example, the GPU runs out of memory), the error offers *Try again*, *Try a smaller model*, or *Back to* the last model that worked, with the raw details behind a disclosure.
 6. **Scripted demo:** in **Settings → Chat → Advanced** (and in Nerd Mode). It needs no download, attaches sample files and runs real harness tools on them. The replies follow a script and do not come from a real model.
 
-Browser models (4,096-token context in the browser): Gemma 2 2B, Gemma 3 1B, Qwen 3.5 0.8B, Qwen 3.5 2B, Gemma 4 E2B, Llama 3.2 3B, Hermes 3 (Llama 3.2 3B and Llama 3.1 8B), Qwen3 4B and Qwen2.5 Coder 3B.
+Browser models (4,096-token context in the browser): Gemma 2 2B, Gemma 3 1B, Qwen 3.5 0.8B, Qwen 3.5 2B, Gemma 4 E2B, Llama 3.2 3B, Hermes 3 (Llama 3.2 3B and Llama 3.1 8B), Qwen 3.5 4B and Qwen2.5 Coder 3B. Qwen 3 4B, which Qwen 3.5 4B replaced, is no longer listed, but a downloaded copy still shows in **All models** and **Downloaded models**, so it can be started or removed.
 
 ## Languages
 
