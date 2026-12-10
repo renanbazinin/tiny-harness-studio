@@ -303,6 +303,11 @@ export function confirmLargeDownloads(): void {
   largeDownloadsConfirmed = true;
 }
 
+/** Tests: forget the answer. */
+export function forgetLargeDownloads(): void {
+  largeDownloadsConfirmed = false;
+}
+
 type NetworkInformationLike = NonNullable<ConnectionLike> & {
   addEventListener?: (type: "change", listener: () => void) => void;
   removeEventListener?: (type: "change", listener: () => void) => void;

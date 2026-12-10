@@ -1,12 +1,12 @@
 import { TriangleAlert, Undo2 } from "lucide-react";
 import { useId, useRef, useState, type JSX, type Ref } from "react";
-import { getWebLlmPreset, visiblePresetIdFor } from "../../adapters";
+import { getWebLlmPreset } from "../../adapters";
 import type { StudioState } from "../../hooks/useStudioState";
 import { Ltr, useI18n } from "../../i18n";
 import { reloadApp } from "../../lib/appUpdate";
 import { cx } from "../ui/utils";
 import { rememberLoadAttempt, useLoadConfirm } from "./modelHooks";
-import { errorAllowsRetry, errorSuggestsSmaller, needsParallelLoadConfirm } from "./modelUi";
+import { cardIdFor, errorAllowsRetry, errorSuggestsSmaller, needsParallelLoadConfirm } from "./modelUi";
 import { OtherTabConfirm } from "./OtherTabNote";
 import "./model.css";
 
@@ -74,8 +74,8 @@ export function LoadErrorView({
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const error = studio.webLlmError;
   const failed = error && failedPresetId ? getWebLlmPreset(failedPresetId) : undefined;
-  const failedId = failed ? (visiblePresetIdFor(failed.id) ?? failed.id) : null;
-  const fallbackId = studio.fallbackPresetId ? (visiblePresetIdFor(studio.fallbackPresetId) ?? studio.fallbackPresetId) : null;
+  const failedId = failed ? (cardIdFor(failed.id) ?? failed.id) : null;
+  const fallbackId = studio.fallbackPresetId ? (cardIdFor(studio.fallbackPresetId) ?? studio.fallbackPresetId) : null;
   // A newer deploy removed the code that loads models: going back to another model fails the same way.
   const updated = error?.code === "app-updated";
   // After a lost GPU the fallback is the model that just failed: "Try again" already reloads it.
