@@ -13,6 +13,11 @@ A browser-native chat app for small LLMs, built on the [`llm-large-files`](https
 - A calm, centred chat. Saved conversations sit in the sidebar (search, rename, export as Markdown, delete). Replies can be copied or regenerated, and your own messages edited and resent.
 - A **thinking panel** shows reasoning, tool calls and notices step by step while the reply is written, with timing and token metrics. Citations such as `(prod-outage.log L1204)` open a line preview.
 - **Files belong to a chat.** Attach them with **+** (upload, paste text, or the file library) or drop them on the chat. A new chat starts with no files.
+- **Spreadsheets are read in the browser** when you add them, so the model gets rows rather than Office markup. Nothing is uploaded anywhere.
+  - `.xlsx`, Excel 2003 XML, and the HTML tables or tab-separated text that banks and brokers save as `.xls` (UTF-8, UTF-16 or Windows-1255 Hebrew) become a table under the file's own name. Numbers keep their stored value; dates become `2026-01-06`.
+  - One clean table becomes **CSV**: `aggregate_table` and the file's CSV profile see its real column names. A sheet with titles, notes, totals or several tables becomes **Markdown**: the text stays as lines, each table becomes a Markdown table (`### Table N` when there are several, `## <sheet name>` per sheet), and a total row becomes a line that names its columns, so a sum does not count it twice.
+  - Excel 97–2003 binary workbooks can't be read yet: save them as CSV UTF-8 or `.xlsx` and add them again.
+  - Plain CSV and text files in Windows-1255 (older Hebrew exports) are decoded as Hebrew instead of turning into `�`.
 - **Settings** (sidebar footer, or from the model picker): language, model (unload, load the last model at startup), chat (think before answering, custom instructions, web access), data, and an **Advanced** section (file harness, inline threshold, context window, Nerd Mode).
 - **Web access** (Settings → Chat, off by default) gives the model `web_search` and `web_fetch`, straight from the browser with no server of ours:
   - *Free public sources:* searches Wikipedia, Hacker News and GitHub; the browser fetches pages itself, so sites that refuse cross-origin reads give a clear error (Wikipedia articles and GitHub READMEs go through their open APIs).

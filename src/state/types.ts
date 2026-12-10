@@ -230,7 +230,9 @@ export type UploadErrorCode =
   /** Browser storage is full. */
   | "storage-full"
   /** Not text (binary data such as a PDF, an image or an archive). */
-  | "unsupported";
+  | "unsupported"
+  /** An Excel 97–2003 binary workbook (`.xls`), which the browser cannot read yet. */
+  | "legacy-excel";
 
 /** Toasts raised by the state layer (the UI may raise its own local ones too). */
 export type ToastCode =
