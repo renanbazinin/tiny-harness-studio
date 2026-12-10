@@ -4,13 +4,60 @@
  * write the hook's refs, so their synchronous results and the run / load / queue flow are real.
  * Node has no WebGPU, Web Worker, Cache Storage or localStorage, so model loads fail with
  * "webgpu-unsupported" and nothing is persisted.
+ *
+ * `askWithHarness` is wrapped to record its options (the recipe tests read the plugins it gets); it
+ * runs the real harness, with a scripted model in place of the server when `lab.scripted` is set.
+ * Message ids are numbered (`u-test-1`, `a-test-2`…) so a test can name a reply to regenerate.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { AskOptions, AskResult, Plugin, ToolCall } from "keyhole-harness";
 import { WEBLLM_PRESETS } from "keyhole-harness/webllm";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales";
+
+const lab = vi.hoisted(() => ({
+  /** Options of every askWithHarness call, in order. */
+  asks: [] as AskOptions[],
+  /** Answer with a scripted model (one text reply) instead of the adapter the hook passes. */
+  scripted: false,
+  /** Every message id the hook created, in order. */
+  messageIds: [] as string[],
+  /** Results of the scripted runs, in order. */
+  results: [] as AskResult[],
+}));
+
+vi.mock("keyhole-harness", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("keyhole-harness")>();
+  const { scriptedModel } = await import("keyhole-harness/testing");
+  return {
+    ...actual,
+    askWithHarness: (options: AskOptions) => {
+      lab.asks.push(options);
+      if (!lab.scripted) return actual.askWithHarness(options);
+      const { model } = scriptedModel([{ text: "From the evidence above." }], { capabilities: options.model.capabilities });
+      return actual.askWithHarness({ ...options, model }).then((result) => {
+        lab.results.push(result);
+        return result;
+      });
+    },
+  };
+});
+
+vi.mock("../src/state/conversations", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/state/conversations")>();
+  let next = 0;
+  return {
+    ...actual,
+    createMessageId: (prefix: "u" | "a") => {
+      next += 1;
+      const id = `${prefix}-test-${next}`;
+      lab.messageIds.push(id);
+      return id;
+    },
+  };
+});
 
 function renderStudio(locale: Locale = "en"): StudioState {
   const box: { studio?: StudioState } = {};
@@ -333,4 +380,153 @@ describe("useStudioState (server-rendered)", () => {
     await studio.handleDeleteDocument(pasted);
     await studio.handleClearDocuments();
   });
+});
+
+describe("recipe questions (pinned first steps)", () => {
+  const PIN = { recipeId: "errors", documentId: "sample-prod-outage" };
+  const QUESTION = "Summarize the errors in prod-outage.log";
+
+  const pinnedOf = (options: AskOptions | undefined): Plugin | undefined =>
+    options?.plugins?.find((plugin) => plugin.name === "pinned");
+
+  async function firstCallsOf(options: AskOptions | undefined): Promise<ToolCall[] | null> {
+    const plugin = pinnedOf(options);
+    if (!plugin) return null;
+    const hooks = await plugin.start({} as never);
+    return hooks.firstCalls?.() ?? [];
+  }
+
+  const lastId = (prefix: "u" | "a"): string => {
+    const id = lab.messageIds.filter((item) => item.startsWith(`${prefix}-`)).at(-1);
+    if (!id) throw new Error(`no ${prefix} message yet`);
+    return id;
+  };
+
+  /** A studio on an (unverified) local server, with the sample files attached to the new chat. */
+  async function serverStudio(): Promise<StudioState> {
+    const studio = renderStudio();
+    await studio.handleLoadSamples();
+    studio.setOpenAiConfig({ presetId: "ollama", baseUrl: "http://localhost:11434/v1", model: "qwen3:4b", apiKey: "" });
+    studio.setBackendTab("openai");
+    return studio;
+  }
+
+  it("Regenerate on a recipe answer runs the same first step again; Edit keeps it only for the same text", async () => {
+    lab.scripted = true;
+    try {
+      const studio = await serverStudio();
+      const start = lab.asks.length;
+      const results = lab.results.length;
+      expect(studio.handleSend(QUESTION, PIN)).toBe("sent");
+      await waitForIdle(studio);
+      // Code ran the search and the reads as turn 1; the model wrote the answer.
+      expect(lab.results[results]?.steps.map((step) => [step.turn, step.name, step.error])).toEqual([
+        [1, "search_document", undefined],
+        [1, "read_document", undefined],
+        [1, "read_document", undefined],
+        [1, "read_document", undefined],
+      ]);
+      expect(studio.exportConversationMarkdown()).toContain("From the evidence above.");
+      const first = lab.asks[start];
+      const calls = await firstCallsOf(first);
+      expect(calls?.[0]).toMatchObject({ id: "pinned_1", name: "search_document", args: { document_id: "sample-prod-outage", group_by: "shape" } });
+      expect(calls?.every((call) => call.args.document_id === "sample-prod-outage")).toBe(true);
+      expect(first?.maxTurns).toBe(3);
+
+      const question = lastId("u");
+      expect(studio.handleRegenerate(lastId("a"))).toBe("sent");
+      await waitForIdle(studio);
+      const again = lab.asks[start + 1];
+      expect(await firstCallsOf(again)).toEqual(calls);
+      expect(again?.maxTurns).toBe(3);
+
+      // Resent as it was: the same first step. Changed: a plain question.
+      expect(studio.handleEditAndResend(question, `  ${QUESTION} `)).toBe("sent");
+      await waitForIdle(studio);
+      expect(await firstCallsOf(lab.asks[start + 2])).toEqual(calls);
+      expect(studio.handleEditAndResend(question, "Which service failed first?")).toBe("sent");
+      await waitForIdle(studio);
+      const plain = lab.asks[start + 3];
+      expect(pinnedOf(plain)).toBeUndefined();
+      expect(plain?.maxTurns).toBe(8);
+      // And Regenerate of that plain answer stays plain.
+      expect(studio.handleRegenerate(lastId("a"))).toBe("sent");
+      await waitForIdle(studio);
+      expect(pinnedOf(lab.asks[start + 4])).toBeUndefined();
+      expect(lab.asks).toHaveLength(start + 5);
+    } finally {
+      lab.scripted = false;
+    }
+  }, SLOW);
+
+  it("adds no plugin for a pin on a small inline file, nor for a malformed or unknown pin", async () => {
+    lab.scripted = true;
+    try {
+      const studio = renderStudio();
+      const note = await studio.handlePasteDocument("note.txt", "A short note about the release.");
+      studio.setOpenAiConfig({ presetId: "ollama", baseUrl: "http://localhost:11434/v1", model: "qwen3:4b", apiKey: "" });
+      studio.setBackendTab("openai");
+      const start = lab.asks.length;
+      expect(studio.handleSend("Outline note.txt", { recipeId: "outline", documentId: note })).toBe("sent");
+      await waitForIdle(studio);
+      expect(studio.handleSend("And again", { recipeId: "", documentId: note })).toBe("sent");
+      await waitForIdle(studio);
+      expect(studio.handleSend("Translate it", { recipeId: "translate", documentId: note })).toBe("sent");
+      await waitForIdle(studio);
+      for (const options of lab.asks.slice(start)) {
+        // No extra plugin at all: one would switch the file tools on for the inline note.
+        expect(options.plugins).toBeUndefined();
+        expect(options.maxTurns).toBe(8);
+      }
+      expect(lab.asks).toHaveLength(start + 3);
+    } finally {
+      lab.scripted = false;
+    }
+  }, SLOW);
+
+  it("leaves the pin out of the scripted demo, which answers from its script", async () => {
+    const studio = renderStudio();
+    await studio.handleLoadSamples();
+    studio.setBackendTab("demo");
+    const start = lab.asks.length;
+    expect(studio.handleSend(QUESTION, PIN)).toBe("sent");
+    await waitForIdle(studio);
+    // The demo went through askWithHarness, once, without the pinned plugin.
+    expect(lab.asks).toHaveLength(start + 1);
+    expect(lab.asks[start]?.model.id).toMatch(/demo/i);
+    expect(pinnedOf(lab.asks[start])).toBeUndefined();
+    expect(lab.asks[start]?.maxTurns).toBe(8);
+    expect(studio.exportConversationMarkdown()).toContain(QUESTION);
+  }, SLOW);
+
+  it("sizes the tail read from the file's real last lines, so it reaches the last line whole", async () => {
+    lab.scripted = true;
+    try {
+      const studio = renderStudio();
+      // 560 short lines, then 30 long ones (a crash): by the mean line length, the read would be cut before the end.
+      const text = [
+        ...Array.from({ length: 560 }, (_, n) => `2026-12-09 10:00:00 INFO tick ${n}`),
+        ...Array.from({ length: 30 }, (_, n) => `2026-12-09 11:00:00 ERROR worker crashed: ${"stack frame ".repeat(14)}(attempt ${n + 1} of 30)`),
+      ].join("\n");
+      const id = await studio.handlePasteDocument("crash.log", text);
+      studio.setOpenAiConfig({ presetId: "ollama", baseUrl: "http://localhost:11434/v1", model: "qwen3:4b", apiKey: "" });
+      studio.setBackendTab("openai");
+      const start = lab.asks.length;
+      const results = lab.results.length;
+      expect(studio.handleSend("What happened at the end of crash.log?", { recipeId: "tail", documentId: id })).toBe("sent");
+      await waitForIdle(studio);
+      const calls = await firstCallsOf(lab.asks[start]);
+      expect(calls).toHaveLength(1);
+      expect(calls?.[0]).toMatchObject({ name: "read_document", args: { document_id: id, end_line: 590 } });
+      expect(lab.asks[start]?.maxTurns).toBe(2);
+      const [step] = lab.results[results]?.steps ?? [];
+      expect(step?.error).toBeUndefined();
+      // Whole: the tool did not have to cut it to fit its result, and it holds the last line.
+      expect(step?.result?.note).toBeUndefined();
+      expect(step?.result?.lines).toBe(`${calls?.[0]?.args.start_line}-590`);
+      expect(String(step?.result?.content)).toContain("attempt 30 of 30");
+    } finally {
+      lab.scripted = false;
+    }
+  }, SLOW);
 });

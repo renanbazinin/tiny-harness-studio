@@ -34,7 +34,8 @@ import { createFormatters } from "../src/i18n/format";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import type { Locale } from "../src/i18n/locales";
 import { createTranslator } from "../src/i18n/translate";
-import type { ActivityStep, ChatErrorCode, ChatUiMessage, MessageMetrics } from "../src/state/types";
+import type { ActivityStep, ChatErrorCode, ChatUiMessage, EvidenceFile, MessageEvidence, MessageMetrics } from "../src/state/types";
+import { all, buttonNamed, click, mount, query, useFakeDom } from "./helpers/fakeDom";
 import { MOCK_MESSAGES, MOCK_NOW } from "./helpers/mockStudioState";
 
 vi.mock("../src/components/markdown/Markdown", () => ({
@@ -682,5 +683,195 @@ describe("model name in the footer tooltip", () => {
     // A server model id that starts with neutral characters keeps them with the name.
     const server = reply({ metrics: { ...BASE_METRICS, backend: "openai", modelLabel: "./models/x.gguf" } });
     expect(renderMessage({ message: server, currentModelLabel: "Gemma 2 2B" }, "he")).toContain(`${FSI}./models/x.gguf${PDI}"`);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Basis line and Sources (AnswerBasis)
+// ---------------------------------------------------------------------------
+
+const OUTAGE_EVIDENCE: MessageEvidence = {
+  v: 1,
+  files: [
+    {
+      id: "sample-prod-outage",
+      name: "prod-outage.log",
+      placement: "card",
+      totalLines: 4_812,
+      read: [[553, 560]],
+      matched: [[100, 140]],
+      cited: [[118, 118]],
+      seen: 49,
+      calls: 2,
+      named: true,
+    },
+  ],
+  exact: [],
+  maskedRounds: 0,
+  outOfSteps: false,
+  toolCalls: 2,
+};
+
+const PREVIEW_ONLY_EVIDENCE: MessageEvidence = {
+  v: 1,
+  files: [
+    { id: "sample-sales-2026", name: "sales-2026.csv", placement: "card", totalLines: 1_221, read: [], matched: [], cited: [], seen: 0, calls: 0, named: true },
+  ],
+  exact: [],
+  maskedRounds: 0,
+  outOfSteps: false,
+  toolCalls: 0,
+};
+
+describe("basis line", () => {
+  it("warns when the reply never looked inside a preview-only file, in amber, with the remedy under Sources", () => {
+    const html = renderMessage({ message: reply({ evidence: PREVIEW_ONLY_EVIDENCE }) });
+    expect(html).toContain('<div class="msg-basis" role="group" aria-label="What this reply is based on">');
+    expect(html).toContain('class="msg-basis__item msg-basis__item--warn" data-code="not-opened"');
+    expect(textOf(html)).toContain("Answered without looking inside sales-2026.csv");
+    expect(html).toContain('<bdi class="msg-basis__file-name" dir="auto">sales-2026.csv</bdi>');
+    expect(html).toContain(`title="${en("message.basis.notOpenedTitle")}"`);
+    // No ranges to open, but the explanation and remedy must be reachable without a pointer.
+    expect(html).toMatch(/<button type="button" class="msg-basis__toggle" aria-expanded="false"><span>Sources<\/span>/);
+    expect(html).not.toContain("msg-basis__panel");
+  });
+
+  it("calls reading a share of a big file info, not a warning, and keeps Sources collapsed", () => {
+    const html = renderMessage({ message: reply({ evidence: OUTAGE_EVIDENCE }), onJumpToCitation: noop });
+    expect(html).toContain('class="msg-basis__item msg-basis__item--info" data-code="read-fraction"');
+    expect(html).not.toContain("msg-basis__item--warn");
+    expect(textOf(html)).toContain("Read 49 of 4,812 lines of prod-outage.log");
+    expect(html).toContain(`title="${en("message.basis.readTitle").replace(/'/g, "&#x27;")}"`);
+    expect(html).toMatch(/<button type="button" class="msg-basis__toggle" aria-expanded="false"><span>Sources<\/span>/);
+    expect(html).not.toContain("msg-basis__panel");
+    expect(html).not.toContain("msg-basis__range");
+    // Under the body, before the footer.
+    expect(html.indexOf("md-stand-in")).toBeLessThan(html.indexOf("msg-basis"));
+    expect(html.indexOf("msg-basis")).toBeLessThan(html.indexOf("msg-foot"));
+  });
+
+  it("shows an exact computation in green", () => {
+    const evidence: MessageEvidence = {
+      ...PREVIEW_ONLY_EVIDENCE,
+      files: [{ ...(PREVIEW_ONLY_EVIDENCE.files[0] as EvidenceFile), read: [[1, 13]], seen: 13, calls: 1 }],
+      exact: [{ tool: "aggregate_table", documentId: "sample-sales-2026", rows: 1_220 }],
+      toolCalls: 1,
+    };
+    const html = renderMessage({ message: reply({ evidence }) });
+    expect(html).toContain('class="msg-basis__item msg-basis__item--ok" data-code="exact-rows"');
+    expect(textOf(html)).toContain("Computed exactly over 1,220 rows of sales-2026.csv");
+  });
+
+  it("words a raw run's cut-off and unsent files as info, and says why results were cut down", () => {
+    const raw: MessageEvidence = {
+      ...PREVIEW_ONLY_EVIDENCE,
+      raw: true,
+      files: [
+        { id: "log", name: "prod-outage.log", placement: "card", totalLines: 560, read: [[1, 120]], matched: [], cited: [], seen: 120, calls: 0 },
+        { id: "csv", name: "sales-2026.csv", placement: "card", totalLines: 1_221, read: [], matched: [], cited: [], seen: 0, calls: 0, named: true },
+      ],
+    };
+    const html = renderMessage({ message: reply({ evidence: raw }) });
+    expect(html).not.toContain("msg-basis__item--warn");
+    expect(textOf(html)).toContain("Raw truncation: only the first 120 of 560 lines of prod-outage.log were sent");
+    expect(textOf(html)).toContain("Raw truncation: sales-2026.csv did not fit and was not sent");
+
+    const trimmed: MessageEvidence = { ...OUTAGE_EVIDENCE, trimmedToFit: true, maskedRounds: 0 };
+    const shrunk = renderMessage({ message: reply({ evidence: trimmed }) });
+    expect(shrunk).toContain('class="msg-basis__item msg-basis__item--warn" data-code="hidden-before-answer"');
+    expect(shrunk).toContain(`title="${en("message.basis.hiddenTitleShrunk")}"`);
+    const masked = renderMessage({ message: reply({ evidence: { ...trimmed, maskedRounds: 2 } }) });
+    expect(masked).toContain(`title="${en("message.basis.hiddenTitle", { count: 2 })}"`);
+    // Routine masking (no trimmedToFit) says nothing.
+    expect(renderMessage({ message: reply({ evidence: { ...OUTAGE_EVIDENCE, maskedRounds: 2 } }) })).not.toContain("hidden-before-answer");
+  });
+
+  it("renders nothing for old replies without evidence, while streaming, or without answer text", () => {
+    expect(renderMessage({ message: reply() })).not.toContain("msg-basis");
+    expect(renderMessage({ message: reply({ evidence: OUTAGE_EVIDENCE, streaming: true }) })).not.toContain("msg-basis");
+    expect(renderMessage({ message: reply({ evidence: OUTAGE_EVIDENCE, text: "", errorCode: "no-answer" }) })).not.toContain("msg-basis");
+    // A record without files has no basis items.
+    expect(renderMessage({ message: reply({ evidence: { ...OUTAGE_EVIDENCE, files: [] } }) })).not.toContain("msg-basis");
+  });
+
+  it("is translated in Russian, Hebrew and Arabic, with the file name isolated", () => {
+    const ru = textOf(renderMessage({ message: reply({ evidence: OUTAGE_EVIDENCE }) }, "ru"));
+    expect(ru).toContain(createTranslator("ru")("message.basis.readFraction", { file: "prod-outage.log", count: 49, total: 4_812 }));
+    expect(ru).toMatch(/^Ответ ассистента.*Прочитано строк файла prod-outage\.log: 49 из 4\s812/u);
+    const he = renderMessage({ message: reply({ evidence: PREVIEW_ONLY_EVIDENCE }) }, "he");
+    expect(textOf(he)).toContain("התשובה נכתבה בלי לפתוח את הקובץ sales-2026.csv");
+    expect(he).toContain('<bdi class="msg-basis__file-name" dir="auto">sales-2026.csv</bdi>');
+    const ar = textOf(renderMessage({ message: reply({ evidence: OUTAGE_EVIDENCE }) }, "ar"));
+    // 4,812 takes the "many" form (n % 100 = 12).
+    expect(ar).toContain("قُرئ 49 من أصل 4,812 سطرًا في prod-outage.log");
+    expect(ar).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe("basis line Sources (on screen)", () => {
+  useFakeDom();
+
+  it("opens a file's lines from the Sources ranges", async () => {
+    const onJump = vi.fn();
+    await mount(<MessageItem message={reply({ evidence: OUTAGE_EVIDENCE })} isLastAssistant={false} busy={false} onJumpToCitation={onJump} />);
+    const toggle = buttonNamed("Sources");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(all().some((el) => el.classList.contains("msg-basis__panel"))).toBe(false);
+
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const panel = query(".msg-basis__panel");
+    expect(panel.getAttribute("role")).toBe("region");
+    expect(toggle.getAttribute("aria-controls")).toBe(panel.getAttribute("id"));
+    const ranges = all().filter((el) => el.localName === "button" && el.classList.contains("msg-basis__range"));
+    expect(ranges.map((el) => el.textContent)).toEqual(["L100–140", "L553–560", "L118"]);
+    expect(ranges[2]?.getAttribute("aria-label")).toBe(`Open ${FSI}L118${PDI} of ${FSI}prod-outage.log${PDI}`);
+    expect(panel.textContent).toContain(en("message.basis.note"));
+
+    // By document id (two files can share a name); lines it was shown open as "read", not as cited.
+    await click(buttonNamed("L118"));
+    expect(onJump).toHaveBeenLastCalledWith({ documentName: "prod-outage.log", documentId: "sample-prod-outage", line: 118 });
+    await click(buttonNamed("L100–140"));
+    expect(onJump).toHaveBeenLastCalledWith({
+      documentName: "prod-outage.log",
+      documentId: "sample-prod-outage",
+      line: 100,
+      endLine: 140,
+      kind: "read",
+    });
+
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(all().some((el) => el.classList.contains("msg-basis__panel"))).toBe(false);
+  });
+
+  it("shows each item's explanation in Sources, for keyboard, touch and screen-reader users", async () => {
+    await mount(<MessageItem message={reply({ evidence: PREVIEW_ONLY_EVIDENCE })} isLastAssistant={false} busy={false} onJumpToCitation={noop} />);
+    const toggle = buttonNamed("Sources");
+    await click(toggle);
+    const panel = query(".msg-basis__panel");
+    expect(panel.textContent).toContain(en("message.basis.notOpenedTitle"));
+    expect(panel.textContent).toContain(`sales-2026.csv${en("message.basis.notRead")}`);
+    expect(all().some((el) => el.classList.contains("msg-basis__range"))).toBe(false);
+  });
+
+  it("does not list a whole file in the prompt that the answer did not use", async () => {
+    const note: EvidenceFile = { id: "sample-tiny-note", name: "tiny-note.txt", placement: "inline", totalLines: 14, read: [[1, 14]], matched: [], cited: [], seen: 14, calls: 0 };
+    await mount(
+      <MessageItem
+        message={reply({ evidence: { ...OUTAGE_EVIDENCE, files: [...OUTAGE_EVIDENCE.files, note] } })}
+        isLastAssistant={false}
+        busy={false}
+        onJumpToCitation={noop}
+      />,
+    );
+    await click(buttonNamed("Sources"));
+    expect(query(".msg-basis__panel").textContent).not.toContain("tiny-note.txt");
+  });
+
+  it("lists ranges as plain text when nothing can open them", async () => {
+    await mount(<MessageItem message={reply({ evidence: OUTAGE_EVIDENCE })} isLastAssistant={false} busy={false} />);
+    await click(buttonNamed("Sources"));
+    expect(all().filter((el) => el.classList.contains("msg-basis__range")).map((el) => el.localName)).toEqual(["span", "span", "span"]);
   });
 });

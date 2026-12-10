@@ -7,7 +7,9 @@
  *   sample-file questions and a "Load a real model" button. While a real model downloads or loads
  *   meanwhile, a compact progress line takes the button's place; after a failed load, one short line
  *   and "Choose a model"; once a model is ready, "Switch to {model}".
- * Chips send their prompt at once (`handleSend(prompt)`).
+ * Chips send their prompt at once, with the chip's recipe pin if it has one: `onPick(text, pin)`,
+ * which ChatView sends as `handleSend(prompt, pin)`. The greeting and the demo intro take the chat
+ * files' instant reports (`reports`, FileReportCard.tsx) above their chips.
  *
  * The demo's "Load sample files" looks disabled while the files load (aria-disabled) but keeps focus,
  * also when loading fails. Once the files are in the chat it goes away: focus that went down with it moves to
@@ -18,6 +20,7 @@ import { useEffect, useId, useRef, type FocusEventHandler, type JSX, type ReactN
 import type { StudioState } from "../../hooks/useStudioState";
 import { Ltr, useI18n } from "../../i18n";
 import type { LoadProgressDisplay } from "../../state/loadProgress";
+import type { RecipePin } from "../../state/types";
 import { ModelLauncher } from "../model/ModelLauncher";
 import { focusIsLost, useFocusDeparture } from "../model/modelHooks";
 import { Spinner } from "../ui";
@@ -25,16 +28,19 @@ import type { DemoRealModel } from "./logic";
 import "./shell.css";
 import "./EmptyState.css";
 
-/** A suggestion chip, already translated. */
-export type ChipView = { id: string; text: string; lang?: string };
+/** A suggestion chip, already translated; a recipe chip carries the pin it is sent with. */
+export type ChipView = { id: string; text: string; lang?: string; pin?: RecipePin };
 
-function ChipGrid({ chips, onPick, label }: { chips: readonly ChipView[]; onPick: (text: string) => void; label: string }): JSX.Element | null {
+/** A chip was picked: its prompt as shown, and its recipe pin (none for a plain starter). */
+export type ChipPick = (text: string, pin?: RecipePin) => void;
+
+function ChipGrid({ chips, onPick, label }: { chips: readonly ChipView[]; onPick: ChipPick; label: string }): JSX.Element | null {
   if (chips.length === 0) return null;
   return (
     <ul className="cv-chips" aria-label={label}>
       {chips.map((chip) => (
         <li key={chip.id} className="cv-chips__item">
-          <button type="button" className="cv-chip-btn" lang={chip.lang} dir="auto" onClick={() => onPick(chip.text)}>
+          <button type="button" className="cv-chip-btn" lang={chip.lang} dir="auto" onClick={() => onPick(chip.text, chip.pin)}>
             {chip.text}
           </button>
         </li>
@@ -86,12 +92,14 @@ function useSamplesFocusHandOff(root: RefObject<HTMLElement | null>): RefCallbac
 export type GreetingProps = {
   modelName: string;
   chips: readonly ChipView[];
-  onPick: (text: string) => void;
+  onPick: ChipPick;
   onAttach: () => void;
+  /** The chat files' instant reports, above the chips. */
+  reports?: ReactNode;
 };
 
 /** Ready, empty chat. */
-export function Greeting({ modelName, chips, onPick, onAttach }: GreetingProps): JSX.Element {
+export function Greeting({ modelName, chips, onPick, onAttach, reports }: GreetingProps): JSX.Element {
   const { t, rich } = useI18n();
   return (
     <div className="cv-empty cv-greeting">
@@ -99,6 +107,7 @@ export function Greeting({ modelName, chips, onPick, onAttach }: GreetingProps):
         {t("chat.greeting")}
       </h1>
       <p className="cv-greeting__model">{rich("chat.greetingModel", { model: <Ltr>{modelName}</Ltr> })}</p>
+      {reports}
       <ChipGrid chips={chips} onPick={onPick} label={t("chat.suggestions")} />
       <div className="cv-empty__links">
         <button type="button" className="cv-empty__link" onClick={onAttach}>
@@ -149,7 +158,7 @@ function DemoProgress({ modelName, progress }: { modelName: string; progress: Lo
 
 export type DemoIntroProps = {
   chips: readonly ChipView[];
-  onPick: (text: string) => void;
+  onPick: ChipPick;
   /** "Load a real model" ("Choose a model" after a failed load): opens the model picker. */
   onLoadModel: () => void;
   /** A real model is loaded and ready: offer to switch to it instead. */
@@ -162,6 +171,8 @@ export type DemoIntroProps = {
   /** Shown when the sample files are not attached. */
   onLoadSamples?: () => void;
   samplesBusy: boolean;
+  /** The chat files' instant reports, between the banner and the sample questions. */
+  reports?: ReactNode;
 };
 
 /** The scripted demo in an empty chat, also while a real model loads. */
@@ -173,6 +184,7 @@ export function DemoIntro({
   realModel,
   onLoadSamples,
   samplesBusy,
+  reports,
 }: DemoIntroProps): JSX.Element {
   const { t, rich } = useI18n();
   const titleId = useId();
@@ -221,6 +233,7 @@ export function DemoIntro({
           </div>
         </div>
       </section>
+      {reports}
       {chips.length > 0 ? (
         <>
           <h2 className="cv-demo__subtitle">{t("chat.demo.samplesTitle")}</h2>

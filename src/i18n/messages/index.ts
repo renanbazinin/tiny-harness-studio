@@ -18,6 +18,7 @@ import { message } from "./message";
 import { model } from "./model";
 import { nerd } from "./nerd";
 import { notices } from "./notices";
+import { report } from "./report";
 import { settings } from "./settings";
 import { sidebar } from "./sidebar";
 import { thinking } from "./thinking";
@@ -32,8 +33,8 @@ import { web } from "./web";
  *
  * How the catalogs are split: ui = shared primitives; markdown = Markdown rendering; message,
  * thinking, tools = chat messages and the thinking panel; model, settings = the model UI and the
- * settings dialog; chat, composer, sidebar = the chat shell; nerd = Nerd Mode; web = approving a
- * page the model asks to fetch. app, common,
+ * settings dialog; chat, composer, sidebar = the chat shell; report = the instant file reports of
+ * the empty chat; nerd = Nerd Mode; web = approving a page the model asks to fetch. app, common,
  * errors, notices, time and toasts hold what several of these share.
  */
 export const NAMESPACES = {
@@ -47,6 +48,7 @@ export const NAMESPACES = {
   model,
   nerd,
   notices,
+  report,
   settings,
   sidebar,
   thinking,

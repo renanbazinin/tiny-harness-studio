@@ -14,7 +14,8 @@ import { localeDirection, type Locale } from "../../i18n/locales";
 import { fieldDir, isolate } from "../../lib/bidi";
 import { createTranslator, type MessageKey, type TranslateVars } from "../../i18n/translate";
 import { loadProgressDisplay, type LoadProgressDisplay, type LoadProgressState } from "../../state/loadProgress";
-import type { LoadErrorCode, ModelBackendTab, ModelStatus, StudioToast, UploadErrorCode } from "../../state/types";
+import { chipRecipesFor, placementIn, type PlacementPlan } from "../../state/recipes";
+import type { LoadErrorCode, ModelBackendTab, ModelStatus, RecipePin, StudioToast, UploadErrorCode } from "../../state/types";
 
 // ---------------------------------------------------------------------------
 // Bidi
@@ -243,8 +244,18 @@ export function queuedModelName(input: {
 // Suggestion chips
 // ---------------------------------------------------------------------------
 
-/** A starter prompt: translate `key` with `vars`, in `locale` when given (else the UI language). */
-export type SuggestionChip = { id: string; key: MessageKey; vars?: Readonly<Record<string, string>>; locale?: Locale };
+/**
+ * A starter prompt: translate `key` with `vars`, in `locale` when given (else the UI language). A
+ * recipe chip also carries the `pin` to send with it (`handleSend(text, pin)`): code then makes the
+ * question's first tool call (see src/state/recipes.ts).
+ */
+export type SuggestionChip = {
+  id: string;
+  key: MessageKey;
+  vars?: Readonly<Record<string, string>>;
+  locale?: Locale;
+  pin?: RecipePin;
+};
 
 /** Prompts for the four sample files (ids as created by `handleLoadSamples`), in display order. */
 export const SAMPLE_PROMPT_KEYS: Readonly<Record<string, MessageKey>> = {
@@ -282,6 +293,52 @@ function fileChip(doc: ChipDocument): SuggestionChip {
   return { id: `file:${doc.id}`, key: FILE_PROMPT_KEYS[doc.format] ?? "chat.suggest.file.text", vars: { file: doc.name } };
 }
 
+/** Where the next question puts each file (`DocumentPlan.inline` / `.searchable`: ids are enough). */
+export type ChipPlan = PlacementPlan;
+
+/**
+ * The recipe chips of a file (at most 2, ids `recipe:<recipe>:<file id>`), or empty: none for the
+ * sample files (their prompts stay, the scripted demo's intents match them), for formats without a
+ * recipe, or for small inline files (whole in the request already; tables excepted, see
+ * `chipRecipesFor`).
+ */
+export function recipeChips(doc: ChipDocument, placement: "inline" | "card" | undefined): SuggestionChip[] {
+  if (SAMPLE_PROMPT_KEYS[doc.id] !== undefined) return [];
+  return chipRecipesFor(doc.format, placement).flatMap((recipe) =>
+    recipe.promptKey
+      ? [
+          {
+            id: `recipe:${recipe.id}:${doc.id}`,
+            key: recipe.promptKey,
+            vars: { file: doc.name },
+            pin: { recipeId: recipe.id, documentId: doc.id },
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * The chips of the attached files, at most `slots`: each file's first chip (its recipe chips, else
+ * its starter or sample prompt), then the files' second recipe chips while there is room.
+ */
+function fileChips(documents: readonly ChipDocument[], plan: ChipPlan | null | undefined, slots: number): SuggestionChip[] {
+  if (slots <= 0) return [];
+  const perFile = documents.map((doc) => {
+    const recipes = plan ? recipeChips(doc, placementIn(plan, doc.id)) : [];
+    return recipes.length > 0 ? recipes : [fileChip(doc)];
+  });
+  const out: SuggestionChip[] = [];
+  const rounds = Math.max(0, ...perFile.map((chips) => chips.length));
+  for (let round = 0; round < rounds && out.length < slots; round++) {
+    for (const chips of perFile) {
+      const chip = chips[round];
+      if (chip && out.length < slots) out.push(chip);
+    }
+  }
+  return out;
+}
+
 /** What the greeting's chips are chosen from. */
 export type SuggestionInput = {
   /** The model reasons (Qwen 3.5…): one reasoning puzzle. */
@@ -292,14 +349,20 @@ export type SuggestionInput = {
   code: boolean;
   /** Files attached to this chat: file starters first (sample prompts for the sample files). */
   documents: readonly ChipDocument[];
+  /**
+   * Where the next question puts the files (the hook's `livePlan`). With it, a file sent as a card
+   * (or a table) gets recipe chips instead of its starter; without it (or null), starters only.
+   */
+  plan?: ChipPlan | null;
   /** Number of chips (default 4). */
   max?: number;
 };
 
 /**
- * Chips for the ready greeting: file starters first (leaving room for the model chips),
- * then the model chips (puzzle / multilingual), then a coding prompt for code models, then general
- * prompts. Always `max` chips; order and ids are stable for the same input.
+ * Chips for the ready greeting: file chips first (recipe chips for files sent as cards when `plan`
+ * is given, else starters; leaving room for the model chips), then the model chips (puzzle /
+ * multilingual), then a coding prompt for code models, then general prompts. Always `max` chips;
+ * order and ids are stable for the same input.
  */
 export function suggestionChips(input: SuggestionInput): SuggestionChip[] {
   const max = Math.max(1, Math.floor(input.max ?? 4));
@@ -307,7 +370,7 @@ export function suggestionChips(input: SuggestionInput): SuggestionChip[] {
   if (input.thinking) modelChips.push({ id: "puzzle", key: "chat.suggest.puzzle" });
   if (input.multilingual) modelChips.push({ id: "multilingual", key: "chat.suggest.multilingual" });
   const fileSlots = Math.max(0, max - modelChips.length);
-  const out: SuggestionChip[] = [...input.documents.slice(0, fileSlots).map(fileChip), ...modelChips];
+  const out: SuggestionChip[] = [...fileChips(input.documents, input.plan, fileSlots), ...modelChips];
   if (input.code && out.length < max) out.push({ id: "code", key: "chat.suggest.code" });
   for (const key of GENERAL_PROMPT_KEYS) {
     if (out.length >= max) break;
@@ -318,7 +381,8 @@ export function suggestionChips(input: SuggestionInput): SuggestionChip[] {
 
 /**
  * Starter prompts of the scripted demo: the sample-file prompts for the attached sample
- * files (in sample order), then file starters for other attached files. Empty without files.
+ * files (in sample order), then file starters for other attached files. Empty without files. Never
+ * recipe chips: the demo answers from a script.
  */
 export function demoSuggestions(documents: readonly ChipDocument[], max = 4): SuggestionChip[] {
   const attached = new Set(documents.map((doc) => doc.id));

@@ -203,8 +203,10 @@ export type EditSplit = {
   /** Trimmed new text: the prompt to send. */
   prompt: string;
   /**
-   * The replacement user message: only id, role, text and createdAt (stale fields are dropped).
-   * Keeps the original id and createdAt unless `replacement` overrides them.
+   * The replacement user message: only id, role, text and createdAt (stale fields are dropped), plus
+   * the original's recipe `pin` when the text is unchanged (resent as it was, the recipe's first step
+   * runs again; a changed question is a new question). Keeps the original id and createdAt unless
+   * `replacement` overrides them.
    */
   userMessage: ChatUiMessage;
   /**
@@ -235,11 +237,13 @@ export function splitForEdit(
   const prompt = typeof newText === "string" ? newText.trim() : "";
   if (!prompt) return null;
   const createdAt = replacement.createdAt ?? original.createdAt;
+  const samePin = original.pin !== undefined && textOf(original) === prompt;
   const userMessage: ChatUiMessage = {
     id: replacement.id ?? original.id,
     role: "user",
     text: prompt,
     ...(createdAt !== undefined ? { createdAt } : {}),
+    ...(samePin ? { pin: original.pin } : {}),
   };
   const prior = messages.slice(0, index);
   return { prior, prompt, userMessage, keep: [...prior, userMessage] };

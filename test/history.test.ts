@@ -517,6 +517,15 @@ describe("splitForEdit", () => {
     expect(split?.userMessage).toEqual({ id: "u1", role: "user", text: "Q!" });
   });
 
+  it("keeps a recipe question's pin only when its text is resent unchanged", () => {
+    const pin = { recipeId: "errors", documentId: "doc-log" };
+    const pinned = [user("u1", "Summarize the errors in app.log", { pin }), reply("a1", "A1")];
+    expect(splitForEdit(pinned, "u1", "  Summarize the errors in app.log ")?.userMessage.pin).toEqual(pin);
+    const changed = splitForEdit(pinned, "u1", "Summarize the warnings in app.log");
+    expect(changed?.userMessage).toEqual({ id: "u1", role: "user", text: "Summarize the warnings in app.log", createdAt: 1_000 });
+    expect(splitForEdit(conversation, "u2", "Q2")?.userMessage).not.toHaveProperty("pin");
+  });
+
   it("returns null for unknown ids, assistant ids or blank text", () => {
     expect(splitForEdit(conversation, "missing", "text")).toBeNull();
     expect(splitForEdit(conversation, "a1", "text")).toBeNull();

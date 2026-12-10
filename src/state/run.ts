@@ -26,9 +26,11 @@ import {
   finalizeMetrics,
   reasoningTextOf,
 } from "./activity";
+import { buildMessageEvidence, type EvidenceContext } from "./evidence";
 import type {
   ActivityStep,
   ChatErrorCode,
+  MessageEvidence,
   MessageMetrics,
   ModelBackendTab,
   RequestLogEntry,
@@ -85,6 +87,11 @@ export type RunOptions = {
   contextTokens?: number;
   /** Earlier user/assistant pairs left out of the history. > 0 adds a "history-trimmed" notice. */
   droppedHistoryPairs?: number;
+  /**
+   * For the reply's evidence (src/state/evidence.ts): the user's message (which files it asks about)
+   * and the run's "keep full rounds" setting (which masking was routine).
+   */
+  evidenceContext?: EvidenceContext;
 };
 
 /** One request in the run log. `id` links {@link instrumentAdapter} callbacks; it is dropped from MessageMetrics. */
@@ -111,6 +118,7 @@ export type RunState = {
   readonly backend: ModelBackendTab;
   readonly contextTokens?: number;
   readonly droppedHistoryPairs?: number;
+  readonly evidenceContext?: EvidenceContext;
 
   /** Harness turn in progress (0 before the first turn_start). */
   readonly turn: number;
@@ -216,6 +224,7 @@ export function createRun(opts: RunOptions): RunState {
     backend: opts.backend,
     ...(opts.contextTokens !== undefined && opts.contextTokens > 0 ? { contextTokens: opts.contextTokens } : {}),
     ...(pairs > 0 ? { droppedHistoryPairs: pairs } : {}),
+    ...(opts.evidenceContext ? { evidenceContext: opts.evidenceContext } : {}),
     turn: 0,
     answerText: "",
     attemptText: "",
@@ -846,6 +855,8 @@ export type RunFinal = {
   errorParams?: Record<string, string | number>;
   toolSteps?: ToolStepRecord[];
   citations?: CitationReport;
+  /** What the reply was based on (only when the harness returned a result and the run had files). */
+  evidence?: MessageEvidence;
   bypassed?: boolean;
   savingsPercent?: number;
   finalSentTokens?: number;
@@ -888,6 +899,8 @@ function finalSpeeds(speed: RunSpeedTotals): { decodeTps?: number; decodeTpsEsti
  * - Stop: partial text kept, `metrics.stopped`, finishReason "aborted"; no text at all →
  *   errorCode "stopped-before-answer".
  * - Repetition stop: errorCode "repetition", finishReason "repetition", loop trimmed to one copy.
+ * - Evidence: whenever the harness returned a result (a raw run's too) and the run had files,
+ *   `evidence` records what the reply was based on (src/state/evidence.ts); none without a result.
  */
 export function runFinish(state: RunState, outcome: RunOutcome): RunFinal {
   const { result, now } = outcome;
@@ -1014,6 +1027,8 @@ export function runFinish(state: RunState, outcome: RunOutcome): RunFinal {
   const finalSentTokens = result?.finalSentTokens ?? state.lastBudget?.totalSentTokens;
   const rawDocumentsTokens = result?.rawDocumentsTokens ?? state.rawDocumentsTokens;
   const bypassed = result?.bypassed ?? state.bypassed;
+  // Raw (bypass) runs too: their coverage is the truncated start of each file.
+  const evidence = result ? buildMessageEvidence(result, state.evidenceContext) : undefined;
 
   return {
     text,
@@ -1027,6 +1042,7 @@ export function runFinish(state: RunState, outcome: RunOutcome): RunFinal {
     ...(errorParams !== undefined ? { errorParams } : {}),
     ...(toolSteps.length > 0 ? { toolSteps } : {}),
     ...(result ? { citations: result.citations } : {}),
+    ...(evidence ? { evidence } : {}),
     ...(bypassed !== undefined ? { bypassed } : {}),
     ...(savingsPercent !== undefined ? { savingsPercent } : {}),
     ...(finalSentTokens !== undefined ? { finalSentTokens } : {}),

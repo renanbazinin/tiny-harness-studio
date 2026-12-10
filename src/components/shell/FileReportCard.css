@@ -1,0 +1,420 @@
+/*
+ * Instant file report cards of the empty chat (FileReportCard.tsx). Prefix fr-. Logical properties
+ * only; the sparkline's horizontal flip uses var(--dir-sign) (mirrored in right-to-left pages).
+ * Motion ≤ 150 ms (the global reduced-motion rule shortens it).
+ */
+
+.fr-region {
+  inline-size: 100%;
+  max-inline-size: 640px;
+  margin: 0;
+  margin-block-end: 22px;
+}
+
+/* In the demo intro the cards follow the banner. */
+.cv-demo .fr-region {
+  max-inline-size: none;
+  margin-block: 18px 0;
+}
+
+/* No model yet: the cards follow the launcher hero. */
+.fr-after-hero {
+  inline-size: 100%;
+  max-inline-size: 640px;
+  margin-inline: auto;
+  padding-block-end: 32px;
+  padding-inline: 20px;
+}
+
+.fr-after-hero .fr-region {
+  margin-block-end: 0;
+}
+
+.fr-region__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  margin-block-end: 8px;
+  color: var(--cv-ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fr-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fr-list__item {
+  min-inline-size: 0;
+}
+
+.fr-card {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+
+.fr-card__title {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.fr-card__title:focus {
+  outline: none;
+}
+
+.fr-card__title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-lg);
+}
+
+.fr-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-block: 10px;
+  padding-inline: 14px;
+}
+
+.fr-card__toggle {
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+
+.fr-card__toggle:hover {
+  background: var(--surface-2);
+}
+
+.fr-card__icon {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.fr-card__name {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-card__facts {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  color: var(--cv-ink-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+/* The dot ends the fact before it, so a wrapped line never starts with one. */
+.fr-card__fact:not(:last-child)::after {
+  content: "·";
+  padding-inline: 0.4em;
+  color: var(--ink-3);
+}
+
+.fr-card__chevron {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ink-3);
+  transition: transform 150ms var(--ease);
+}
+
+.fr-card__toggle[aria-expanded="true"] .fr-card__chevron {
+  transform: rotate(180deg);
+}
+
+.fr-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 0 12px;
+  padding-inline: 14px;
+}
+
+.fr-card__body[hidden] {
+  display: none;
+}
+
+.fr-card__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.fr-card__gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* Levels */
+
+.fr-levels,
+.fr-cols,
+.fr-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fr-level {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding-block: 2px;
+  padding-inline: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fr-level__name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.fr-level--error {
+  border-color: color-mix(in srgb, var(--rose) 40%, transparent);
+  background: var(--rose-dim);
+  color: var(--ink-1);
+}
+
+.fr-level--warn {
+  border-color: color-mix(in srgb, var(--amber) 36%, transparent);
+  background: var(--amber-dim);
+  color: var(--ink-1);
+}
+
+/* Sparkline */
+
+.fr-spark {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.fr-spark__chart {
+  display: block;
+  inline-size: 100%;
+  block-size: 30px;
+  border-block-end: 1px solid var(--line-strong);
+  transform: scaleX(var(--dir-sign));
+}
+
+.fr-spark__bar {
+  fill: color-mix(in srgb, var(--ink-3) 75%, transparent);
+}
+
+.fr-spark__bar--spike {
+  fill: var(--rose);
+}
+
+.fr-spark__caption {
+  color: var(--cv-ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+/* CSV columns and ranges */
+
+.fr-col {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: 2px;
+  padding-inline: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.fr-col__name {
+  overflow: hidden;
+  color: var(--ink-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-col__type,
+.fr-col--more {
+  color: var(--cv-ink-muted);
+}
+
+.fr-ranges {
+  gap: 4px 14px;
+  font-size: 12.5px;
+}
+
+.fr-range {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.fr-range__name {
+  color: var(--ink-1);
+  font-weight: 500;
+}
+
+/* Findings */
+
+.fr-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  margin-inline: -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.fr-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.fr-finding__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 8px;
+  min-inline-size: 0;
+  padding-block: 6px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: start;
+}
+
+button.fr-finding__main {
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+button.fr-finding__main:hover {
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.fr-finding__icon {
+  display: flex;
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--ink-3);
+}
+
+.fr-finding--warn .fr-finding__icon {
+  color: var(--amber);
+}
+
+.fr-finding__text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The real first line of a repeated log line, two lines at most. */
+.fr-finding__sample {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-block-start: 3px;
+  color: var(--cv-ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.fr-finding__line {
+  flex: none;
+  padding-block-start: 1px;
+  color: var(--cv-ink-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fr-finding__ask {
+  flex: none;
+  min-block-size: 30px;
+  margin-block-start: 1px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+
+@media (max-width: 599.98px) {
+  .fr-after-hero {
+    padding-inline: 14px;
+  }
+
+  .fr-finding {
+    flex-wrap: wrap;
+  }
+
+  .fr-finding__ask {
+    margin-inline-start: 30px;
+  }
+}
+
+/* Forced colours drop fills and backgrounds: draw the bars and the level chips in system colours. */
+@media (forced-colors: active) {
+  .fr-spark__bar {
+    fill: CanvasText;
+  }
+
+  .fr-spark__bar--spike {
+    fill: Highlight;
+  }
+
+  .fr-spark__chart {
+    forced-color-adjust: none;
+  }
+}

@@ -14,11 +14,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import {
   askWithHarness,
+  createDocumentTools,
   IndexedDbDocumentStore,
   ingestDocument,
   planDocuments,
   resolveBudget,
   type AskResult,
+  type ChatMessage,
   type CoverageMap,
   type DocumentMeta,
   type HarnessEvent,
@@ -62,6 +64,7 @@ import {
   deriveConversationTitle,
   getDefaultConversationStore,
   loadActiveConversationId,
+  sanitizeRecipePin,
   saveActiveConversationId,
   slugifyFilename,
   subscribeToConversationStorage,
@@ -69,6 +72,7 @@ import {
   type ConversationStorageChange,
 } from "../state/conversations";
 import { buildHistory, splitForEdit, splitForRegenerate } from "../state/history";
+import { recipeLineRanges, recipeProbeCalls, recipeRun, withoutFirstSearch, type RecipeLines, type RecipeResult } from "../state/recipes";
 import {
   advanceLoadProgress,
   completeLoadProgress,
@@ -98,6 +102,7 @@ import {
   type ModelBackendTab,
   type ModelStatus,
   type OpenAiUiConfig,
+  type RecipePin,
   type StudioToast,
   type ToastCode,
   type UiMode,
@@ -141,7 +146,7 @@ import {
   loadSizeHints,
   looksBinary,
   mergeConfig,
-  mergeQueuedText,
+  mergedQueueEntry,
   modelShortLabelFor,
   nextConversationSummaries,
   normalizeBaseUrl,
@@ -539,6 +544,11 @@ type RunPlan = {
   keep: ChatUiMessage[];
   /** Re-derive the title from the prompt (first message edited). */
   retitle: boolean;
+  /**
+   * The question's recipe step (the pin of its user message): code makes these tool calls as turn 1
+   * when they apply to the chat's files (see `recipeRun`). Ignored by the scripted demo.
+   */
+  pin?: RecipePin;
 };
 
 const LOAD_CANCELLED = new Error("The model load was cancelled or superseded.");
@@ -961,16 +971,24 @@ export function useStudioState() {
     returnTextToDraft(queued.conversationId, queued.text);
   };
 
-  /** Queue `text` for chat `conversationId` until the in-browser model `presetId` is ready. */
-  const enqueuePrompt = (text: string, conversationId: string | null, presetId: string | null): void => {
+  /**
+   * Queue `text` (with its recipe `pin`, if any) for chat `conversationId` until the in-browser model
+   * `presetId` is ready.
+   */
+  const enqueuePrompt = (
+    text: string,
+    conversationId: string | null,
+    presetId: string | null,
+    pin?: RecipePin,
+  ): void => {
     const existing = queueRef.current;
     const waitsFor = presetId ? { presetId } : {};
     if (existing && existing.conversationId === conversationId) {
-      setQueue({ ...existing, text: mergeQueuedText(existing.text, text), ...waitsFor });
+      setQueue(mergedQueueEntry(existing, text, pin, waitsFor));
       return;
     }
     if (existing) returnTextToDraft(existing.conversationId, existing.text);
-    setQueue({ text, conversationId, backend: "webgpu", ...waitsFor });
+    setQueue({ text, conversationId, backend: "webgpu", ...waitsFor, ...(pin ? { pin } : {}) });
   };
 
   /**
@@ -1173,6 +1191,7 @@ export function useStudioState() {
       backend,
       contextTokens,
       droppedHistoryPairs: history.droppedPairs,
+      evidenceContext: { question: plan.prompt, keepFullRounds: cfg.keepFullRounds },
     });
     const initial = runSnapshot(run, startedAt);
     const assistantId = createMessageId("a");
@@ -1295,24 +1314,92 @@ export function useStudioState() {
           (url) => askUrlApproval({ url, reader }, controller.signal, answerUrlApprovalRef, setUrlApproval),
           cfg.toolResultCharacters,
         );
+        const budget = {
+          inlineTokens: cfg.inlineTokens,
+          contextTokens: cfg.contextTokens,
+          reservedTokens: Math.min(cfg.reservedTokens, Math.max(512, cfg.contextTokens - 1024)),
+          toolResultCharacters: cfg.toolResultCharacters,
+        };
+        const messages: ChatMessage[] = [...history.history, { role: "user", text: plan.prompt }];
+        const system = cfg.customSystemPrompt.trim() || undefined;
+        // A recipe question: code makes its first tool calls. Only when they apply to a file this
+        // question sends as a card (or a table): any extra plugin turns the file tools on for every
+        // file, so an inline-only chat gets none, but for totals on a table (which pays for it with
+        // the declarations: see src/state/recipes.ts). Planned with the budget the harness resolves,
+        // model limits included. Each call is priced at what it will take: a read from the real
+        // lines it reads; a search, an overview or totals from their results, got here by running
+        // them with the harness's own file tools (the harness runs them again in turn 1; a large
+        // table's totals are not run here, see recipeProbeCalls, and are priced at most). Sized to
+        // the room the request leaves next to everything else this call sends (the conversation, the
+        // system prompt, the extra tools, web access), so the harness never masks the first step
+        // before the model reads it; a first step that does not fit is not made, and the question
+        // runs as a plain one. The WebLLM adapter sends no tool list with the answer request. Web
+        // access makes no search of its own in turn 1 next to the first step. The scripted demo
+        // answers from its script and gets no pin.
+        let pinned: ReturnType<typeof recipeRun> = null;
+        if (plan.pin && backend !== "demo" && !cfg.bypassHarness) {
+          const pinDocuments = documentIds.flatMap((id) => documentsRef.current.find((d) => d.id === id) ?? []);
+          const pinBudget = resolveBudget(budget, {
+            contextTokens: model.capabilities.contextTokens,
+            maxRequestBytes: model.capabilities.maxRequestBytes,
+          });
+          // The lines the recipe reads, and the results of its other calls. Without them (the file
+          // just deleted, storage failing), a call is priced by a high estimate from the file's size,
+          // which cuts more of the first step than needed.
+          const lines = (
+            await Promise.all(
+              recipeLineRanges(plan.pin, pinDocuments).map((range) =>
+                store.readLines(range.documentId, range.from, range.to).then(
+                  (text): RecipeLines => ({ documentId: range.documentId, from: range.from, text }),
+                  () => null,
+                ),
+              ),
+            )
+          ).flatMap((read) => read ?? []);
+          // A call that failed here is priced by the estimate too: it may not fail in turn 1.
+          const probes = recipeProbeCalls(plan.pin, pinDocuments);
+          const results: RecipeResult[] = [];
+          if (probes.length > 0) {
+            const tools = createDocumentTools({ store, documentIds: pinDocuments.map((d) => d.id), budget: pinBudget });
+            for (const call of probes) {
+              const result = await tools.execute(call.name, call.args, {}, controller.signal).catch(() => null);
+              if (result && typeof result.error !== "string") results.push({ call, result });
+            }
+          }
+          pinned = recipeRun({
+            pin: plan.pin,
+            documents: pinDocuments,
+            budget: pinBudget,
+            maxTurns: cfg.maxTurns,
+            callsPerTurn: cfg.callsPerTurn,
+            lines,
+            results,
+            request: {
+              messages,
+              ...(system ? { system } : {}),
+              extraTools,
+              wholeReads: cfg.wholeDocumentAnalysis !== false && typeof model.generateText === "function",
+              ...(model.capabilities.tokenScale !== undefined ? { tokenScale: model.capabilities.tokenScale } : {}),
+              answerDeclaresTools: backend !== "webgpu",
+              webAccess: webPlugin !== null,
+            },
+          });
+        }
+        const web = webPlugin && pinned ? withoutFirstSearch(webPlugin) : webPlugin;
+        const plugins = [...(web ? [web] : []), ...(pinned ? [pinned.plugin] : [])];
         result = await askWithHarness({
           store,
           model,
           documentIds,
-          messages: [...history.history, { role: "user", text: plan.prompt }],
-          system: cfg.customSystemPrompt.trim() || undefined,
-          budget: {
-            inlineTokens: cfg.inlineTokens,
-            contextTokens: cfg.contextTokens,
-            reservedTokens: Math.min(cfg.reservedTokens, Math.max(512, cfg.contextTokens - 1024)),
-            toolResultCharacters: cfg.toolResultCharacters,
-          },
-          maxTurns: cfg.maxTurns,
+          messages,
+          system,
+          budget,
+          maxTurns: pinned ? pinned.maxTurns : cfg.maxTurns,
           keepFullRounds: cfg.keepFullRounds,
           wholeDocumentAnalysis: cfg.wholeDocumentAnalysis,
           limits: { callsPerTurn: cfg.callsPerTurn },
           extraTools: extraTools.length > 0 ? extraTools : undefined,
-          ...(webPlugin ? { plugins: [webPlugin] } : {}),
+          ...(plugins.length > 0 ? { plugins } : {}),
           bypassHarness: cfg.bypassHarness,
           signal: controller.signal,
           onEvent: (ev) => {
@@ -1374,11 +1461,20 @@ export function useStudioState() {
     return "sent";
   };
 
-  /** Send `text` as a new question in `conversationId` (null = a new chat). */
-  const sendPrompt = (text: string, conversationId: string | null): "sent" | "needs-model" => {
+  /**
+   * Send `text` as a new question in `conversationId` (null = a new chat). A recipe `pin` is stored on
+   * the user message and makes the question's first step.
+   */
+  const sendPrompt = (text: string, conversationId: string | null, pin?: RecipePin): "sent" | "needs-model" => {
     const conv =
       conversationId === null ? null : (conversationsRef.current.find((c) => c.id === conversationId) ?? null);
-    const userMessage: ChatUiMessage = { id: createMessageId("u"), role: "user", text, createdAt: Date.now() };
+    const userMessage: ChatUiMessage = {
+      id: createMessageId("u"),
+      role: "user",
+      text,
+      createdAt: Date.now(),
+      ...(pin ? { pin } : {}),
+    };
     const prior = conv ? conv.messages : [];
     return startRun({
       conversationId: conv ? conv.id : null,
@@ -1386,6 +1482,7 @@ export function useStudioState() {
       prior,
       keep: [...prior, userMessage],
       retitle: false,
+      ...(pin ? { pin } : {}),
     });
   };
 
@@ -1398,7 +1495,12 @@ export function useStudioState() {
     return list.find((c) => c.messages.some((m) => m.id === messageId)) ?? null;
   };
 
-  const handleSend = useStableCallback((promptOverride?: string): SendResult => {
+  /**
+   * Send `promptOverride` (a chip's prompt), else the open chat's draft. `pin` makes code run a
+   * recipe's first step (a recipe chip, or a question about exact lines: see src/state/recipes.ts);
+   * it is kept on the user message, through the send-when-ready queue, Regenerate and Edit.
+   */
+  const handleSend = useStableCallback((promptOverride?: string, pin?: RecipePin): SendResult => {
     const override = typeof promptOverride === "string";
     const conversationId = currentConversationId();
     const key = draftKey(conversationId);
@@ -1406,17 +1508,18 @@ export function useStudioState() {
     const text = raw.trim();
     if (!text) return "empty";
     if (runRef.current) return "busy";
+    const recipePin = sanitizeRecipePin(pin);
     const status = currentModelStatus();
     if (!isModelStatusReady(status)) {
       if (status === "loading") {
-        enqueuePrompt(text, conversationId, loadingPresetIdRef.current);
+        enqueuePrompt(text, conversationId, loadingPresetIdRef.current, recipePin);
         if (!override) setDrafts((prev) => withDraft(prev, key, ""));
         return "queued";
       }
       bumpModelAttention();
       return "needs-model";
     }
-    const result = sendPrompt(text, conversationId);
+    const result = sendPrompt(text, conversationId, recipePin);
     if (result === "sent" && !override) setDrafts((prev) => withDraft(prev, key, ""));
     return result;
   });
@@ -1440,7 +1543,16 @@ export function useStudioState() {
       bumpModelAttention();
       return "needs-model";
     }
-    return startRun({ conversationId: conv.id, prompt: split.prompt, prior: split.prior, keep: split.keep, retitle: false });
+    // A recipe answer runs its first step again.
+    const pin = sanitizeRecipePin(split.userMessage.pin);
+    return startRun({
+      conversationId: conv.id,
+      prompt: split.prompt,
+      prior: split.prior,
+      keep: split.keep,
+      retitle: false,
+      ...(pin ? { pin } : {}),
+    });
   });
 
   /** Replace a question with `newText` and answer it (that message and everything after it are replaced). */
@@ -1454,12 +1566,15 @@ export function useStudioState() {
       bumpModelAttention();
       return "needs-model";
     }
+    // splitForEdit keeps the question's recipe pin only when its text is unchanged.
+    const pin = sanitizeRecipePin(split.userMessage.pin);
     return startRun({
       conversationId: conv.id,
       prompt: split.prompt,
       prior: split.prior,
       keep: split.keep,
       retitle: split.prior.length === 0,
+      ...(pin ? { pin } : {}),
     });
   });
 
@@ -2412,11 +2527,19 @@ export function useStudioState() {
   // -------------------------------------------------------------------------
   // Misc actions
   // -------------------------------------------------------------------------
-  const handleJumpToCitation = useStableCallback((target: { documentName: string; line: number; endLine?: number }): void => {
-    setJumpTarget({ documentName: target.documentName, line: target.line, endLine: target.endLine, nonce: Date.now() });
-    setVizTab("heatmap");
-    setUiMode("nerd");
-  });
+  const handleJumpToCitation = useStableCallback(
+    (target: { documentName: string; line: number; endLine?: number; documentId?: string }): void => {
+      setJumpTarget({
+        ...(target.documentId ? { documentId: target.documentId } : {}),
+        documentName: target.documentName,
+        line: target.line,
+        endLine: target.endLine,
+        nonce: Date.now(),
+      });
+      setVizTab("heatmap");
+      setUiMode("nerd");
+    },
+  );
 
   const addCustomTool = useStableCallback((tool: Omit<CustomToolSpec, "id">): void => {
     const id = `ct-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -2651,7 +2774,9 @@ export function useStudioState() {
       returnTextToDraft(null, queued.text);
       return;
     }
-    if (sendPrompt(queued.text, queued.conversationId) !== "sent") returnTextToDraft(queued.conversationId, queued.text);
+    if (sendPrompt(queued.text, queued.conversationId, queued.pin) !== "sent") {
+      returnTextToDraft(queued.conversationId, queued.text);
+    }
   }, [queuedPrompt, modelReady, backendTab, isRunning]);
 
   // Save changed chats: debounced, or at most every 2 s while a reply streams.
