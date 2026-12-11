@@ -5,7 +5,9 @@
  * out: CSV (UTF-8 and Windows-1255), HTML named .xls (UTF-8 and Windows-1255), Excel 2003 XML,
  * .xlsx and binary .xls (the last two written by LibreOffice). statement.csv (UTF-8 and
  * Windows-1255) is a made-up bank statement with a title, a period, a total row and a note;
- * statement.xlsx is the same sheet saved by LibreOffice.
+ * statement.xlsx is the same sheet saved by LibreOffice. total-formatted-column.xlsx and
+ * total-merged-header.xlsx (LibreOffice) are a table under a header with a blank corner and a
+ * total row, with a formatted empty column or a merged header cell right of it.
  */
 import { aggregateTable, ingestDocument, planDocuments, resolveBudget } from "keyhole-harness/files";
 import { describe, expect, it } from "vitest";
@@ -320,6 +322,73 @@ describe("workbookText", () => {
     const pages = [pageHeader, [], header, ["01/03/26", "Cafe", "4.50"], ["02/03/26", "Books", "48.00"], [], pageHeader, [], header, ["03/03/26", "Fuel", "68.00"], [], pageHeader, [], header, ["05/03/26", "Rent", "1,000.00"]];
     expect(workbookText([sheet(pages)])).toMatchObject({ format: "markdown", tables: 1 });
     expect(await sheetSums(pages, ["count", "sum:Amount"])).toEqual({ count: 4, "sum:Amount": 1120.5 });
+  });
+
+  it("reads a total under a header with a blank corner the same when empty cells stand right of the table", async () => {
+    // As an .xlsx writes a formatted empty cell or a merged header cell ("") right of the table, and a CSV a trailing comma or space.
+    const pad = (rows: string[][], cells: Record<number, string[]>): string[][] => rows.map((row, at) => [...row, ...(cells[at] ?? [])]);
+    const cases: Array<{ rows: string[][]; metric: string; values: Record<string, number>; pads: Array<Record<number, string[]>> }> = [
+      {
+        rows: [["", "", "Amount"], ["North", "retail", "100"], ["South", "online", "150"], ["Total", "all", "250"]],
+        metric: "sum:Amount",
+        values: { count: 2, "sum:Amount": 250 },
+        pads: [{ 0: [""] }, { 3: [""] }, { 1: [""] }, { 0: ["", ""], 1: [""], 2: [""], 3: [""] }, { 0: [" "] }, { 3: ["\u00a0"] }],
+      },
+      {
+        rows: [["", "", "Amount"], ["North", "retail", "100"], ["South", "online", "150"], ["East", "retail", "30"], ["West", "online", "20"], ["Total", "all", "300"]],
+        metric: "sum:Amount",
+        values: { count: 4, "sum:Amount": 300 },
+        pads: [{ 0: [""] }],
+      },
+      // A spacer column first.
+      {
+        rows: [["", "", "", "Amount"], ["", "North", "retail", "100"], ["", "South", "online", "150"], ["", "Total", "all", "250"]],
+        metric: "sum:Amount",
+        values: { count: 2, "sum:Amount": 250 },
+        pads: [{ 0: [""] }],
+      },
+      {
+        rows: [["", "", "סכום"], ["צפון", "קמעונאי", "100"], ["דרום", "מקוון", "150"], ['סה"כ', "הכל", "250"]],
+        metric: "sum:סכום",
+        values: { count: 2, "sum:סכום": 250 },
+        pads: [{ 0: [""] }],
+      },
+      {
+        rows: [["", "", "סכום"], ["צפון", "קמעונאי", "100"], ["דרום", "מקוון", "150"], ["סה״כ", "הכל", "250"]],
+        metric: "sum:סכום",
+        values: { count: 2, "sum:סכום": 250 },
+        pads: [{ 3: [""] }],
+      },
+      // Headers that never had a blank corner to lose: the same either way.
+      {
+        rows: [["Region", "Channel", "Amount"], ["North", "retail", "100"], ["South", "online", "150"], ["Total", "all", "250"]],
+        metric: "sum:Amount",
+        values: { count: 2, "sum:Amount": 250 },
+        pads: [{ 0: [""] }],
+      },
+      {
+        rows: [["", "Channel", "Amount"], ["North", "retail", "100"], ["South", "online", "150"], ["Total", "all", "250"]],
+        metric: "sum:Amount",
+        values: { count: 2, "sum:Amount": 250 },
+        pads: [{ 0: [""] }],
+      },
+      {
+        rows: [["", "Amount"], ["North", "100"], ["South", "150"], ["Total", "250"]],
+        metric: "sum:Amount",
+        values: { count: 2, "sum:Amount": 250 },
+        pads: [{ 0: [""] }],
+      },
+    ];
+    for (const { rows, metric, values, pads } of cases) {
+      const expected = workbookText([sheet(rows)]).text;
+      expect(expected).toMatch(/\n\n(Total|סה"כ|סה״כ) · .*: (250|300)\n$/);
+      expect(await sheetSums(rows, ["count", metric])).toEqual(values);
+      for (const cells of pads) {
+        const padded = pad(rows, cells);
+        expect(workbookText([sheet(padded)]).text, JSON.stringify(padded)).toBe(expected);
+        expect(await sheetSums(padded, ["count", metric]), JSON.stringify(padded)).toEqual(values);
+      }
+    }
   });
 
   it("reads a sheet of one column as one table, its first cell the header", async () => {
@@ -1092,6 +1161,16 @@ describe("xlsxSheets", () => {
     ]);
   });
 
+  it("keeps a total a line under its table when a formatted empty column or a merged header cell stands right of it", async () => {
+    for (const name of ["total-formatted-column.xlsx", "total-merged-header.xlsx"]) {
+      const result = await converted(name);
+      expect(result.format, name).toBe("markdown");
+      expect(result.text, name).toMatch(/\n\nTotal · all · Amount: 250\n$/);
+      const doc = await ingestDocument({ name: "sheet.md", text: result.text, format: "markdown", mimeType: "text/markdown" });
+      expect((await aggregateTable(doc, { metrics: ["count", "sum:Amount"] })).groups[0]?.values, name).toEqual({ count: 2, "sum:Amount": 250 });
+    }
+  });
+
   it("counts dates from 1904 when the workbook says so", async () => {
     const sheets = await xlsxSheets(
       xlsx({ date1904: true, styles, sheets: [{ name: "S", data: '<row r="1"><c r="A1" s="1"><v>0</v></c></row>' }] }),
@@ -1177,6 +1256,17 @@ describe("plain CSV uploads", () => {
     expect(doc.meta).toMatchObject({ name: "statement.csv", format: "markdown" });
     const totals = await aggregateTable(doc, { metrics: ["sum:חובה", "sum:זכות"] });
     expect(totals.groups[0]?.values).toEqual({ "sum:חובה": 5630.5, "sum:זכות": 12500 });
+  });
+
+  it("lays out a total under a header with a blank corner the same with trailing commas", async () => {
+    const plain = ",,Amount\nNorth,retail,100\nSouth,online,150\nTotal,all,250\n";
+    const laid = delimitedLayout(plain);
+    expect(laid?.text).toMatch(/\n\nTotal · all · Amount: 250\n$/);
+    expect(await sums(plain, ["count", "sum:Amount"])).toEqual({ count: 2, "sum:Amount": 250 });
+    for (const text of [",,Amount,\nNorth,retail,100\nSouth,online,150\nTotal,all,250\n", ",,Amount\nNorth,retail,100,\nSouth,online,150\nTotal,all,250\n", ",,Amount,\nNorth,retail,100,\nSouth,online,150,\nTotal,all,250,\n"]) {
+      expect(delimitedLayout(text)?.text, text).toBe(laid?.text);
+      expect(await sums(text, ["count", "sum:Amount"]), text).toEqual({ count: 2, "sum:Amount": 250 });
+    }
   });
 
   it("leaves a plain table as it is: the same bytes, or the decoded Hebrew text", async () => {

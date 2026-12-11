@@ -1023,8 +1023,8 @@ export function looksBinary(bytes: Uint8Array): boolean {
 /**
  * What to ingest for an uploaded file, or why it cannot be added. Before the binary check:
  * - a spreadsheet export (`.xlsx`, Excel 2003 XML, an HTML table or delimited text saved as
- *   `.xls`) becomes CSV, or Markdown when the sheet holds text around its tables or several
- *   tables (see src/lib/spreadsheet), under its own name;
+ *   `.xls`) becomes CSV, or Markdown when the sheet holds text around its tables or tables under
+ *   different headers (see src/lib/spreadsheet), under its own name;
  * - an Excel 97–2003 binary workbook is "legacy-excel".
  * Then binary data is "unsupported", and text the harness would garble as UTF-8 (UTF-16 with a
  * byte order mark, Hebrew in Windows-1255) is decoded here. A CSV or TSV that clearly shows a

@@ -96,10 +96,8 @@
  * - Totals that stay rows, so a sum counts them twice: named after their group ("North Total"); of
  *   counts, dashes or durations in words alone ("Total", "3 items"; "1h 30m"); over one row (a
  *   one-item invoice's Subtotal and VAT); next to an email, a link or a number read as a phone
- *   ("+1 250 000.00", a dotted date range); under a subtotal that did not add up; in an .xlsx, a
- *   last total under a header with a blank corner when a formatted empty cell stands right of the
- *   table (the width {@link totalAddsUp} reads counts it). A footer stops at a contact or sign-off
- *   row, and the Subtotal, VAT and Total above it stay rows.
+ *   ("+1 250 000.00", a dotted date range); under a subtotal that did not add up. A footer stops
+ *   at a contact or sign-off row, and the Subtotal, VAT and Total above it stay rows.
  * - Rows read as totals, notes or captions: a last record named with a total word, with only
  *   numbers or an empty cell among its values ("Total Wine", "Groceries", "", "45.00"), in a sheet
  *   laid out for another reason; a long last record of a few words in a table of three columns or
@@ -118,7 +116,8 @@
  *   header, three one-cell captions between a header and its rows, pairs under a caption after an
  *   empty row, labels with no colon and no wider header under them ("Prepared by", "Dana"), and
  *   records after a note and an empty row under a table of words, with no copy of its header, make
- *   a record or a pair a header.
+ *   a record or a pair a header. A first row of one cell in the table's last column (a date or a
+ *   title at the top right) reads as a header with a blank corner.
  * - Untitled sheets: a one-cell row under a table of two columns is a row of it ("Closing
  *   balance"); a header with a colon in every other cell ("From:", "Subject", "To:", "Date") reads
  *   as labels and values; a date alone in column B of a two-column sheet heads the rows of words
@@ -202,6 +201,13 @@ const firstFilled = (row: readonly string[]): string => row.find(Boolean) ?? "";
 function extent(row: readonly string[]): number {
   let width = row.length;
   while (width > 0 && !row[width - 1]) width -= 1;
+  return width;
+}
+
+/** Columns up to the row's last cell that is filled once cleaned (see {@link cleanCell}), as {@link layoutProbe} counts them. */
+function cleanExtent(row: readonly string[]): number {
+  let width = row.length;
+  while (width > 0 && cleanCell(row[width - 1] ?? "") === "") width -= 1;
   return width;
 }
 
@@ -683,7 +689,9 @@ export function totalAddsUp(rows: readonly (readonly string[])[], clear = true):
     total = clean(end);
   }
   if (!mayBeTotal(total)) return false;
-  const width = rows.reduce((w, row) => Math.max(w, row.length), 0);
+  // Up to the last filled cell: an empty cell right of the table (formatted in an .xlsx; a trailing
+  // comma or space in a CSV) makes it no wider.
+  const width = rows.reduce((w, row) => Math.max(w, cleanExtent(row)), 0);
   let header = 0;
   while (header < end && filled(clean(header)) === 0) header += 1;
   while (header < end && isTextRow(clean(header))) {
