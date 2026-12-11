@@ -88,7 +88,7 @@ function sharedStrings(xml: string): string[] {
   return strings;
 }
 
-type FormatKind = "date" | "time" | "datetime" | "percent" | "number";
+export type FormatKind = "date" | "time" | "datetime" | "percent" | "number";
 
 const BUILT_IN_FORMATS: Record<number, FormatKind> = {
   9: "percent",
@@ -184,6 +184,19 @@ export function serialDate(serial: number, kind: "date" | "time" | "datetime", d
   return kind === "datetime" && seconds > 0 ? `${date} ${clock(Math.floor(seconds / 3600))}` : date;
 }
 
+/**
+ * A stored number as text, by what its number format shows: a date, a time or both (see
+ * {@link serialDate}), a percentage ("5%"), or the number (see {@link numberText}). The binary
+ * `.xls` reader writes its numbers with this too.
+ */
+export function numberCell(raw: string, kind: FormatKind, date1904: boolean): string {
+  if (kind === "number") return numberText(raw);
+  const n = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(n)) return raw;
+  if (kind === "percent") return `${numberText(String(n * 100))}%`;
+  return serialDate(n, kind, date1904) ?? numberText(raw);
+}
+
 function cellText(type: string, raw: string, kind: FormatKind, strings: readonly string[], date1904: boolean): string {
   switch (type) {
     case "s":
@@ -196,13 +209,8 @@ function cellText(type: string, raw: string, kind: FormatKind, strings: readonly
       return raw.trim() === "1" ? "TRUE" : raw.trim() === "0" ? "FALSE" : raw;
     case "d":
       return raw.replace(/T00:00:00(?:\.0+)?Z?$/, "").replace("T", " ");
-    default: {
-      if (kind === "number") return numberText(raw);
-      const n = Number(raw);
-      if (raw.trim() === "" || !Number.isFinite(n)) return raw;
-      if (kind === "percent") return `${numberText(String(n * 100))}%`;
-      return serialDate(n, kind, date1904) ?? numberText(raw);
-    }
+    default:
+      return numberCell(raw, kind, date1904);
   }
 }
 

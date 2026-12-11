@@ -1,7 +1,7 @@
 /**
  * Spreadsheet exports, read in the browser at upload time, so the model gets rows rather than
- * Office markup or a refusal. No library and no server: the readers here plus the browser's own
- * `TextDecoder` and `DecompressionStream`.
+ * Office markup or a refusal. No server: the readers here plus the browser's own `TextDecoder` and
+ * `DecompressionStream`, and SheetJS for binary `.xls` only, loaded the first time one is added.
  *
  * | What the file is | How it is recognized | Reader |
  * | --- | --- | --- |
@@ -9,7 +9,7 @@
  * | Excel 2003 XML (any name) | `<?mso-application progid="Excel.Sheet"?>` or the SpreadsheetML namespace | {@link spreadsheetMlSheets} |
  * | HTML saved as `.xls` (bank and broker exports) | `.xls` whose text is HTML; `.htm(l)` only when Excel wrote it | {@link htmlSheet} |
  * | Tab-, comma- or semicolon-separated text saved as `.xls` | `.xls` whose lines share a separator | {@link delimitedSheet} |
- * | Excel 97–2003 binary (`.xls`, OLE) | the OLE signature | none yet: `legacy-excel` |
+ * | Excel 97–2003 (and 5.0/95) binary `.xls` | the OLE signature | {@link biffSheets} (SheetJS); `legacy-excel` when it cannot read the file |
  *
  * Text is decoded from its byte order mark, its declared charset, UTF-8, or Hebrew Windows-1255
  * (see `textDecoding.ts`). Then `workbookText` joins the parts of a sheet under one header into
@@ -25,6 +25,7 @@
 import { normalizeText, removeInvisible, splitLines, wrapLongLines } from "keyhole-harness";
 import { csvSeparator } from "keyhole-harness/files";
 import { decodeText } from "../textDecoding";
+import { biffSheets } from "./biff";
 import { htmlSheet } from "./html";
 import { cleanCell, cutSheet, laidText, layoutProbe, separateTables, toCsv, totalAddsUp, workbookText, writtenBlocks, type Sheet, type WorkbookText } from "./layout";
 import { spreadsheetMlSheets } from "./xml2003";
@@ -33,11 +34,11 @@ import { isZip } from "./zip";
 
 export { workbookText, sheetBlocks, type Sheet, type WorkbookText } from "./layout";
 
-export type SpreadsheetSource = "xlsx" | "spreadsheetml" | "html" | "delimited";
+export type SpreadsheetSource = "xlsx" | "spreadsheetml" | "html" | "delimited" | "biff";
 
 export type SpreadsheetImport =
   | ({ kind: "converted"; source: SpreadsheetSource } & WorkbookText)
-  /** An Excel 97–2003 binary workbook: not readable yet. */
+  /** A binary `.xls` that cannot be read: password-protected, damaged, or no workbook inside. */
   | { kind: "legacy-excel" };
 
 /** Names a binary Excel 97–2003 workbook, an HTML export or a text export may have. */
@@ -244,12 +245,18 @@ const converted = (sheets: readonly Sheet[], source: SpreadsheetSource): Spreads
 
 /**
  * Read a spreadsheet export into CSV or Markdown text (see the module comment). Undefined when the
- * file is not one: the caller adds it as it would any other file. Throws when the file is a
- * workbook that cannot be read (a broken `.xlsx`); a RangeError when it is too large to unpack.
+ * file is not one: the caller adds it as it would any other file. `legacy-excel` for a binary `.xls`
+ * SheetJS cannot read. Throws when the file is a workbook that cannot be read (a broken `.xlsx`), or
+ * when SheetJS cannot be loaded; a RangeError when the file is too large to unpack.
  */
 export async function readSpreadsheet(name: string, bytes: Uint8Array): Promise<SpreadsheetImport | undefined> {
   const extension = extensionOf(name);
-  if (isOle(bytes)) return LEGACY_EXTENSIONS.has(extension) ? { kind: "legacy-excel" } : undefined;
+  if (isOle(bytes)) {
+    // Only under an Excel name: an OLE file is also a .doc, a .msg, a .ppt…
+    if (!LEGACY_EXTENSIONS.has(extension)) return undefined;
+    const sheets = await biffSheets(bytes);
+    return sheets ? converted(sheets, "biff") : { kind: "legacy-excel" };
+  }
   if (isZip(bytes)) {
     if (OOXML_EXTENSIONS.has(extension)) {
       const sheets = await xlsxSheets(bytes);

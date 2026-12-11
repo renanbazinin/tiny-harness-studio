@@ -231,7 +231,7 @@ export type UploadErrorCode =
   | "storage-full"
   /** Not text (binary data such as a PDF, an image or an archive). */
   | "unsupported"
-  /** An Excel 97–2003 binary workbook (`.xls`), which the browser cannot read yet. */
+  /** A binary Excel workbook (`.xls`) that cannot be read: password-protected, damaged, or no workbook inside. */
   | "legacy-excel";
 
 /** Toasts raised by the state layer (the UI may raise its own local ones too). */

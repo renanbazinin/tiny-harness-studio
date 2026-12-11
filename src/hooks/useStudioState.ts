@@ -2033,8 +2033,8 @@ export function useStudioState() {
    * Ingest files into the library and attach them to the current chat (to the chat the draft became
    * when the draft is sent while they are read). Spreadsheet exports are converted to CSV or
    * Markdown first (`uploadIngestInput`). Reports the new ids and, for each file that could not be
-   * added, its name and an `UploadErrorCode` (binary data is "unsupported", an Excel 97–2003
-   * workbook "legacy-excel"). A failed file never stops the others.
+   * added, its name and an `UploadErrorCode` (binary data is "unsupported", a password-protected or
+   * damaged `.xls` "legacy-excel"). A failed file never stops the others.
    */
   const addFiles = useStableCallback(async (files: FileList | File[]): Promise<UploadReport> => {
     const picked = captureAttachTarget();

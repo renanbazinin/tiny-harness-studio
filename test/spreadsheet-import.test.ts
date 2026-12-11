@@ -3,15 +3,25 @@
  * `uploadIngestInput`): the fixtures in test/fixtures/spreadsheets are one broker tax query
  * ("שאילתת מס", 22 rows, made-up companies and numbers) saved in every form a bank or broker hands
  * out: CSV (UTF-8 and Windows-1255), HTML named .xls (UTF-8 and Windows-1255), Excel 2003 XML,
- * .xlsx and binary .xls (the last two written by LibreOffice). statement.csv (UTF-8 and
- * Windows-1255) is a made-up bank statement with a title, a period, a total row and a note;
- * statement.xlsx is the same sheet saved by LibreOffice. total-formatted-column.xlsx and
- * total-merged-header.xlsx (LibreOffice) are a table under a header with a blank corner and a
- * total row, with a formatted empty column or a merged header cell right of it.
+ * .xlsx and binary .xls (the last two written by LibreOffice), and that binary .xls with a password
+ * (tax-biff-password.xls). statement.csv (UTF-8 and Windows-1255) is a made-up bank statement
+ * with a title, a period, a total row and a note; statement.xlsx is the same sheet saved by
+ * LibreOffice. cell-types.xlsx, cell-types-biff.xls and cell-types-1904-biff.xls are one made-up
+ * workbook (LibreOffice 24.2) with a cell of every kind, a hidden sheet and a second sheet; the
+ * last one counts its dates from 1904. sections.xlsx and sections-biff.xls are three made-up cards
+ * (LibreOffice 24.2), each under a merged caption of its own and a copy of the same header row;
+ * statement-biff.xls is statement.xlsx saved again as Excel 97 by LibreOffice.
+ * total-formatted-column.xlsx and total-merged-header.xlsx (LibreOffice) are a table under a
+ * header with a blank corner and a total row, with a formatted empty column or a merged header
+ * cell right of it.
+ * total-formatted-column-biff.xls and total-merged-header-biff.xls are those two sheets saved
+ * again as Excel 97 by LibreOffice.
  */
 import { aggregateTable, ingestDocument, planDocuments, resolveBudget } from "keyhole-harness/files";
 import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
 import { uploadIngestInput } from "../src/hooks/studioLogic";
+import { biffSheets } from "../src/lib/spreadsheet/biff";
 import { htmlSheet } from "../src/lib/spreadsheet/html";
 import { delimitedLayout, delimitedSheet, readSpreadsheet, workbookText, type Sheet } from "../src/lib/spreadsheet";
 import { amountOf, hasLayout, sheetBlocks } from "../src/lib/spreadsheet/layout";
@@ -21,8 +31,12 @@ import { isoDateTime, spreadsheetMlSheets } from "../src/lib/spreadsheet/xml2003
 import { decodeText, decodeUploadText, looksLikeHebrew } from "../src/lib/textDecoding";
 
 /** Node's fs, without Node's types in the project (as test/safe-areas.test.ts does). */
-type Fs = { readFileSync(path: URL): Uint8Array; readFileSync(path: URL, encoding: "utf8"): string };
-const { readFileSync } = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): Fs } }).process.getBuiltinModule("node:fs");
+type Fs = {
+  readFileSync(path: URL): Uint8Array;
+  readFileSync(path: URL, encoding: "utf8"): string;
+  readdirSync(path: URL, options: { encoding: "utf8"; recursive: true }): string[];
+};
+const { readFileSync, readdirSync } = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): Fs } }).process.getBuiltinModule("node:fs");
 
 const FIXTURES = new URL("./fixtures/spreadsheets/", import.meta.url);
 const bytesOf = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURES)));
@@ -129,6 +143,43 @@ function xlsx(options: {
 }
 
 // ---------------------------------------------------------------------------
+// OLE containers for hand-made binary .xls files (SheetJS's own writers)
+// ---------------------------------------------------------------------------
+
+/** An OLE container holding the given streams. */
+function ole(streams: Record<string, Uint8Array>): Uint8Array {
+  const container = XLSX.CFB.utils.cfb_new();
+  for (const [path, content] of Object.entries(streams)) XLSX.CFB.utils.cfb_add(container, path, content);
+  return new Uint8Array(XLSX.CFB.write(container, { type: "array" }));
+}
+
+const latin1 = (text: string): number[] => Array.from(text, (c) => c.charCodeAt(0));
+/** Hebrew letters and spaces in Windows-1255 (א…ת are 0xE0…0xFA). */
+const windows1255 = (text: string): number[] => Array.from(text, (c) => (c === " " ? 0x20 : c.charCodeAt(0) - 0x5d0 + 0xe0));
+
+/**
+ * An Excel 5.0/95 workbook (BIFF5) whose text is Hebrew in Windows-1255. SheetJS writes BIFF5 text
+ * as ASCII and its code page as 1252, so ASCII placeholders of the same length are swapped for the
+ * Windows-1255 bytes, and the CODEPAGE record's 1252 for 1255, in its "Book" stream.
+ */
+function hebrewExcel95(): Uint8Array {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["XHEADERX", "Count"], ["XXVALUEXX", 3]]), "XNAMX");
+  const container = XLSX.CFB.read(new Uint8Array(XLSX.write(book, { bookType: "biff5", type: "array" })), { type: "array" });
+  const stream: Uint8Array = XLSX.CFB.find(container, "/Book").content;
+  const swap = (from: readonly number[], to: readonly number[]): void => {
+    const at = stream.findIndex((_, start) => from.every((byte, k) => stream[start + k] === byte));
+    if (at < 0 || from.length !== to.length) throw new Error(`cannot swap ${from.join(" ")} in the Book stream`);
+    stream.set(to, at);
+  };
+  swap(latin1("XHEADERX"), windows1255("שם החברה"));
+  swap(latin1("XXVALUEXX"), windows1255("שלום עולם"));
+  swap(latin1("XNAMX"), windows1255("דוחות"));
+  swap([0x42, 0x00, 0x02, 0x00, 0xe4, 0x04], [0x42, 0x00, 0x02, 0x00, 0xe7, 0x04]); // 0x04E4 = 1252, 0x04E7 = 1255
+  return new Uint8Array(XLSX.CFB.write(container, { type: "array" }));
+}
+
+// ---------------------------------------------------------------------------
 // The fixtures
 // ---------------------------------------------------------------------------
 
@@ -160,9 +211,15 @@ describe("spreadsheet exports (the tax query fixtures)", () => {
     expect(result.text).toBe(TAX_CSV_ISO_DATES);
   });
 
-  it("names a binary Excel 97–2003 workbook, and leaves a plain CSV alone", async () => {
-    expect(await readSpreadsheet("tax-biff.xls", bytesOf("tax-biff.xls"))).toEqual({ kind: "legacy-excel" });
-    expect(await uploadIngestInput("tax-biff.xls", "application/vnd.ms-excel", bytesOf("tax-biff.xls"))).toBe("legacy-excel");
+  it("reads a binary Excel 97–2003 .xls (OLE, BIFF8) as the same CSV, its date cells as ISO dates", async () => {
+    const result = await converted("tax-biff.xls");
+    expect(result).toMatchObject({ source: "biff", format: "csv", sheets: 1, tables: 1 });
+    expect(result.text).toBe(TAX_CSV_ISO_DATES);
+  });
+
+  it("names a binary .xls it cannot read (a password), and leaves other OLE files and a plain CSV alone", async () => {
+    expect(await readSpreadsheet("tax-biff-password.xls", bytesOf("tax-biff-password.xls"))).toEqual({ kind: "legacy-excel" });
+    expect(await uploadIngestInput("tax-biff-password.xls", "application/vnd.ms-excel", bytesOf("tax-biff-password.xls"))).toBe("legacy-excel");
     // The same OLE container under another name (a .doc) is no spreadsheet: binary, as before.
     expect(await readSpreadsheet("letter.doc", bytesOf("tax-biff.xls"))).toBeUndefined();
     expect(await uploadIngestInput("letter.doc", undefined, bytesOf("tax-biff.xls"))).toBe("unsupported");
@@ -186,6 +243,7 @@ describe("spreadsheet exports (the tax query fixtures)", () => {
       ["tax-html-utf8.xls", "application/vnd.ms-excel"],
       ["tax-xml2003.xls", "application/vnd.ms-excel"],
       ["tax.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+      ["tax-biff.xls", "application/vnd.ms-excel"],
     ];
     for (const [name, type] of forms) {
       const input = await uploadIngestInput(name, type, bytesOf(name));
@@ -200,6 +258,116 @@ describe("spreadsheet exports (the tax query fixtures)", () => {
       const plan = planDocuments([doc], budget);
       expect(plan.inline.map((m) => m.name), name).toEqual([name]);
     }
+  });
+});
+
+describe("binary .xls (SheetJS)", () => {
+  /** cell-types-biff.xls: every kind of cell on "Summary", a hidden sheet, then "Second". */
+  const CELL_TYPES = [
+    "## Summary",
+    "",
+    "### Table 1",
+    "",
+    "| Item | Value |",
+    "| --- | --- |",
+    "| Plain number | 1234.5 |",
+    "| Float sum | 0.3 |",
+    "| Percent | 5% |",
+    "| Date | 2026-01-06 |",
+    "| Date and time | 2026-01-06 13:45 |",
+    "| Time | 13:45 |",
+    "| Boolean | TRUE |",
+    "| Error | #DIV/0! |",
+    "| Text formula | abcd |",
+    "| Hebrew | שלום עולם |",
+    "| Large | 123456789012346000 |",
+    "| Currency | 1234.5 |",
+    "| Negative | -42 |",
+    "",
+    "## Second",
+    "",
+    "### Table 2",
+    "",
+    "| Name | Count |",
+    "| --- | --- |",
+    "| alpha | 1 |",
+    "| beta | 2 |",
+    "",
+  ].join("\n");
+
+  it("writes each kind of cell as the .xlsx reader does, and skips the hidden sheet", async () => {
+    const xls = await converted("cell-types-biff.xls");
+    expect(xls).toMatchObject({ source: "biff", format: "markdown", sheets: 2, tables: 2 });
+    expect(xls.text).toBe(CELL_TYPES);
+    // The same workbook saved as .xlsx.
+    expect((await converted("cell-types.xlsx")).text).toBe(CELL_TYPES);
+  });
+
+  it("reads the dates of a workbook that counts them from 1904", async () => {
+    expect((await converted("cell-types-1904-biff.xls")).text).toBe(CELL_TYPES);
+  });
+
+  it("lays a sheet out as the same sheet saved as .xlsx: cards under one header become one CSV table with a Section column", async () => {
+    const SECTIONS = [
+      "Section,Date,Merchant,Amount",
+      "Card ending 1234,2026-03-01,Cafe,4.5",
+      "Card ending 1234,2026-03-02,Books,48",
+      "Card ending 5678,2026-03-03,Fuel,68",
+      "Card ending 9012,2026-03-04,Pharmacy,23.9",
+      "Card ending 9012,2026-03-05,Electronics,1250",
+      "",
+    ].join("\n");
+    expect(await converted("sections-biff.xls")).toEqual({ kind: "converted", source: "biff", format: "csv", sheets: 1, tables: 1, text: SECTIONS });
+    expect(await converted("sections.xlsx")).toEqual({ kind: "converted", source: "xlsx", format: "csv", sheets: 1, tables: 1, text: SECTIONS });
+    // One aggregate_table call reads every card; a Section filter reads one.
+    const input = await uploadIngestInput("sections-biff.xls", "application/vnd.ms-excel", bytesOf("sections-biff.xls"));
+    if (typeof input === "string") throw new Error(input);
+    const doc = await ingestDocument(input);
+    expect(doc.meta.format).toBe("csv");
+    expect((await aggregateTable(doc, aggregate(["count", "sum:Amount"]))).groups[0]?.values).toEqual({ count: 5, "sum:Amount": 1394.4 });
+    expect((await aggregateTable(doc, aggregate(["count", "sum:Amount"], undefined, "Card ending 9012"))).groups[0]?.values).toEqual({ count: 2, "sum:Amount": 1273.9 });
+    // A title, a period, a total row and a note (statement.xlsx saved again as .xls): the same Markdown.
+    const statement = await converted("statement-biff.xls");
+    expect(statement).toMatchObject({ source: "biff", format: "markdown", sheets: 1, tables: 1 });
+    expect(statement.text).toBe((await converted("statement.xlsx")).text);
+  });
+
+  it("keeps a total a line under its table as the same sheet saved as .xlsx does, with a formatted empty column or a merged header cell right of it", async () => {
+    for (const name of ["total-formatted-column", "total-merged-header"]) {
+      const xls = await converted(`${name}-biff.xls`);
+      expect(xls, name).toMatchObject({ source: "biff", format: "markdown", sheets: 1, tables: 1 });
+      expect(xls.text, name).toBe((await converted(`${name}.xlsx`)).text);
+      expect(xls.text, name).toMatch(/\n\nTotal · all · Amount: 250\n$/);
+      const input = await uploadIngestInput(`${name}-biff.xls`, "application/vnd.ms-excel", bytesOf(`${name}-biff.xls`));
+      if (typeof input === "string") throw new Error(`${name}: ${input}`);
+      const doc = await ingestDocument(input);
+      expect((await aggregateTable(doc, aggregate(["count", "sum:Amount"]))).groups[0]?.values, name).toEqual({ count: 2, "sum:Amount": 250 });
+    }
+  });
+
+  it("decodes Excel 5.0/95 text with the workbook's code page (Hebrew in Windows-1255)", async () => {
+    expect(await biffSheets(hebrewExcel95())).toEqual([{ name: "דוחות", rows: [["שם החברה", "Count"], ["שלום עולם", "3"]] }]);
+  });
+
+  it("names a damaged .xls, or an OLE file with no workbook in it, as one it cannot read", async () => {
+    const tax = bytesOf("tax-biff.xls");
+    expect(await readSpreadsheet("cut.xls", tax.slice(0, 4096))).toEqual({ kind: "legacy-excel" });
+    const blanked = tax.slice();
+    blanked.fill(0, 1536, 4000); // the workbook stream's records: SheetJS finds no sheet
+    expect(await readSpreadsheet("blanked.xls", blanked)).toEqual({ kind: "legacy-excel" });
+    expect(await readSpreadsheet("letter.xls", ole({ "/WordDocument": new Uint8Array(600).fill(7) }))).toEqual({ kind: "legacy-excel" });
+  });
+
+  it("loads SheetJS with import() only, so the app's bundle does not carry it", () => {
+    const SRC = new URL("../src/", import.meta.url);
+    const files = readdirSync(SRC, { encoding: "utf8", recursive: true }).filter((file) => /\.tsx?$/.test(file));
+    expect(files).toContain("lib/spreadsheet/biff.ts");
+    for (const file of files) {
+      const source = readFileSync(new URL(file, SRC), "utf8");
+      // `import type … from "xlsx"` is erased; any other static import would bundle SheetJS.
+      expect(source, file).not.toMatch(/^\s*(?:import(?!\s+type\b)|export)\b[^;]*?\bfrom\s*["']xlsx["']|^\s*import\s*["']xlsx["']/m);
+    }
+    expect(readFileSync(new URL("lib/spreadsheet/biff.ts", SRC), "utf8")).toContain('importAppChunk(() => import("xlsx"))');
   });
 });
 

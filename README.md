@@ -14,11 +14,11 @@ A browser-native chat app for small LLMs, built on the [`llm-large-files`](https
 - A **thinking panel** shows reasoning, tool calls and notices step by step while the reply is written, with timing and token metrics. Citations such as `(prod-outage.log L1204)` open a line preview.
 - **Files belong to a chat.** Attach them with **+** (upload, paste text, or the file library) or drop them on the chat. A new chat starts with no files.
 - **Spreadsheets are read in the browser** when you add them, so the model gets rows rather than Office markup. Nothing is uploaded anywhere.
-  - `.xlsx`, Excel 2003 XML, and the HTML tables or tab-separated text that banks and brokers save as `.xls` (UTF-8, UTF-16 or Windows-1255 Hebrew) become a table under the file's own name. Numbers keep their stored value; dates become `2026-01-06`.
+  - `.xlsx`, binary `.xls` (Excel 97–2003), Excel 2003 XML, and the HTML tables or tab-separated text that banks and brokers save as `.xls` (UTF-8, UTF-16 or Windows-1255 Hebrew) become a table under the file's own name. Numbers keep their stored value; dates become `2026-01-06`.
   - The parts of a sheet under the same header (two cards, months split by subtotals, pages) become one table, so one `aggregate_table` call reads every row. When each part has a caption of its own ("Card ending 1234"), a first column, `Section`, says which part a row came from. A sheet of one column (a list of emails) is a table too, unless another sheet holds one.
   - One clean table becomes **CSV**: `aggregate_table` and the file's CSV profile see its real column names. A sheet with titles, notes, totals or tables under different headers becomes **Markdown**: the text stays as lines, each table becomes a Markdown table (`### Table N` when there are several, `## <sheet name>` per sheet), and a total row becomes a line under its table that names its columns, so a sum does not count it twice.
   - A CSV or TSV file that is one table goes in as it is. One that was clearly saved from such a sheet is laid out the same way, so its title isn't read as the header: a title or `label:` rows above the table, a total row at the bottom whose values add up, or tables under headers of their own between empty rows. When in doubt (a headerless file, a last row that only looks like a total, a record after an empty row), it goes in as it is. Excel's `sep=;` first line is taken off; a file that isn't laid out is then written again as plain comma-separated CSV.
-  - Excel 97–2003 binary workbooks can't be read yet: save them as CSV UTF-8 or `.xlsx` and add them again.
+  - Binary `.xls` workbooks are read with [SheetJS](https://sheetjs.com/), which the app loads the first time you add one; Excel 5.0/95 files work too, their text decoded from the workbook's code page. A password-protected or damaged `.xls` can't be read: save it as CSV UTF-8 or `.xlsx` without a password and add it again.
   - Plain CSV and text files in Windows-1255 (older Hebrew exports) are decoded as Hebrew instead of turning into `�`.
 - **Settings** (sidebar footer, or from the model picker): language, model (unload, load the last model at startup), chat (think before answering, custom instructions, web access), data, and an **Advanced** section (file harness, inline threshold, context window, Nerd Mode).
 - **Web access** (Settings → Chat, off by default) gives the model `web_search` and `web_fetch`, straight from the browser with no server of ours:
@@ -102,4 +102,4 @@ VITE_BASE_PATH="/tiny-harness-studio/" npm run build
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Binary `.xls` files are read with [SheetJS Community Edition](https://sheetjs.com/) (Apache-2.0), installed from SheetJS's own CDN (`cdn.sheetjs.com`): the npm registry's `xlsx` stopped at 0.18.5, which has known vulnerabilities.

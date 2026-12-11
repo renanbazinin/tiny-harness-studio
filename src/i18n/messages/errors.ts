@@ -82,7 +82,7 @@ export const errors = defineMessages({
       unreadable: "{name} couldn't be read. Make sure the file still exists and try again.",
       "storage-full": "Not enough browser storage to add {name}. Delete files or models you no longer need.",
       unsupported: "{name} isn't a text file. Add logs, CSV, JSON, Markdown, code or other plain text.",
-      "legacy-excel": "{name} is an Excel 97–2003 workbook, which can't be read yet. Save it as CSV UTF-8 or .xlsx and add it again.",
+      "legacy-excel": "{name} couldn't be read: the Excel workbook may be password-protected or damaged. Save it as CSV UTF-8 or .xlsx without a password and add it again.",
     } satisfies CodeMessages<UploadErrorCode>),
   },
   ru: {
@@ -140,7 +140,7 @@ export const errors = defineMessages({
       unreadable: "Не удалось прочитать файл {name}. Убедитесь, что он ещё существует, и попробуйте снова.",
       "storage-full": "Недостаточно места в хранилище браузера, чтобы добавить {name}. Удалите ненужные файлы или модели.",
       unsupported: "Файл {name} не текстовый. Добавьте логи, CSV, JSON, Markdown, код или другой обычный текст.",
-      "legacy-excel": "Файл {name} — книга Excel 97–2003, такие файлы пока нельзя прочитать. Сохраните его в формате «CSV UTF-8» или .xlsx и добавьте снова.",
+      "legacy-excel": "Не удалось прочитать файл {name}: книга Excel, возможно, защищена паролем или повреждена. Сохраните её в формате «CSV UTF-8» или .xlsx без пароля и добавьте снова.",
     } satisfies CodeMessages<UploadErrorCode>),
   },
   he: {
@@ -197,7 +197,7 @@ export const errors = defineMessages({
       unreadable: "לא ניתן היה לקרוא את הקובץ {name}. כדאי לוודא שהוא עדיין קיים ולנסות שוב.",
       "storage-full": "אין מספיק מקום באחסון בדפדפן כדי להוסיף את {name}. אפשר למחוק קבצים או מודלים שכבר לא בשימוש.",
       unsupported: `הקובץ {name} אינו קובץ טקסט. אפשר להוסיף קובצי לוג, ${RLM}CSV, ${RLM}JSON, ${RLM}Markdown, קוד או טקסט רגיל אחר.`,
-      "legacy-excel": `הקובץ {name} הוא חוברת עבודה של Excel 97–2003, ועדיין אי אפשר לקרוא קבצים כאלה. אפשר לשמור אותו בפורמט CSV UTF-8 או ${LRM}.xlsx ולהוסיף אותו שוב.`,
+      "legacy-excel": `לא ניתן היה לקרוא את הקובץ {name}: ייתכן שחוברת העבודה של Excel מוגנת בסיסמה או פגומה. אפשר לשמור אותה בפורמט CSV UTF-8 או ${LRM}.xlsx בלי סיסמה ולהוסיף אותה שוב.`,
     } satisfies CodeMessages<UploadErrorCode>),
   },
   ar: {
@@ -254,7 +254,7 @@ export const errors = defineMessages({
       unreadable: "تعذّرت قراءة الملف {name}. تأكد من أنه ما زال موجودًا وحاول مجددًا.",
       "storage-full": "لا توجد مساحة كافية في تخزين المتصفح لإضافة {name}. احذف الملفات أو النماذج التي لم تعد تحتاج إليها.",
       unsupported: "الملف {name} ليس ملفًا نصيًا. أضف ملفات سجل أو CSV أو JSON أو Markdown أو شيفرة أو أي نص عادي.",
-      "legacy-excel": `الملف {name} مصنّف Excel 97–2003، ولا يمكن قراءة هذه الملفات بعد. احفظه بتنسيق CSV UTF-8 أو ${LRM}.xlsx ثم أضفه مجددًا.`,
+      "legacy-excel": `تعذّرت قراءة الملف {name}: قد يكون مصنّف Excel محميًا بكلمة مرور أو تالفًا. احفظه بتنسيق CSV UTF-8 أو ${LRM}.xlsx بدون كلمة مرور ثم أضفه مجددًا.`,
     } satisfies CodeMessages<UploadErrorCode>),
   },
 });
