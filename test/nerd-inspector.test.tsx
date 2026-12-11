@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ExecutionTimeline, type ActiveToolCall } from "../src/components/ExecutionTimeline";
 import { LinePreviewModal } from "../src/components/LinePreviewModal";
+import { findPreviewDocument, previewRangeEnd, READ_PREVIEW_LINES } from "../src/components/linePreviewLogic";
 import { Dialog } from "../src/components/ui";
 import type { DocumentStore, HarnessEvent } from "keyhole-harness";
 import { I18nProvider } from "../src/i18n/I18nProvider";
@@ -211,5 +212,19 @@ describe("citation line preview", () => {
 
   it("renders nothing without a target", () => {
     expect(render(<LinePreviewModal target={null} documents={[doc]} store={store} onClose={vi.fn()} onInspectInNerd={vi.fn()} />)).toBe("");
+  });
+
+  it("opens the target's own document when two files share a name, and falls back to the name", () => {
+    const twin = { ...MOCK_DOCUMENTS.salesCsv, id: "twin", name: doc.name };
+    expect(findPreviewDocument([doc, twin], { documentName: doc.name, documentId: "twin", line: 1 })).toBe(twin);
+    expect(findPreviewDocument([doc, twin], { documentName: doc.name, line: 1 })).toBe(doc);
+    expect(findPreviewDocument([doc, twin], { documentName: doc.name, documentId: "gone", line: 1 })).toBe(doc);
+  });
+
+  it("marks a cited range whole and a read range only up to its first lines", () => {
+    expect(previewRangeEnd({ documentName: doc.name, line: 1204, endLine: 1206 })).toBe(1206);
+    expect(previewRangeEnd({ documentName: doc.name, line: 1, endLine: 5_000 })).toBe(5_000);
+    expect(previewRangeEnd({ documentName: doc.name, line: 1, endLine: 5_000, kind: "read" })).toBe(READ_PREVIEW_LINES);
+    expect(previewRangeEnd({ documentName: doc.name, line: 30, endLine: 40, kind: "read" })).toBe(40);
   });
 });

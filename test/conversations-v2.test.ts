@@ -14,8 +14,10 @@ import {
   loadActiveConversationId,
   loadConversations,
   parseConversationStorageEvent,
+  compactConversationForStorage,
   restoreStoredConversation,
   sanitizeDocumentIds,
+  sanitizeRecipePin,
   saveActiveConversationId,
   saveConversations,
   serializeConversation,
@@ -23,7 +25,7 @@ import {
   type ConversationStorageChange,
   type StorageLike,
 } from "../src/state/conversations";
-import type { ActivityStep, ChatUiMessage, Conversation } from "../src/state/types";
+import type { ActivityStep, ChatUiMessage, Conversation, MessageEvidence } from "../src/state/types";
 import type { ToolStepRecord } from "keyhole-harness";
 
 /** In-memory Web Storage. Like browsers it counts key + value characters against a quota. */
@@ -536,6 +538,88 @@ describe("activity-only compaction", () => {
   });
 });
 
+describe("reply evidence", () => {
+  const evidence: MessageEvidence = {
+    v: 1,
+    files: [
+      {
+        id: "sample-prod-outage",
+        name: "prod-outage.log",
+        placement: "card",
+        totalLines: 560,
+        read: [[553, 560]],
+        matched: [[361, 375]],
+        cited: [[367, 368], [560, 560]],
+        seen: 23,
+        calls: 2,
+        named: true,
+      },
+      { id: "sample-tiny-note", name: "tiny-note.txt", placement: "inline", totalLines: 14, read: [[1, 14]], matched: [], cited: [], seen: 14, calls: 0 },
+    ],
+    exact: [{ tool: "aggregate_table", documentId: "sample-prod-outage", rows: 12 }],
+    maskedRounds: 1,
+    outOfSteps: true,
+    maxTurns: 8,
+    toolCalls: 2,
+  };
+
+  it("round-trips through compaction, storage and loading", () => {
+    const conv = chat("ev", 100, { messages: [user("u", "why?"), reply("a", "Because (prod-outage.log L367).", { evidence })] });
+    expect(compactMessageForStorage(conv.messages[1] as ChatUiMessage).evidence).toEqual(evidence);
+    const storage = new MemoryStorage();
+    const store = createConversationStore({ storage });
+    expect(store.save(conv).ok).toBe(true);
+    expect(readStored(storage, "ev").messages[1]?.evidence).toEqual(evidence);
+    expect(store.load("ev")?.messages[1]?.evidence).toEqual(evidence);
+  });
+
+  it("loads old replies without evidence unchanged, and drops malformed evidence", () => {
+    const load = (raw: Record<string, unknown>) =>
+      restoreStoredConversation({ id: "x", title: "", createdAt: 1, updatedAt: 1, messages: [{ id: "a", role: "assistant", text: "t", ...raw }] })
+        ?.messages[0];
+    const old = load({});
+    expect(old).toEqual({ id: "a", role: "assistant", text: "t" });
+    for (const bad of ["junk", 3, null, [], { v: 2, files: [] }, { v: 1, files: [] }, { v: 1, files: [{ name: "no id" }] }]) {
+      const msg = load({ evidence: bad });
+      expect(msg && "evidence" in msg, JSON.stringify(bad)).toBe(false);
+      expect(msg?.text).toBe("t");
+    }
+    // A well-formed subset is kept.
+    const partial = load({
+      evidence: { ...evidence, files: [evidence.files[0], { id: 7 }], exact: [{ tool: "aggregate_table" }], maskedRounds: "x" },
+    });
+    expect(partial?.evidence).toEqual({ ...evidence, files: [evidence.files[0]], exact: [], maskedRounds: 0 });
+  });
+
+  it("caps oversized range lists and file lists on save", () => {
+    const many: Array<[number, number]> = Array.from({ length: 300 }, (_, i): [number, number] => [i * 5 + 1, i * 5 + 2]);
+    const big: MessageEvidence = {
+      ...evidence,
+      files: Array.from({ length: 11 }, (_, i) => ({
+        id: `f${i}`,
+        name: `f${i}.log`,
+        placement: "card" as const,
+        totalLines: 2_000,
+        read: many,
+        matched: many,
+        cited: many,
+        seen: 600,
+        calls: 1,
+      })),
+      exact: [],
+    };
+    const stored = compactMessageForStorage(reply("a", "x", { evidence: big })).evidence;
+    expect(stored?.files).toHaveLength(8);
+    for (const f of stored?.files ?? []) {
+      expect(f.read.length).toBeLessThanOrEqual(40);
+      expect(f.matched.length).toBeLessThanOrEqual(40);
+      expect(f.cited.length).toBeLessThanOrEqual(40);
+      expect(f.seen).toBe(600);
+    }
+    expect(JSON.stringify(stored).length).toBeLessThan(JSON.stringify(big).length / 4);
+  });
+});
+
 describe("interrupted replies", () => {
   const streamingReply = reply("a", "Partial answ", {
     streaming: true,
@@ -967,5 +1051,73 @@ describe("titles and documentIds", () => {
     expect(
       restoreStoredConversation({ id: "r", documentIds: ["x", 5, "x"], messages: [user("u", "q")] })?.documentIds,
     ).toEqual(["x"]);
+  });
+});
+
+describe("recipe pins on user messages", () => {
+  const pinned = (pin: unknown): Conversation =>
+    chat("p", 5, {
+      messages: [{ ...user("p-u", "Summarize the errors in app.log"), pin } as ChatUiMessage, reply("p-a", "Two errors.")],
+    });
+
+  it("survives compaction, a save and a load", () => {
+    const pin = { recipeId: "errors", documentId: "doc-log" };
+    const compacted = compactConversationForStorage(pinned(pin));
+    expect(compacted.messages[0]?.pin).toEqual(pin);
+    const store = createConversationStore({ storage: new MemoryStorage() });
+    store.save(pinned(pin));
+    expect(store.load("p")?.messages[0]?.pin).toEqual(pin);
+    expect(store.load("p")?.messages[1]?.pin).toBeUndefined();
+
+    const lines = { recipeId: "lines", documentId: "doc-log", startLine: 120, endLine: 140 };
+    store.save(pinned(lines));
+    expect(store.load("p")?.messages[0]?.pin).toEqual(lines);
+  });
+
+  it("drops a malformed pin and keeps the message", () => {
+    for (const bad of [null, "errors", ["errors", "doc"], { recipeId: "errors" }, { recipeId: "", documentId: "d" }, { recipeId: "errors", documentId: "  " }, { recipeId: 3, documentId: "d" }]) {
+      const restored = restoreStoredConversation(compactConversationForStorage(pinned(bad)));
+      expect(restored?.messages[0]?.text, JSON.stringify(bad)).toBe("Summarize the errors in app.log");
+      expect(restored?.messages[0] && "pin" in restored.messages[0], JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it("keeps the line range only as positive whole numbers in order", () => {
+    const base = { recipeId: "lines", documentId: "d" };
+    expect(sanitizeRecipePin({ ...base, startLine: 3, endLine: 3 })).toEqual({ ...base, startLine: 3, endLine: 3 });
+    expect(sanitizeRecipePin({ ...base, startLine: 7 })).toEqual({ ...base, startLine: 7 });
+    expect(sanitizeRecipePin({ ...base, startLine: 9, endLine: 4 })).toEqual(base);
+    expect(sanitizeRecipePin({ ...base, endLine: 4 })).toEqual(base);
+    expect(sanitizeRecipePin({ ...base, startLine: 0, endLine: 4 })).toEqual(base);
+    expect(sanitizeRecipePin({ ...base, startLine: 2.5, endLine: "9" })).toEqual(base);
+    expect(sanitizeRecipePin({ ...base, startLine: 2, endLine: -1 })).toEqual({ ...base, startLine: 2 });
+    expect(sanitizeRecipePin({ ...base, startLine: Number.MAX_VALUE })).toEqual(base);
+    const restored = restoreStoredConversation(pinned({ ...base, startLine: 50, endLine: 10 }));
+    expect(restored?.messages[0]?.pin).toEqual(base);
+  });
+
+  it("returns a pin with the fields it checked, also for an object whose fields are inherited", () => {
+    const inherited = sanitizeRecipePin(Object.create({ recipeId: "errors", documentId: "d" }));
+    expect(inherited).toEqual({ recipeId: "errors", documentId: "d" });
+    expect(Object.keys(inherited ?? {}).sort()).toEqual(["documentId", "recipeId"]);
+    class Pin {
+      constructor(readonly documentId: string) {}
+      get recipeId(): string {
+        return "tail";
+      }
+    }
+    expect(sanitizeRecipePin(new Pin("log"))).toEqual({ recipeId: "tail", documentId: "log" });
+    // An inherited line range is not one of the pin's own fields: dropped, the pin kept.
+    expect(sanitizeRecipePin(Object.assign(Object.create({ startLine: 4 }), { recipeId: "lines", documentId: "d" }))).toEqual({
+      recipeId: "lines",
+      documentId: "d",
+    });
+  });
+
+  it("keeps the fields of a pin a newer version stored, and old chats without pins load unchanged", () => {
+    const future = { recipeId: "errors", documentId: "d", args: { query: "OOM" } };
+    expect(restoreStoredConversation(pinned(future))?.messages[0]?.pin).toEqual(future);
+    const legacy = restoreStoredConversation(chat("old", 1));
+    expect(legacy?.messages.every((message) => !("pin" in message))).toBe(true);
   });
 });

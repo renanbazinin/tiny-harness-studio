@@ -3,8 +3,11 @@
  *
  * Layout: conversation sidebar (a 264px column on wide screens, an overlay drawer below 900px) ·
  * header (☰ · model pill · New chat) · message list or empty state (launcher hero | greeting |
- * demo intro) · model bar (non-empty chat without a ready model) · composer · toasts.
+ * demo intro, each with the instant reports of the chat's logs and CSVs) · model bar (non-empty chat
+ * without a ready model) · composer · toasts.
  * Owns the shell's local UI state: drawer, library and paste dialogs, citation preview, toasts.
+ * Provides `useAskQuestion()` (./askQuestion.ts) to everything inside it: a question sent with an
+ * optional recipe pin, as the greeting's chips send theirs.
  *
  * Keyboard: one global listener. Esc stops a reply in this chat only when nothing else
  * handled it, no `[aria-modal="true"]` is open and focus is in the chat column (or on body).
@@ -12,6 +15,7 @@
  * "Skip to message box" link (visible while focused) that also shows the Shift+Esc shortcut.
  */
 import { ArrowDown } from "lucide-react";
+import type { DocumentMeta } from "keyhole-harness";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type JSX } from "react";
 import { getWebLlmPreset, isThinkingModelId } from "../adapters";
 import { LinePreviewModal } from "../components/LinePreviewModal";
@@ -25,6 +29,8 @@ import { Composer } from "../components/shell/Composer";
 import { ConversationSidebar, SidebarDrawer } from "../components/shell/ConversationSidebar";
 import { DropOverlay, useFileDrop, usePreventFileNavigation } from "../components/shell/DropZone";
 import { DemoIntro, EmptyScroller, Greeting, LauncherHero, type ChipView } from "../components/shell/EmptyState";
+import { FileReportList, focusReportControl, useReportListMemory } from "../components/shell/FileReportCard";
+import { findingQuestion } from "../components/shell/fileReportAsk";
 import { Header } from "../components/shell/Header";
 import { LibraryDialog } from "../components/shell/LibraryDialog";
 import {
@@ -45,12 +51,15 @@ import { PasteTextDialog } from "../components/shell/PasteTextDialog";
 import { useRunChangeFocus } from "../components/shell/runChangeFocus";
 import { useStudioToastViews } from "../components/shell/studioToasts";
 import { Toasts, useLocalToasts } from "../components/shell/Toasts";
+import { useFileReports } from "../components/shell/useFileReports";
 import { getTabbable } from "../components/ui";
 import { cx, useIsoLayoutEffect } from "../components/ui/utils";
 import type { StudioState } from "../hooks/useStudioState";
+import type { Finding } from "../state/fileReport";
 import { useI18n } from "../i18n";
 import { isModalOpen } from "../lib/modal";
 import { useMediaQuery, usePointerCoarse } from "../lib/useMediaQuery";
+import { AskQuestionContext, type AskQuestion } from "./askQuestion";
 import "../components/shell/shell.css";
 import "../components/shell/ChatLayout.css";
 
@@ -58,6 +67,9 @@ export type ChatViewProps = { studio: StudioState };
 
 /** Below this width the sidebar becomes an overlay drawer. */
 const NARROW_QUERY = "(max-width: 899.98px)";
+
+/** No files to report on (a chat with messages shows no reports). */
+const NO_DOCUMENTS: readonly DocumentMeta[] = [];
 
 export function ChatView({ studio }: ChatViewProps): JSX.Element {
   const { t, dir, locale } = useI18n();
@@ -117,6 +129,13 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
     userOpened: userOpenedSidebar,
   });
   const columnShown = !narrow && sidebarShown;
+
+  // Instant reports of the chat's logs and CSVs, shown (and computed) only while the chat is empty.
+  // A finding opens the line preview, as a citation does. The launcher, the greeting and the demo
+  // each place the card list: the memory keeps which cards are open and where focus was when one
+  // gives way to another (the model became ready), and the finding that opened the preview.
+  const fileReports = useFileReports(empty ? studio.chatDocuments : NO_DOCUMENTS, studio.storedDocsMap);
+  const reportMemory = useReportListMemory();
 
   usePreventFileNavigation();
 
@@ -221,17 +240,39 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
     [handlePasteDocument, pushToast],
   );
 
-  // A chip sends its prompt at once; while another chat is answering it goes into the draft instead.
-  const pickSuggestion = useCallback(
-    (text: string) => {
-      const result = handleSend(text);
-      if (result === "busy") {
-        // Keep a draft the user already typed.
-        setInputText((prev) => (prev.trim() ? prev : text));
-        focusComposer();
-      }
+  /**
+   * Send a question at once, with a recipe `pin` when code should make its first tool call (a
+   * recipe chip; other parts of the chat screen pin exact lines with `linesPin` through
+   * `useAskQuestion()`, see ./askQuestion.ts). When it cannot go now, the text goes into the draft
+   * instead (without the pin: the user may change it), unless the user already typed one:
+   * - another chat is answering ("busy"): the composer gets focus;
+   * - no model is ready or loading ("needs-model", e.g. a report's "Ask about this" under the
+   *   launcher): focus stays where the model-attention effect below puts it (the launcher's or the
+   *   model bar's main button). The composer's Send then sends the draft like a typed one: it
+   *   starts the last-used model when it is already downloaded, or waits and sends once a model
+   *   starts.
+   */
+  const askQuestion = useCallback<AskQuestion>(
+    (text, pin) => {
+      const result = handleSend(text, pin);
+      if (result !== "busy" && result !== "needs-model") return;
+      setInputText((prev) => (prev.trim() ? prev : text));
+      if (result === "busy") focusComposer();
     },
     [handleSend, setInputText, focusComposer],
+  );
+
+  // A report finding's "Ask about this": a question naming the file and the lines, with a pin so
+  // code reads those lines before the model answers (fileReportAsk.ts).
+  const reportEntries = fileReports.entries;
+  const askAboutFinding = useCallback(
+    (finding: Finding, documentId: string): void => {
+      const entry = reportEntries.find((candidate) => candidate.meta.id === documentId);
+      if (!entry) return;
+      const question = findingQuestion(finding, documentId, entry.meta.name, locale);
+      if (question) askQuestion(question.text, question.pin);
+    },
+    [reportEntries, locale, askQuestion],
   );
 
   // Another chat opened: close its citation preview and put the cursor in the composer (fine pointers).
@@ -313,6 +354,23 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
     else placeLostFocus();
   }, [pickerOpen, placeLostFocus]);
 
+  // The line preview closes with focus lost: what opened it went away meanwhile (the report card's
+  // finding, when the launcher gave way to the greeting while the preview was open). Focus goes to
+  // that finding in the cards shown now, else as placeLostFocus places it. The dialog itself gives
+  // focus back to an opener that is still there.
+  const previewOpen = previewTarget !== null;
+  const previewWasOpen = useRef(previewOpen);
+  useEffect(() => {
+    const closed = previewWasOpen.current && !previewOpen;
+    previewWasOpen.current = previewOpen;
+    if (!closed) return;
+    const opener = reportMemory.opener.current;
+    reportMemory.opener.current = null;
+    if (!focusIsLost() || isModalOpen()) return;
+    if (opener && focusReportControl(mainRef.current, opener)) return;
+    placeLostFocus();
+  }, [previewOpen, reportMemory.opener, placeLostFocus]);
+
   // A reply starts or ends and takes the control that had focus with it: the suggestion chip that
   // sent its prompt (gone with the empty chat), a queued message's Cancel (gone once it is sent), a
   // message's Edit or Regenerate, an error's Retry (disabled meanwhile); "Answering in … · View"
@@ -351,15 +409,32 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
   const namesKey = studio.chatDocuments.map((doc) => doc.name).join("\u0000");
   const knownFileNames = useMemo(() => (namesKey ? namesKey.split("\u0000") : []), [namesKey]);
 
-  // The chip shows exactly the prompt it sends (file names isolated in RTL languages).
+  // The chip shows exactly the prompt it sends (file names isolated in RTL languages), and a recipe
+  // chip sends its pin with it.
   const chipView = (chip: SuggestionChip): ChipView => {
     const prompt = chipPrompt(chip, locale);
-    return { id: chip.id, text: prompt.text, ...(prompt.locale !== locale ? { lang: prompt.locale } : {}) };
+    return {
+      id: chip.id,
+      text: prompt.text,
+      ...(prompt.locale !== locale ? { lang: prompt.locale } : {}),
+      ...(chip.pin ? { pin: chip.pin } : {}),
+    };
   };
 
   const samplesAttached = hasAllSamples(studio.chatDocumentIds);
   const activeTitle =
     studio.conversationSummaries.find((summary) => summary.id === studio.activeConversationId)?.title || t("common.newChat");
+
+  const reports =
+    fileReports.entries.length > 0 ? (
+      <FileReportList
+        entries={fileReports.entries}
+        onJumpToCitation={setPreviewTarget}
+        onAnalyze={fileReports.analyze}
+        onAsk={askAboutFinding}
+        memory={reportMemory}
+      />
+    ) : null;
 
   let body: JSX.Element;
   if (!empty) {
@@ -384,7 +459,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
       <EmptyScroller>
         <DemoIntro
           chips={demoSuggestions(studio.chatDocuments).map(chipView)}
-          onPick={pickSuggestion}
+          onPick={askQuestion}
           onLoadModel={() => openModelPicker("webgpu")}
           switchTo={
             loaded
@@ -402,6 +477,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
           })}
           onLoadSamples={samplesAttached ? undefined : loadSamples}
           samplesBusy={samplesBusy}
+          reports={reports}
         />
       </EmptyScroller>
     );
@@ -414,14 +490,18 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
       multilingual: features.includes("multilingual"),
       code: features.includes("code"),
       documents: studio.chatDocuments,
+      // Files sent as cards (and tables) get recipe chips: code makes their first tool call. Not
+      // with the file harness off: the question then goes to the model as it is, with no tools.
+      plan: studio.config.bypassHarness ? null : studio.livePlan,
     });
     body = (
       <EmptyScroller>
         <Greeting
           modelName={studio.modelShortLabel}
           chips={chips.map(chipView)}
-          onPick={pickSuggestion}
+          onPick={askQuestion}
           onAttach={openFilePicker}
+          reports={reports}
         />
       </EmptyScroller>
     );
@@ -429,6 +509,7 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
     body = (
       <EmptyScroller>
         <LauncherHero studio={studio} heroRef={heroRef} onFocus={onHeroFocus} onBlur={onHeroBlur} />
+        {reports ? <div className="fr-after-hero">{reports}</div> : null}
       </EmptyScroller>
     );
   }
@@ -452,143 +533,145 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
   );
 
   return (
-    <div className={cx("cv-app", columnShown && "cv-app--sidebar")} dir={dir} lang={locale}>
-      <a
-        className="cv-skip"
-        href={`#${composerId}`}
-        onClick={(event) => {
-          event.preventDefault();
-          focusComposer();
-        }}
-      >
-        {t("chat.skipToComposer")}
-        <kbd className="cv-skip__keys" dir="ltr" aria-hidden="true">
-          Shift+Esc
-        </kbd>
-      </a>
+    <AskQuestionContext.Provider value={askQuestion}>
+      <div className={cx("cv-app", columnShown && "cv-app--sidebar")} dir={dir} lang={locale}>
+        <a
+          className="cv-skip"
+          href={`#${composerId}`}
+          onClick={(event) => {
+            event.preventDefault();
+            focusComposer();
+          }}
+        >
+          {t("chat.skipToComposer")}
+          <kbd className="cv-skip__keys" dir="ltr" aria-hidden="true">
+            Shift+Esc
+          </kbd>
+        </a>
 
-      {columnShown ? (
-        <div id={sidebarId} className="cv-sidebar">
-          {sidebar("column")}
-        </div>
-      ) : null}
-
-      <main ref={mainRef} className="cv-main" {...drop.handlers} onFocus={runChange.onFocus} onBlur={runChange.onBlur}>
-        <Header
-          studio={studio}
-          sidebarShown={sidebarShown}
-          sidebarId={sidebarId}
-          showNewChat={showHeaderNewChat({ activeConversationId: studio.activeConversationId, narrow, sidebarShown })}
-          heading={empty ? null : activeTitle}
-          menuButtonRef={menuButtonRef}
-          onToggleSidebar={toggleSidebar}
-          onOpenModelPicker={openPicker}
-          onNewChat={newChat}
-        />
-        <AppUpdateBanner busy={studio.isRunning} onFocusLost={placeLostFocus} />
-
-        <div className="cv-body">
-          {body}
-          <div className="cv-float">
-            <Toasts items={toastItems} onFocusLost={placeLostFocus} />
-            {!empty && !atBottom ? (
-              <div className="cv-float__row">
-                <button type="button" className="cv-jump" onClick={() => listRef.current?.scrollToBottom(true)}>
-                  <ArrowDown size={14} aria-hidden="true" />
-                  <span>{t("chat.jumpToLatest")}</span>
-                </button>
-              </div>
-            ) : null}
+        {columnShown ? (
+          <div id={sidebarId} className="cv-sidebar">
+            {sidebar("column")}
           </div>
-        </div>
+        ) : null}
 
-        <div className="cv-dock">
-          <div className="cv-dock__inner">
-            {empty ? null : (
-              <div className="cv-modelbar">
-                <ModelBar studio={studio} onOpenPicker={openPicker} onFocusLost={placeLostFocus} />
-              </div>
-            )}
-            <Composer
-              studio={studio}
-              inputRef={inputRef}
-              inputId={composerId}
-              place={place}
-              coarsePointer={coarse}
-              onUploadFiles={openFilePicker}
-              onFiles={onFiles}
-              onPasteText={openPaste}
-              onOpenLibrary={openLibrary}
-              onToast={pushToast}
-            />
+        <main ref={mainRef} className="cv-main" {...drop.handlers} onFocus={runChange.onFocus} onBlur={runChange.onBlur}>
+          <Header
+            studio={studio}
+            sidebarShown={sidebarShown}
+            sidebarId={sidebarId}
+            showNewChat={showHeaderNewChat({ activeConversationId: studio.activeConversationId, narrow, sidebarShown })}
+            heading={empty ? null : activeTitle}
+            menuButtonRef={menuButtonRef}
+            onToggleSidebar={toggleSidebar}
+            onOpenModelPicker={openPicker}
+            onNewChat={newChat}
+          />
+          <AppUpdateBanner busy={studio.isRunning} onFocusLost={placeLostFocus} />
+
+          <div className="cv-body">
+            {body}
+            <div className="cv-float">
+              <Toasts items={toastItems} onFocusLost={placeLostFocus} />
+              {!empty && !atBottom ? (
+                <div className="cv-float__row">
+                  <button type="button" className="cv-jump" onClick={() => listRef.current?.scrollToBottom(true)}>
+                    <ArrowDown size={14} aria-hidden="true" />
+                    <span>{t("chat.jumpToLatest")}</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
-        </div>
 
-        {drop.dragging ? <DropOverlay /> : null}
-      </main>
+          <div className="cv-dock">
+            <div className="cv-dock__inner">
+              {empty ? null : (
+                <div className="cv-modelbar">
+                  <ModelBar studio={studio} onOpenPicker={openPicker} onFocusLost={placeLostFocus} />
+                </div>
+              )}
+              <Composer
+                studio={studio}
+                inputRef={inputRef}
+                inputId={composerId}
+                place={place}
+                coarsePointer={coarse}
+                onUploadFiles={openFilePicker}
+                onFiles={onFiles}
+                onPasteText={openPaste}
+                onOpenLibrary={openLibrary}
+                onToast={pushToast}
+              />
+            </div>
+          </div>
 
-      {narrow && drawerOpen ? (
-        <SidebarDrawer id={sidebarId} label={t("sidebar.label")} onClose={closeDrawer}>
-          {sidebar("drawer")}
-        </SidebarDrawer>
-      ) : null}
+          {drop.dragging ? <DropOverlay /> : null}
+        </main>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        hidden
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          const files = Array.from(event.target.files ?? []);
-          // Allow picking the same file again later.
-          event.target.value = "";
-          onFiles(files);
-        }}
-      />
+        {narrow && drawerOpen ? (
+          <SidebarDrawer id={sidebarId} label={t("sidebar.label")} onClose={closeDrawer}>
+            {sidebar("drawer")}
+          </SidebarDrawer>
+        ) : null}
 
-      {libraryOpen ? (
-        <LibraryDialog
-          onClose={() => setLibraryOpen(false)}
-          documents={studio.documents}
-          attachedIds={studio.chatDocumentIds}
-          onAttach={studio.attachDocument}
-          onDetach={studio.detachDocument}
-          onDelete={studio.handleDeleteDocument}
-          onUpload={openFilePicker}
-          onToast={pushToast}
-        />
-      ) : null}
-
-      {pasteOpen ? <PasteTextDialog onClose={() => setPasteOpen(false)} onSubmit={submitPaste} /> : null}
-
-      <LinePreviewModal
-        target={previewTarget}
-        documents={studio.documents}
-        store={studio.store}
-        onClose={() => setPreviewTarget(null)}
-        onInspectInNerd={studio.handleJumpToCitation}
-      />
-
-      {studio.modelPicker !== null ? (
-        <ModelPickerModal
-          studio={studio}
-          initialTab={studio.modelPicker === "openai" ? "server" : "device"}
-          onClose={closeModelPicker}
-        />
-      ) : null}
-
-      {studio.settingsOpen ? (
-        <SettingsModal
-          studio={studio}
-          onClose={() => setSettingsOpen(false)}
-          onOpenModelPicker={() => {
-            setSettingsOpen(false);
-            openModelPicker();
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            // Allow picking the same file again later.
+            event.target.value = "";
+            onFiles(files);
           }}
         />
-      ) : null}
-    </div>
+
+        {libraryOpen ? (
+          <LibraryDialog
+            onClose={() => setLibraryOpen(false)}
+            documents={studio.documents}
+            attachedIds={studio.chatDocumentIds}
+            onAttach={studio.attachDocument}
+            onDetach={studio.detachDocument}
+            onDelete={studio.handleDeleteDocument}
+            onUpload={openFilePicker}
+            onToast={pushToast}
+          />
+        ) : null}
+
+        {pasteOpen ? <PasteTextDialog onClose={() => setPasteOpen(false)} onSubmit={submitPaste} /> : null}
+
+        <LinePreviewModal
+          target={previewTarget}
+          documents={studio.documents}
+          store={studio.store}
+          onClose={() => setPreviewTarget(null)}
+          onInspectInNerd={studio.handleJumpToCitation}
+        />
+
+        {studio.modelPicker !== null ? (
+          <ModelPickerModal
+            studio={studio}
+            initialTab={studio.modelPicker === "openai" ? "server" : "device"}
+            onClose={closeModelPicker}
+          />
+        ) : null}
+
+        {studio.settingsOpen ? (
+          <SettingsModal
+            studio={studio}
+            onClose={() => setSettingsOpen(false)}
+            onOpenModelPicker={() => {
+              setSettingsOpen(false);
+              openModelPicker();
+            }}
+          />
+        ) : null}
+      </div>
+    </AskQuestionContext.Provider>
   );
 }

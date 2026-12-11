@@ -6,8 +6,19 @@
 import { createContext } from "react";
 import type { CitationReport } from "keyhole-harness";
 
-/** A citation chip's target: open the cited lines of a file. */
-export type CitationJumpTarget = { documentName: string; line: number; endLine?: number };
+/**
+ * A citation chip's target: open the cited lines of a file. `documentId`, when the caller knows the
+ * exact file (the basis line's Sources row, an instant report's finding), wins over the name: the
+ * library may hold several files of that name. `kind: "read"` marks lines the reply was shown but
+ * did not cite (marked as read, not as cited).
+ */
+export type CitationJumpTarget = {
+  documentName: string;
+  line: number;
+  endLine?: number;
+  documentId?: string;
+  kind?: "cited" | "read";
+};
 
 export type CitationContextValue = {
   report: CitationReport | undefined;

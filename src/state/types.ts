@@ -310,11 +310,107 @@ export type MessageMetrics = {
   droppedHistoryPairs?: number;
 };
 
+/** A 1-based, inclusive line range `[from, to]` (from ≤ to). */
+export type LineRange = [from: number, to: number];
+
+/**
+ * One attached file in a reply's evidence (see {@link MessageEvidence}). Ranges are sorted,
+ * disjoint and capped (src/state/evidence.ts): after a cap two close ranges may have become one, so
+ * a range can cover a few lines in between that were not shown; `seen` is the exact count.
+ */
+export type EvidenceFile = {
+  /** Document id in the store. */
+  id: string;
+  /** File name as attached (user-chosen: show with automatic direction). */
+  name: string;
+  /** "inline": the whole text was in the prompt; "card": only a short preview, read with tools. */
+  placement: "inline" | "card";
+  totalLines: number;
+  /** Lines the tools showed in full (read_document, overview, an inline file's whole text, a raw run's prefix). */
+  read: LineRange[];
+  /** Lines search results showed. */
+  matched: LineRange[];
+  /** Lines the answer cited that the check found among the lines shown. */
+  cited: LineRange[];
+  /** Distinct lines shown (read or matched), counted before the ranges were capped. */
+  seen: number;
+  /** Tool calls that worked on this file (each successful search, read, overview, table or whole-file pass). */
+  calls: number;
+  /** analyze_whole_document went over the whole file (a summary in parts, not exact). */
+  summarized?: true;
+  /** The answer names the file (its whole name appears in the text, citations included). */
+  named?: true;
+  /** The question names the file (its whole name appears in the user's message). */
+  asked?: true;
+  /**
+   * The question uses a word of the file (its name or its prompt preview), or the answer uses at
+   * least two: a sign the reply was about this file even though neither names it (approximate).
+   */
+  related?: true;
+};
+
+/** A value a tool computed over a file instead of the model estimating it. */
+export type EvidenceExact = {
+  /** "aggregate_table", or "search_document" with group_by (grouped counts). */
+  tool: string;
+  documentId: string;
+  /** aggregate_table: data rows the tool went through. */
+  rows?: number;
+  /** Grouped search: every matching line counted. */
+  matches?: number;
+};
+
+/**
+ * What a reply was based on, recorded at run end from the harness result (zero tokens) and saved
+ * with the message. Built by `buildMessageEvidence`, read through `answerBasis` (src/state/evidence.ts).
+ * Replies from before this field, and runs without attached files, have none.
+ */
+export type MessageEvidence = {
+  v: 1;
+  /** At most 8 files (the ones the reply used come first). */
+  files: EvidenceFile[];
+  exact: EvidenceExact[];
+  /**
+   * Older tool rounds replaced by short stand-ins in the request that wrote the answer. Most of
+   * this is routine (rounds older than the "keep full rounds" setting); see `trimmedToFit`.
+   */
+  maskedRounds: number;
+  /**
+   * The context window ran short before the answer: older results were masked beyond the "keep
+   * full rounds" setting, or shrunk after an overflow (approximate: a silent pre-send shrink is not seen).
+   */
+  trimmedToFit?: true;
+  /** The model was still calling tools when the turn limit made it answer. */
+  outOfSteps: boolean;
+  /** The turn limit, when `outOfSteps`. */
+  maxTurns?: number;
+  /** Tool calls the run made (any tool, failed ones included). */
+  toolCalls: number;
+  /** A raw (bypass) run: each file's `read` is the start of its text sent as is, cut to fit. */
+  raw?: true;
+};
+
+/**
+ * The first step of a question, chosen and run by code instead of the model (a recipe, see
+ * src/state/recipes.ts): which recipe, on which attached file, and for the "lines" recipe the line
+ * range (1-based, inclusive). Stored on the user message, so the send-when-ready queue, Regenerate
+ * and Edit (with the same text) run the same first step. A pin whose recipe or file is unknown, or
+ * whose file is no longer sent as a card, runs as a plain question.
+ */
+export type RecipePin = {
+  recipeId: string;
+  documentId: string;
+  startLine?: number;
+  endLine?: number;
+};
+
 export type ChatUiMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
   createdAt?: number;
+  /** User messages sent from a recipe chip (or with a pinned line range): the code-run first step. */
+  pin?: RecipePin;
   thinking?: string;
   isThinking?: boolean;
   streaming?: boolean;
@@ -322,6 +418,8 @@ export type ChatUiMessage = {
   activity?: ActivityStep[];
   metrics?: MessageMetrics;
   citations?: CitationReport;
+  /** What the reply was based on (files read, exact computations, limits hit). */
+  evidence?: MessageEvidence;
   /** Raw error detail (English). Show `errorCode` translated as the headline when set. */
   error?: string;
   errorCode?: ChatErrorCode;

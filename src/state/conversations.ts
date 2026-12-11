@@ -1,6 +1,7 @@
 import type { ToolStepRecord } from "keyhole-harness";
 import { graphemesOf } from "../lib/graphemes";
 import { finalizeActivity } from "./activity";
+import { sanitizeEvidence } from "./evidence";
 import type {
   ActivityStep,
   ChatErrorCode,
@@ -8,6 +9,7 @@ import type {
   Conversation,
   MessageMetrics,
   NoticeCode,
+  RecipePin,
 } from "./types";
 
 /**
@@ -22,8 +24,9 @@ import type {
  *
  * Compaction: messages with an `activity` timeline persist that timeline only; `thinking` and
  * `toolSteps` are rebuilt from it on load. Stored tool records keep summary, resultChars and durationMs
- * but drop the full result. Nothing here stores user-facing English: an interrupted reply gets
- * `errorCode: "interrupted"` and the UI translates it.
+ * but drop the full result. A reply's `evidence` (what it was based on) is stored capped: at most 8
+ * files with 40 ranges per list (src/state/evidence.ts). Nothing here stores user-facing English: an
+ * interrupted reply gets `errorCode: "interrupted"` and the UI translates it.
  */
 
 /** Legacy v1 key: every chat in one JSON array. Migrated to v2 (then removed) on the first load. */
@@ -252,13 +255,18 @@ function compactActivityStep(step: ActivityStep): ActivityStep {
  * The stored form of one message: live-only `isThinking` dropped, oversized tool args capped, tool
  * results dropped (summary / resultChars / durationMs kept). When the message has an activity
  * timeline, `thinking` and `toolSteps` are dropped as long as the timeline holds the same data (they
- * are rebuilt on load); messages without activity keep them. `streaming: true` is kept so the loader
- * can mark the reply interrupted.
+ * are rebuilt on load); messages without activity keep them. `evidence` is capped again (and dropped
+ * when it is not a usable record). `streaming: true` is kept so the loader can mark the reply
+ * interrupted.
  */
 export function compactMessageForStorage(m: ChatUiMessage): ChatUiMessage {
-  const { streaming, isThinking: _isThinking, thinking, toolSteps, activity, ...rest } = m;
+  const { streaming, isThinking: _isThinking, thinking, toolSteps, activity, evidence, ...rest } = m;
   const out: ChatUiMessage = { ...rest };
   if (streaming === true) out.streaming = true;
+  if (evidence !== undefined) {
+    const capped = sanitizeEvidence(evidence);
+    if (capped) out.evidence = capped;
+  }
   if (activity) {
     out.activity = activity.map(compactActivityStep);
     if (thinking !== undefined && !thinkingFromActivity(activity)) out.thinking = thinking;
@@ -348,6 +356,34 @@ const LEGACY_ERROR_PATTERNS: ReadonlyArray<readonly [RegExp, ChatErrorCode]> = [
   [/ is not loaded yet\. Load it from the model menu first\.?$/, "not-ready"],
   [/^Set the server URL and model name in the model menu/, "not-ready"],
 ];
+
+function isLineNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+}
+
+/**
+ * A message's recipe pin (see `RecipePin`), or undefined when it is not one: a record with a
+ * non-blank `recipeId` and `documentId`. The line range survives only as positive integers with
+ * `startLine <= endLine` (an `endLine` needs a `startLine`); a bad range is dropped and the pin is
+ * kept. Unknown fields are kept as they are, so a pin a newer version stored survives a re-save.
+ * Used when chats are restored and when a pin reaches the state hook from the UI.
+ */
+export function sanitizeRecipePin(value: unknown): RecipePin | undefined {
+  if (!isRecord(value)) return undefined;
+  const { recipeId, documentId } = value;
+  if (!isString(recipeId) || !recipeId.trim() || !isString(documentId) || !documentId.trim()) return undefined;
+  // Built from the fields checked above (an own-property spread alone would drop inherited ones).
+  const pin: UnknownRecord = { ...value, recipeId, documentId };
+  keepIf(pin, "startLine", isLineNumber);
+  keepIf(pin, "endLine", isLineNumber);
+  const start = pin.startLine;
+  const end = pin.endLine;
+  if (end !== undefined && (start === undefined || (start as number) > (end as number))) {
+    delete pin.startLine;
+    delete pin.endLine;
+  }
+  return pin as RecipePin;
+}
 
 function sanitizeParams(value: unknown): Record<string, string | number> | undefined {
   if (!isRecord(value)) return undefined;
@@ -489,6 +525,17 @@ function restoreMessage(raw: unknown, keepStreaming: boolean): ChatUiMessage | n
   keepIf(m, "finalSentTokens", isFiniteNumber);
   keepIf(m, "rawDocumentsTokens", isFiniteNumber);
   keepIf(m, "citations", isRecord);
+  if ("evidence" in m) {
+    // Malformed parts are dropped, the well-formed rest is kept; an unusable record goes entirely.
+    const evidence = sanitizeEvidence(m.evidence);
+    if (evidence) m.evidence = evidence;
+    else delete m.evidence;
+  }
+  if ("pin" in m) {
+    const pin = sanitizeRecipePin(m.pin);
+    if (pin) m.pin = pin;
+    else delete m.pin;
+  }
   if ("errorCode" in m && !isChatErrorCode(m.errorCode)) {
     if (isString(m.errorCode)) m.errorCode = "unknown";
     else delete m.errorCode;

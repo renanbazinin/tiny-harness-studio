@@ -1055,6 +1055,103 @@ describe("run accumulator: purity, repetition stop and log cap", () => {
   });
 });
 
+describe("run accumulator: evidence", () => {
+  const coverage: AskResult["coverage"] = {
+    log: {
+      documentId: "log",
+      name: "app.log",
+      totalLines: 4_812,
+      placement: "card",
+      matchedLines: [[100, 140]],
+      readLines: [[118, 123]],
+      citedLines: [[118, 118]],
+    },
+  };
+  const search = toolRecord({ id: "c1", turn: 1, name: "search_document", args: { document_id: "log", query: "FATAL" } });
+
+  it("records what the reply was based on when the harness returned a result", () => {
+    const s = play([E.turn(T0 + 10, 1, "tools"), E.turn(T0 + 200, 2, "final")]);
+    const result = askResult({
+      text: "The primary failed (app.log L118).",
+      turns: 2,
+      coverage,
+      steps: [search],
+      evidence: [{ tool: "search_document", documentId: "log", lines: [[100, 140]] }],
+    });
+    const done = runFinish(s, { result, aborted: false, now: T0 + 500 });
+    expect(done.evidence).toEqual({
+      v: 1,
+      files: [
+        {
+          id: "log",
+          name: "app.log",
+          placement: "card",
+          totalLines: 4_812,
+          read: [[118, 123]],
+          matched: [[100, 140]],
+          cited: [[118, 118]],
+          seen: 41,
+          calls: 1,
+          named: true,
+        },
+      ],
+      exact: [],
+      maskedRounds: 0,
+      outOfSteps: false,
+      toolCalls: 1,
+    });
+    // A partial result (the model failed after tools ran) keeps its evidence too.
+    const partial = runFinish(s, { result: askResult({ text: "", answered: false, coverage, steps: [search] }), aborted: false, now: T0 + 500 });
+    expect(partial.errorCode).toBe("no-answer");
+    expect(partial.evidence?.files[0]?.name).toBe("app.log");
+  });
+
+  it("uses the run's question and keepFullRounds setting from createRun (which file was asked about, which masking was routine)", () => {
+    const events = [
+      { type: "masking_applied", timestamp: T0 + 150, turn: 2, roundsMasked: 1, tokensFreed: 400, keepFullRounds: 0 },
+    ] as AskResult["events"];
+    const result = askResult({
+      text: "Done.",
+      turns: 2,
+      coverage: { ...coverage, csv: { documentId: "csv", name: "sales.csv", totalLines: 900, placement: "card", matchedLines: [], readLines: [], citedLines: [] } },
+      steps: [search],
+      evidence: [{ tool: "search_document", documentId: "log", lines: [[100, 140]] }],
+      events,
+    });
+    // The user set keepFullRounds 0: masking every round is what they asked for.
+    const routine = play([E.turn(T0 + 10, 1, "tools"), E.turn(T0 + 200, 2, "final")], {
+      evidenceContext: { question: "Compare app.log with sales.csv", keepFullRounds: 0 },
+    });
+    const done = runFinish(routine, { result, aborted: false, now: T0 + 500 }).evidence;
+    expect(done?.files.find((f) => f.id === "csv")).toMatchObject({ asked: true });
+    expect(done?.files.find((f) => f.id === "log")?.asked).toBe(true);
+    expect(done?.trimmedToFit).toBeUndefined();
+    // With the default setting (2), masking with 0 full rounds means the context window ran short.
+    const tight = runFinish(play([E.turn(T0 + 10, 1, "tools"), E.turn(T0 + 200, 2, "final")]), { result, aborted: false, now: T0 + 500 });
+    expect(tight.evidence).toMatchObject({ trimmedToFit: true, maskedRounds: 1 });
+    expect(tight.evidence?.files.find((f) => f.id === "csv")?.asked).toBeUndefined();
+  });
+
+  it("marks a raw (bypass) run", () => {
+    const s = play([E.turn(T0 + 10, 1, "final", 1)]);
+    const raw = askResult({
+      text: "Answer.",
+      bypassed: true,
+      coverage: { log: { ...coverage.log!, readLines: [[1, 300]], matchedLines: [], citedLines: [] } },
+    });
+    expect(runFinish(s, { result: raw, aborted: false, now: T0 + 100 }).evidence).toMatchObject({ raw: true, files: [{ read: [[1, 300]], seen: 300 }] });
+  });
+
+  it("omits evidence on a failure without a result, a stop, and a run without files", () => {
+    const s = play([E.turn(T0 + 10, 1, "final", 1), R.start(1, T0 + 20)]);
+    const failed = runFinish(s, { error: new ModelRequestError("upstream closed", 502), aborted: false, now: T0 + 100 });
+    expect(failed.errorCode).toBeDefined();
+    expect("evidence" in failed).toBe(false);
+    expect("evidence" in runFinish(s, { aborted: true, now: T0 + 100 })).toBe(false);
+    expect("evidence" in runFinish(s, { result: askResult({ text: "Hi!" }), aborted: false, now: T0 + 100 })).toBe(false);
+  });
+});
+
 describe("activity helpers used by the run", () => {
   it("addClosedThinking merges late deltas into the given step and ignores blank text", () => {
     let a = addClosedThinking([], { turn: 1, text: "late ", startedAt: 50, endedAt: 50 });

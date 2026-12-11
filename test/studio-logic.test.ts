@@ -35,6 +35,7 @@ import {
   looksBinary,
   MAX_TOASTS,
   mergeConfig,
+  mergedQueueEntry,
   mergeQueuedText,
   modelShortLabelFor,
   nextConversationSummaries,
@@ -905,6 +906,26 @@ describe("queued prompt", () => {
       text: "hi",
       conversationId: null,
     });
+  });
+
+  it("keeps a recipe chip's pin, also when another question joins it", () => {
+    const pin = { recipeId: "errors", documentId: "log" };
+    const entry = { text: "Summarize the errors", conversationId: "c1", backend: "webgpu" as const, pin };
+    expect(queuedPromptOf(entry)).toEqual({ text: "Summarize the errors", conversationId: "c1", pin });
+    // A question added to the queued one keeps the first pin; a typed question takes the chip's.
+    expect(mergedQueueEntry(entry, "and the last lines?", undefined, { presetId: "m" })).toEqual({
+      ...entry,
+      text: "Summarize the errors\n\nand the last lines?",
+      presetId: "m",
+    });
+    const typed = { text: "hello", conversationId: "c1", backend: "webgpu" as const };
+    expect(mergedQueueEntry(typed, "Summarize the errors", pin, {})).toEqual({
+      ...typed,
+      text: "hello\n\nSummarize the errors",
+      pin,
+    });
+    expect(mergedQueueEntry(typed, "more", undefined, {})).toEqual({ ...typed, text: "hello\n\nmore" });
+    expect(mergedQueueEntry(entry, "x", { recipeId: "tail", documentId: "log" }, {}).pin).toEqual(pin);
   });
 
   it("retargets a WebGPU entry to a newer load and keeps it otherwise", () => {

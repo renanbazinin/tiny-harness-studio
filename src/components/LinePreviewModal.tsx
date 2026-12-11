@@ -2,10 +2,9 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import { Activity } from "lucide-react";
 import type { DocumentMeta, DocumentStore } from "keyhole-harness";
 import { useI18n } from "../i18n/I18nProvider";
+import { findPreviewDocument, previewRangeEnd, type LinePreviewTarget } from "./linePreviewLogic";
 import { isolate } from "./shell/logic";
 import { Dialog } from "./ui";
-
-type LinePreviewTarget = { documentName: string; line: number; endLine?: number };
 
 type LinePreviewModalProps = {
   target: LinePreviewTarget | null;
@@ -24,17 +23,11 @@ type PreviewState =
 const BEFORE = 10;
 const AFTER = 12;
 
-function findDocument(documents: readonly DocumentMeta[], name: string): DocumentMeta | undefined {
-  const lower = name.toLowerCase();
-  return documents.find((d) => {
-    const own = d.name.toLowerCase();
-    return own === lower || own.endsWith(`/${lower}`) || lower.endsWith(`/${own}`);
-  });
-}
-
 /**
  * Citation preview: the cited lines of a file with some context, in a dialog. "Inspect in Nerd
- * Mode" hands the target to the caller (the dialog closes first).
+ * Mode" hands the target to the caller (the dialog closes first). A `kind: "read"` target (a range
+ * the reply was shown, from the basis line's Sources) marks its lines as read, not cited, and loads
+ * at most its first `READ_PREVIEW_LINES` lines (src/components/linePreviewLogic.ts).
  *
  * Focus starts on Close, the primary action of this read-only dialog, and never on "Inspect in Nerd
  * Mode", where Enter would leave the chat view. The lines are a labelled region in the tab order
@@ -49,14 +42,14 @@ export function LinePreviewModal({ target, documents, store, onClose, onInspectI
 
   useEffect(() => {
     if (!target) return;
-    const doc = findDocument(documents, target.documentName);
+    const doc = findPreviewDocument(documents, target);
     if (!doc) {
       setPreview({ status: "missing", for: target });
       return;
     }
     let cancelled = false;
     const start = Math.max(1, target.line - BEFORE);
-    const end = Math.max(start, Math.min(doc.lines, (target.endLine ?? target.line) + AFTER));
+    const end = Math.max(start, Math.min(doc.lines, previewRangeEnd(target) + AFTER));
     store
       .readLines(doc.id, start, end)
       .then((lines) => {
@@ -78,6 +71,8 @@ export function LinePreviewModal({ target, documents, store, onClose, onInspectI
   if (!target) return null;
 
   const endTarget = Math.max(target.endLine ?? target.line, target.line);
+  const markEnd = previewRangeEnd(target);
+  const markClass = target.kind === "read" ? " is-read" : " is-cited";
   const rangeText =
     endTarget !== target.line
       ? t("nerd.heatmap.range", { from: String(target.line), to: String(endTarget) })
@@ -125,9 +120,9 @@ export function LinePreviewModal({ target, documents, store, onClose, onInspectI
         {preview.status === "ready" ? (
           preview.lines.map((lineText, idx) => {
             const ln = preview.start + idx;
-            const cited = ln >= target.line && ln <= endTarget;
+            const marked = ln >= target.line && ln <= markEnd;
             return (
-              <div key={ln} className={`nerd-line${cited ? " is-cited" : ""}`}>
+              <div key={ln} className={`nerd-line${marked ? markClass : ""}`}>
                 <span className="nerd-line__no">{ln}</span>
                 <span className="nerd-line__text" dir="auto">
                   {lineText || " "}

@@ -171,6 +171,183 @@
   flex-shrink: 0;
 }
 
+/* ---------------------------------------------------------------- Basis line and Sources (AnswerBasis) */
+
+.msg-basis {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--msg-quiet, #8a93a2);
+}
+
+.msg-basis__line,
+.msg-basis__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin-block: 0;
+  margin-inline: 0;
+}
+
+.msg-basis__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.msg-basis__item > svg {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.msg-basis__item--ok {
+  color: var(--emerald);
+}
+
+.msg-basis__item--warn {
+  color: var(--amber);
+}
+
+.msg-basis__file-name {
+  overflow-wrap: anywhere;
+}
+
+.msg-basis__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-block-size: 24px;
+  padding-block: 0;
+  padding-inline: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--msg-quiet, #8a93a2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.msg-basis__toggle:hover {
+  background: var(--surface-3);
+  color: var(--ink-1);
+}
+
+.msg-basis__chevron {
+  transition: transform 150ms var(--ease);
+}
+
+.msg-basis__toggle[aria-expanded="true"] .msg-basis__chevron {
+  transform: rotate(180deg);
+}
+
+.msg-basis__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 8px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+
+.msg-basis__sources {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block: 0;
+  margin-inline: 0;
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.msg-basis__source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.msg-basis__source-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: var(--ink-2);
+}
+
+.msg-basis__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.msg-basis__row-label,
+.msg-basis__muted {
+  color: var(--msg-quiet, #8a93a2);
+}
+
+.msg-basis__ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.msg-basis__range {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  padding-block: 0;
+  padding-inline: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+button.msg-basis__range {
+  cursor: pointer;
+}
+
+button.msg-basis__range:hover {
+  background: var(--surface-3);
+  color: var(--ink-1);
+}
+
+.msg-basis__range--cited {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--emerald);
+}
+
+.msg-basis__note {
+  margin-block: 0;
+  margin-inline: 0;
+  color: var(--msg-quiet, #8a93a2);
+}
+
+@media (pointer: coarse) {
+  .msg-basis__toggle,
+  .msg-basis__range {
+    min-block-size: 36px;
+  }
+
+  .msg-basis__range {
+    padding-inline: 10px;
+  }
+}
+
 /* ---------------------------------------------------------------- Buttons (text + icon) */
 
 .msg-btn {
@@ -522,7 +699,7 @@
 /* ---------------------------------------------------------------- Arabic */
 
 /* More room for tall letters and diacritics in the UI text around a message. */
-.msg-item:lang(ar) :is(.msg-meta-line, .msg-note, .msg-callout, .msg-empty, .msg-waiting, .msg-editor__note, .msg-editor__hint, .msg-btn, .msg-tag) {
+.msg-item:lang(ar) :is(.msg-meta-line, .msg-note, .msg-basis, .msg-callout, .msg-empty, .msg-waiting, .msg-editor__note, .msg-editor__hint, .msg-btn, .msg-tag) {
   line-height: 1.75;
 }
 
@@ -531,7 +708,8 @@
 @media (prefers-reduced-motion: reduce) {
   .msg-actions,
   .msg-btn,
-  .msg-editor {
+  .msg-editor,
+  .msg-basis__chevron {
     transition: none;
   }
 

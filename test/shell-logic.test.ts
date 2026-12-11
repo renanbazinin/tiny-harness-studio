@@ -34,6 +34,7 @@ import {
   pastedFileName,
   queuedModelName,
   quickStartPresetId,
+  recipeChips,
   removePastedText,
   runPlace,
   SAMPLE_DOCUMENT_IDS,
@@ -330,6 +331,69 @@ describe("suggestionChips", () => {
   });
 });
 
+describe("recipe chips", () => {
+  const plain = { thinking: false, multilingual: false, code: false, documents: [] as Doc[] };
+  const cards = (...docs: Doc[]) => ({ inline: [], searchable: docs.map((doc) => ({ id: doc.id })) });
+
+  it("gives a log sent as a card its error and tail recipes, with stable ids and pins", () => {
+    const log = userDoc("app", "log", "app-2026-12-09.log");
+    const chips = suggestionChips({ ...plain, documents: [log], plan: cards(log) });
+    expect(ids(chips)).toEqual(["recipe:errors:app", "recipe:tail:app", "general:chat.suggest.general.rainbow", "general:chat.suggest.general.trip"]);
+    expect(chips[0]).toEqual({
+      id: "recipe:errors:app",
+      key: "chat.recipe.errors",
+      vars: { file: "app-2026-12-09.log" },
+      pin: { recipeId: "errors", documentId: "app" },
+    });
+    expect(chips[1]).toMatchObject({ key: "chat.recipe.tail", pin: { recipeId: "tail", documentId: "app" } });
+    // The same input gives the same chips.
+    expect(suggestionChips({ ...plain, documents: [log], plan: cards(log) })).toEqual(chips);
+  });
+
+  it("gives a table totals (inline too), a text card its outline, and other files their starters", () => {
+    const table = userDoc("t", "csv", "bank.csv");
+    const notes = userDoc("n", "markdown", "notes.md");
+    const data = userDoc("j", "json", "data.json");
+    const small = userDoc("s", "log", "small.log");
+    const chips = suggestionChips({
+      ...plain,
+      documents: [table, notes, data, small],
+      plan: { inline: [{ id: "t" }, { id: "s" }], searchable: [{ id: "n" }, { id: "j" }] },
+    });
+    expect(ids(chips)).toEqual(["recipe:totals:t", "recipe:outline:n", "file:j", "file:s"]);
+    expect(chips.map((chip) => chip.pin?.recipeId)).toEqual(["totals", "outline", undefined, undefined]);
+  });
+
+  it("shows every file's first chip before a second recipe, and keeps room for the model chips", () => {
+    const one = userDoc("a", "log", "a.log");
+    const two = userDoc("b", "log", "b.log");
+    const chips = suggestionChips({ ...plain, thinking: true, documents: [one, two], plan: cards(one, two) });
+    expect(ids(chips)).toEqual(["recipe:errors:a", "recipe:errors:b", "recipe:tail:a", "puzzle"]);
+  });
+
+  it("leaves the sample files' prompts and the demo's chips as they were", () => {
+    const plan = cards(...samples);
+    const withPlan = suggestionChips({ ...plain, thinking: true, documents: samples, plan });
+    const without = suggestionChips({ ...plain, thinking: true, documents: samples });
+    expect(withPlan).toEqual(without);
+    expect(ids(withPlan)).toEqual(["sample:sample-prod-outage", "sample:sample-sales-2026", "sample:sample-arch-handbook", "puzzle"]);
+    expect(withPlan.every((chip) => chip.pin === undefined)).toBe(true);
+    for (const doc of samples) expect(recipeChips(doc, "card")).toEqual([]);
+    const user = userDoc("u1", "log");
+    expect(ids(demoSuggestions([user, MOCK_DOCUMENTS.outageLog]))).toEqual(["sample:sample-prod-outage", "file:u1"]);
+    expect(demoSuggestions([user]).every((chip) => chip.pin === undefined)).toBe(true);
+  });
+
+  it("gives starters only without a plan, and none for a file the plan does not hold", () => {
+    const log = userDoc("app", "log");
+    expect(ids(suggestionChips({ ...plain, documents: [log] }))[0]).toBe("file:app");
+    expect(ids(suggestionChips({ ...plain, documents: [log], plan: null }))[0]).toBe("file:app");
+    expect(ids(suggestionChips({ ...plain, documents: [log], plan: cards() }))[0]).toBe("file:app");
+    expect(recipeChips(log, undefined)).toEqual([]);
+    expect(recipeChips(log, "inline")).toEqual([]);
+  });
+});
+
 describe("demo suggestions and samples", () => {
   it("lists the attached sample prompts in sample order, then other files", () => {
     const chips = demoSuggestions([userDoc("u1", "csv"), MOCK_DOCUMENTS.tinyNote, MOCK_DOCUMENTS.outageLog]);
@@ -420,6 +484,9 @@ describe("chip translations", () => {
       max: 5,
     }),
     ...demoSuggestions(samples),
+    ...(["log", "csv", "markdown", "code", "text"] as const).flatMap((format) =>
+      recipeChips(userDoc(`r-${format}`, format, `data.${format}`), "card"),
+    ),
   ];
 
   it("translates every chip in every language with no leftover placeholders", () => {
@@ -438,24 +505,31 @@ describe("chip translations", () => {
   it("isolates the file name in right-to-left prompts, so names that start with a digit or bracket keep their order", () => {
     const files = ["2026-03-01.log", "(old) data.csv", "_build.log", "#42 notes.md"];
     for (const name of files) {
-      const [chip] = suggestionChips({
+      const documents = [userDoc("f", "log", name)];
+      const [starter] = suggestionChips({ thinking: false, multilingual: false, code: false, documents });
+      // A recipe chip names its file the same way.
+      const [recipe] = suggestionChips({
         thinking: false,
         multilingual: false,
         code: false,
-        documents: [userDoc("f", "log", name)],
+        documents,
+        plan: { inline: [], searchable: [{ id: "f" }] },
       });
-      expect(chip?.vars?.file).toBe(name);
-      if (!chip) continue;
-      for (const locale of ["he", "ar"] as const) {
-        const prompt = chipPrompt(chip, locale);
-        expect(prompt.locale).toBe(locale);
-        expect(prompt.text, `${locale} ${name}`).toContain(`${FSI}${name}${PDI}`);
-        expect(prompt.text).toBe(createTranslator(locale)(chip.key, { file: `${FSI}${name}${PDI}` }));
-      }
-      for (const locale of ["en", "ru"] as const) {
-        const prompt = chipPrompt(chip, locale);
-        expect(prompt.text, `${locale} ${name}`).toBe(createTranslator(locale)(chip.key, chip.vars));
-        expect(prompt.text).not.toMatch(/[\u2066-\u2069]/);
+      expect(recipe?.key).toBe("chat.recipe.errors");
+      for (const chip of [starter, recipe]) {
+        expect(chip?.vars?.file).toBe(name);
+        if (!chip) continue;
+        for (const locale of ["he", "ar"] as const) {
+          const prompt = chipPrompt(chip, locale);
+          expect(prompt.locale).toBe(locale);
+          expect(prompt.text, `${locale} ${name}`).toContain(`${FSI}${name}${PDI}`);
+          expect(prompt.text).toBe(createTranslator(locale)(chip.key, { file: `${FSI}${name}${PDI}` }));
+        }
+        for (const locale of ["en", "ru"] as const) {
+          const prompt = chipPrompt(chip, locale);
+          expect(prompt.text, `${locale} ${name}`).toBe(createTranslator(locale)(chip.key, chip.vars));
+          expect(prompt.text).not.toMatch(/[\u2066-\u2069]/);
+        }
       }
     }
   });

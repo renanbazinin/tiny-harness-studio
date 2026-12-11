@@ -4,9 +4,11 @@
  * - User: a bubble on the inline-end side (automatic text direction, pre-wrap), with Edit (inline
  *   editor) and Copy under it.
  * - Assistant: no bubble. Thinking panel (when there is activity) → error callout → Markdown body
- *   (caret while streaming) → footer (Copy, Regenerate on the last reply only, View source, details
- *   popover when there is no panel; duration, a model name that differs from the current one,
- *   "✓ 2/2 cited"). Waiting dots before the first token; "No answer text" for an empty finished reply.
+ *   (caret while streaming) → basis line with a collapsed Sources row (AnswerBasis: what the reply
+ *   was based on, for replies that carry evidence) → footer (Copy, Regenerate on the last reply only,
+ *   View source, details popover when there is no panel; duration, a model name that differs from
+ *   the current one, "✓ 2/2 cited"). Waiting dots before the first token; "No answer text" for an
+ *   empty finished reply.
  *
  * `MessageItem` is memoised: pass stable handlers (the hook's are) and a stable `knownFileNames`
  * array so finished rows never re-render while another reply streams. The Markdown body and the
@@ -31,6 +33,7 @@ import { normalizeModelMarkdown } from "../markdown/normalize";
 import { isolate } from "../shell/logic";
 import { IconButton, Popover } from "../ui";
 import { cx, useIsoLayoutEffect } from "../ui/utils";
+import { AnswerBasis } from "./AnswerBasis";
 import { ErrorCallout } from "./ErrorCallout";
 import { InlineEditor, type InlineEditorNotice } from "./InlineEditor";
 import { WaitingIndicator } from "./LiveTimer";
@@ -395,6 +398,11 @@ function AssistantMessage({
       ) : null}
       {error ? <ErrorCallout view={error} onAction={canRegenerate ? regenerate : undefined} busy={busy} announce={announceError} /> : null}
       {body}
+      {!streaming && hasText && message.evidence ? (
+        <ErrorBoundary resetKeys={[message.id, message.evidence]} fallback={() => null}>
+          <AnswerBasis evidence={message.evidence} onJumpToCitation={onJumpToCitation} />
+        </ErrorBoundary>
+      ) : null}
       {!streaming && dropped > 0 ? (
         <p className="msg-note">
           <Info size={13} aria-hidden="true" />

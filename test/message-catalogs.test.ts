@@ -149,6 +149,61 @@ describe("message, thinking and tool wording", () => {
     expect(ar("message.answeredBy", { model: ar("app.model.demo") })).toBe(`الرد من ${ar("app.model.demo")}`);
   });
 
+  it("words the basis line's counts in every language (Russian with the 'noun: number' pattern)", () => {
+    const en = createTranslator("en");
+    const file = "sales-2026.csv";
+    expect(en("message.basis.exactRows", { file, count: 1 })).toBe("Computed exactly over 1 row of sales-2026.csv");
+    expect(en("message.basis.exactRows", { file, count: 1_220 })).toBe("Computed exactly over 1,220 rows of sales-2026.csv");
+    expect(en("message.basis.readFraction", { file: "app.log", count: 46, total: 4_812 })).toBe("Read 46 of 4,812 lines of app.log");
+    expect(en("message.basis.notOpenedMore", { file, count: 2 })).toBe("Answered without looking inside sales-2026.csv and 2 more files");
+    // Russian never agrees a noun with a number here: 1, 21 and 101 read as well as 5.
+    for (const count of [1, 21, 101, 5]) {
+      expect(ru("message.basis.exactRows", { file, count })).toMatch(/^Точный расчёт по строкам файла sales-2026\.csv: \d/u);
+    }
+    expect(ru("message.basis.notOpenedMore", { file, count: 21 })).toBe("Ответ написан без чтения файлов: sales-2026.csv и ещё 21");
+    expect(he("message.basis.exactRows", { file, count: 2 })).toBe("חישוב מדויק על פני שתי שורות בקובץ sales-2026.csv");
+    expect(he("message.basis.notOpenedMore", { file, count: 1 })).toBe("התשובה נכתבה בלי לפתוח את הקובץ sales-2026.csv ועוד קובץ אחד");
+    expect(ar("message.basis.exactRows", { file, count: 1_220 })).toBe("حساب دقيق على 1,220 صفًا من sales-2026.csv");
+    expect(ar("message.basis.exactRows", { file, count: 1_200 })).toBe("حساب دقيق على 1,200 صف من sales-2026.csv");
+    expect(ar("message.basis.exactRows", { file, count: 5 })).toBe("حساب دقيق على 5 صفوف من sales-2026.csv");
+    // The plural form follows the total (by: "total"): 560 → many, 600 → other, 8 → few.
+    expect(ar("message.basis.readFraction", { file: "app.log", count: 46, total: 560 })).toBe("قُرئ 46 من أصل 560 سطرًا في app.log");
+    expect(ar("message.basis.readFraction", { file: "app.log", count: 46, total: 600 })).toBe("قُرئ 46 من أصل 600 سطر في app.log");
+    expect(ar("message.basis.readFraction", { file: "app.log", count: 3, total: 8 })).toBe("قُرئ 3 من أصل 8 أسطر في app.log");
+    // A grouped search can count 0 matches; Arabic has its own zero form.
+    expect(ar("message.basis.exactMatches", { file, count: 0 })).toBe("عدّ دقيق: لا توجد أسطر مطابقة في sales-2026.csv");
+    expect(ar("message.basis.exactRows", { file, count: 0 })).toBe("حساب دقيق من sales-2026.csv: لا توجد صفوف");
+    expect(en("message.basis.exactMatches", { file, count: 0 })).toBe("Counted exactly: 0 matching lines in sales-2026.csv");
+    // A file of unknown length: the count alone, never "of 0 lines".
+    expect(en("message.basis.readCount", { file: "app.log", count: 23 })).toBe("Read 23 lines of app.log");
+    expect(ru("message.basis.readCount", { file: "app.log", count: 21 })).toBe("Прочитано строк файла app.log: 21");
+    expect(ar("message.basis.readCount", { file: "app.log", count: 5 })).toBe("قُرئت 5 أسطر من app.log");
+    // Raw mode: what did not fit.
+    expect(en("message.basis.rawNotSentMore", { file, count: 2 })).toBe("Raw truncation: sales-2026.csv and 2 more files did not fit and were not sent");
+    expect(ru("message.basis.rawNotSentMore", { file, count: 21 })).toBe("Простая обрезка: не поместились и не отправлены файлы: sales-2026.csv и ещё 21");
+    expect(he("message.basis.rawNotSentMore", { file, count: 2 })).toBe("חיתוך גולמי: הקובץ sales-2026.csv ועוד שני קבצים לא נכנסו ולא נשלחו");
+  });
+
+  it("says why results were cut down only as 'the context window ran short' (routine masking shows nothing)", () => {
+    const en = createTranslator("en");
+    expect(en("message.basis.hiddenTitle", { count: 2 })).toBe(
+      "Approximate: the context window ran short, so older results were cut down; 2 earlier tool rounds reached the model only as short summaries",
+    );
+    for (const t of [en, ru, he, ar]) {
+      expect(t("message.basis.hiddenTitleShrunk")).not.toBe(t("message.basis.hiddenTitle", { count: 1 }));
+      expect(t("message.basis.hiddenTitle", { count: 3 })).toMatch(/3/);
+    }
+  });
+
+  it("never calls a partial read a failure: the read line and its note say it is normal", () => {
+    for (const t of [createTranslator("en"), ru, he, ar]) {
+      expect(t("message.basis.readTitle")).not.toBe(t("message.basis.note"));
+      expect(t("message.basis.readFraction", { file: "a.log", count: 1, total: 9 })).not.toBe(t("message.basis.notOpened", { file: "a.log" }));
+    }
+    expect(createTranslator("en")("message.basis.readTitle")).toContain("normal");
+    expect(createTranslator("en")("message.basis.note")).toContain("normal");
+  });
+
   it("has short, distinct status announcements in every language", () => {
     for (const t of [createTranslator("en"), ru, he, ar]) {
       const done = t("message.status.done");

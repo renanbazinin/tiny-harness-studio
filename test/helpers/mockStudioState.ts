@@ -58,6 +58,7 @@ import {
   type ChatUiMessage,
   type Conversation,
   type HarnessUiConfig,
+  type MessageEvidence,
   type ModelBackendTab,
   type OpenAiUiConfig,
   type StudioToast,
@@ -240,6 +241,29 @@ const OUTAGE_CITATIONS: CitationReport = {
   ],
 };
 
+/** What the outage reply was based on: a search of the log (a card), the short note in the prompt. */
+const OUTAGE_EVIDENCE: MessageEvidence = {
+  v: 1,
+  files: [
+    {
+      id: "sample-prod-outage",
+      name: "prod-outage.log",
+      placement: "card",
+      totalLines: 1520,
+      read: [],
+      matched: [[1200, 1214], [1384, 1395]],
+      cited: [[1204, 1204], [1210, 1214], [1384, 1388]],
+      seen: 27,
+      calls: 1,
+      named: true,
+    },
+  ],
+  exact: [],
+  maskedRounds: 0,
+  outOfSteps: false,
+  toolCalls: 1,
+};
+
 const OUTAGE_THOUGHT_1 =
   "The user wants the root cause of the outage. The log is about 12k tokens, so it is not inline. I should search it for ERROR and timeout lines first.";
 const OUTAGE_THOUGHT_2 =
@@ -296,7 +320,7 @@ const OUTAGE_ACTIVITY: ActivityStep[] = [
 export const MOCK_MESSAGES: {
   /** English question about an attached file. */
   readonly userQuestion: ChatUiMessage;
-  /** Reply with reasoning, a tool step, a notice, citations (one unsupported), metrics, a table, inline code. */
+  /** Reply with reasoning, a tool step, a notice, citations (one unsupported), evidence (basis line), metrics, a table, inline code. */
   readonly assistantWithTools: ChatUiMessage;
   /** Hebrew question. */
   readonly hebrewUser: ChatUiMessage;
@@ -338,6 +362,7 @@ export const MOCK_MESSAGES: {
     activity: OUTAGE_ACTIVITY,
     toolSteps: [SEARCH_STEP],
     citations: OUTAGE_CITATIONS,
+    evidence: OUTAGE_EVIDENCE,
     metrics: {
       modelLabel: shortNameOf(QWEN_2B),
       backend: "webgpu",

@@ -11,6 +11,9 @@
  * user gets Russian prompts). `chat.suggest.multilingual` is the extra prompt for a model trained on
  * many languages (see suggestionChips in src/components/shell/logic.ts).
  * `chat.suggest.sample.*` name the sample files literally so the scripted demo recognises them.
+ * `chat.recipe.*` are the prompts of recipe chips (src/state/recipes.ts): code makes the first
+ * tool call on {file} (a grouped error search, the last lines, exact table totals, the outline)
+ * and the model writes the answer from it. Not offered in the scripted demo.
  */
 import { defineMessages } from "./define";
 
@@ -58,6 +61,10 @@ export const chat = defineMessages({
     "chat.suggest.sample.sales": "Total revenue by region and quarter in sales-2026.csv",
     "chat.suggest.sample.handbook": "What are the SLO limits in architecture-handbook.md?",
     "chat.suggest.sample.note": "What does tiny-note.txt say?",
+    "chat.recipe.errors": "Summarize the errors in {file}: what failed, how often, and the likely cause",
+    "chat.recipe.tail": "What happened at the end of {file}?",
+    "chat.recipe.totals": "Show the totals in {file}",
+    "chat.recipe.outline": "Outline {file}: its main sections and what each one covers",
     "chat.toast.region": "Notifications",
     "chat.toast.switch": "Switch",
     "chat.toast.chooseModel": "Choose a model",
@@ -110,6 +117,10 @@ export const chat = defineMessages({
     "chat.suggest.sample.sales": "Посчитай выручку по регионам и кварталам в sales-2026.csv",
     "chat.suggest.sample.handbook": "Какие лимиты SLO указаны в architecture-handbook.md?",
     "chat.suggest.sample.note": "Что написано в tiny-note.txt?",
+    "chat.recipe.errors": "Опиши ошибки в {file}: что сломалось, как часто и в чём вероятная причина",
+    "chat.recipe.tail": "Что произошло в конце файла {file}?",
+    "chat.recipe.totals": "Покажи итоги по таблице {file}",
+    "chat.recipe.outline": "Составь план файла {file}: основные разделы и о чём каждый из них",
     "chat.toast.region": "Уведомления",
     "chat.toast.switch": "Переключиться",
     "chat.toast.chooseModel": "Выбрать модель",
@@ -163,6 +174,10 @@ export const chat = defineMessages({
     "chat.suggest.sample.sales": "סכום ההכנסות לפי אזור ורבעון ב־sales-2026.csv",
     "chat.suggest.sample.handbook": "מהן מגבלות ה־SLO ב־architecture-handbook.md?",
     "chat.suggest.sample.note": "מה כתוב ב־tiny-note.txt?",
+    "chat.recipe.errors": "סיכום השגיאות ב־{file}: מה נכשל, באיזו תדירות ומה הסיבה הסבירה",
+    "chat.recipe.tail": "מה קרה בסוף {file}?",
+    "chat.recipe.totals": "חישוב הסכומים הכוללים ב־{file}",
+    "chat.recipe.outline": "המבנה של {file}: הפרקים העיקריים ובמה עוסק כל אחד מהם",
     "chat.toast.region": "התראות",
     "chat.toast.switch": "מעבר",
     "chat.toast.chooseModel": "בחירת מודל",
@@ -215,6 +230,10 @@ export const chat = defineMessages({
     "chat.suggest.sample.sales": "مجموع الإيرادات حسب المنطقة والربع في sales-2026.csv",
     "chat.suggest.sample.handbook": "ما حدود SLO في architecture-handbook.md؟",
     "chat.suggest.sample.note": "ماذا يقول الملف tiny-note.txt؟",
+    "chat.recipe.errors": "لخّص الأخطاء في {file}: ما الذي فشل، وكم مرة، وما السبب المحتمل",
+    "chat.recipe.tail": "ماذا حدث في نهاية {file}؟",
+    "chat.recipe.totals": "اعرض المجاميع في {file}",
+    "chat.recipe.outline": "اعرض مخطط {file}: الأقسام الرئيسية وموضوع كل قسم",
     "chat.toast.region": "الإشعارات",
     "chat.toast.switch": "تبديل",
     "chat.toast.chooseModel": "اختيار نموذج",

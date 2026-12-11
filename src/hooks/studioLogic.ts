@@ -35,6 +35,7 @@ import {
   type ModelBackendTab,
   type ModelStatus,
   type OpenAiUiConfig,
+  type RecipePin,
   type StudioToast,
   type ToastCode,
   type UploadErrorCode,
@@ -74,6 +75,8 @@ export type QueuedPrompt = {
   conversationId: string | null;
   /** In-browser preset the prompt waits for (the one loading when it was queued), for the chip label. */
   presetId?: string;
+  /** The recipe step the prompt was sent with (a recipe chip): it runs when the prompt is sent. */
+  pin?: RecipePin;
 };
 
 /** Sidebar row of a chat. The list keeps its identity while a reply streams. */
@@ -656,8 +659,8 @@ export function mergeQueuedText(queued: string, text: string): string {
 export type QueueEntry = QueuedPrompt & { backend: ModelBackendTab };
 
 /**
- * The public `queuedPrompt` of a queue entry: text, chat and the preset it waits for (`presetId`
- * only when set). Null for no entry.
+ * The public `queuedPrompt` of a queue entry: text, chat, the preset it waits for and its recipe
+ * pin (`presetId` and `pin` only when set). Null for no entry.
  */
 export function queuedPromptOf(entry: QueueEntry | null): QueuedPrompt | null {
   if (!entry) return null;
@@ -665,7 +668,25 @@ export function queuedPromptOf(entry: QueueEntry | null): QueuedPrompt | null {
     text: entry.text,
     conversationId: entry.conversationId,
     ...(entry.presetId ? { presetId: entry.presetId } : {}),
+    ...(entry.pin ? { pin: entry.pin } : {}),
   };
+}
+
+/**
+ * The queue entry after `text` (sent with `pin`, if any) is queued for the chat that `existing`
+ * already waits in: the texts merged (see {@link mergeQueuedText}), and the first pin kept, so a
+ * recipe chip's step still runs when a question is added to it, and a question added to a typed one
+ * brings its own step. `waitsFor` names the preset when a load is running.
+ */
+export function mergedQueueEntry(
+  existing: QueueEntry,
+  text: string,
+  pin: RecipePin | undefined,
+  waitsFor: { presetId?: string },
+): QueueEntry {
+  const keptPin = existing.pin ?? pin;
+  const { pin: _old, ...rest } = existing;
+  return { ...rest, text: mergeQueuedText(existing.text, text), ...waitsFor, ...(keptPin ? { pin: keptPin } : {}) };
 }
 
 /**
