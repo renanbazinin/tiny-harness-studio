@@ -139,7 +139,6 @@ import {
   LOAD_GUARD_STORAGE_KEY,
   loadErrorAfterDownload,
   loadSizeHints,
-  looksBinary,
   mergeConfig,
   mergeQueuedText,
   modelShortLabelFor,
@@ -173,6 +172,7 @@ import {
   toastTone,
   UploadError,
   uploadErrorCode,
+  uploadIngestInput,
   upsertConversation,
   validateOpenAiConnect,
   withDocumentDetached,
@@ -2031,9 +2031,10 @@ export function useStudioState() {
 
   /**
    * Ingest files into the library and attach them to the current chat (to the chat the draft became
-   * when the draft is sent while they are read). Reports the new ids and, for each file that could
-   * not be added, its name and an `UploadErrorCode` (binary data is "unsupported"). A failed file
-   * never stops the others.
+   * when the draft is sent while they are read). Spreadsheet exports are converted to CSV or
+   * Markdown first (`uploadIngestInput`). Reports the new ids and, for each file that could not be
+   * added, its name and an `UploadErrorCode` (binary data is "unsupported", an Excel 97–2003
+   * workbook "legacy-excel"). A failed file never stops the others.
    */
   const addFiles = useStableCallback(async (files: FileList | File[]): Promise<UploadReport> => {
     const picked = captureAttachTarget();
@@ -2042,11 +2043,12 @@ export function useStudioState() {
     for (const file of Array.from(files)) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        if (looksBinary(bytes)) {
-          failed.push({ name: file.name, code: "unsupported" });
+        const input = await uploadIngestInput(file.name, file.type || undefined, bytes);
+        if (typeof input === "string") {
+          failed.push({ name: file.name, code: input });
           continue;
         }
-        const doc = await ingestDocument({ name: file.name, mimeType: file.type || undefined, bytes });
+        const doc = await ingestDocument(input);
         await store.put(doc);
         added.push(doc);
       } catch (err) {

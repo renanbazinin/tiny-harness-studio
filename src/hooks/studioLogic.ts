@@ -17,6 +17,9 @@ import {
   type WebLlmPreset,
 } from "keyhole-harness/webllm";
 import type { AskResult, HarnessEvent } from "keyhole-harness";
+import type { IngestInput } from "keyhole-harness/files";
+import { delimitedLayout, isDelimitedFile, readSpreadsheet, type WorkbookText } from "../lib/spreadsheet";
+import { decodeUploadText } from "../lib/textDecoding";
 import { isQuotaError, sortConversations } from "../state/conversations";
 import {
   DEFAULT_HARNESS_UI_CONFIG,
@@ -1015,6 +1018,39 @@ export function looksBinary(bytes: Uint8Array): boolean {
     if (bytes[i] === 0) return true;
   }
   return false;
+}
+
+/**
+ * What to ingest for an uploaded file, or why it cannot be added. Before the binary check:
+ * - a spreadsheet export (`.xlsx`, Excel 2003 XML, an HTML table or delimited text saved as
+ *   `.xls`) becomes CSV, or Markdown when the sheet holds text around its tables or tables under
+ *   different headers (see src/lib/spreadsheet), under its own name;
+ * - an Excel 97–2003 binary workbook is "legacy-excel".
+ * Then binary data is "unsupported", and text the harness would garble as UTF-8 (UTF-16 with a
+ * byte order mark, Hebrew in Windows-1255) is decoded here. A CSV or TSV that clearly shows a
+ * sheet's layout (a title or "label:" rows above its table, a total row last whose values add up,
+ * tables under headers of their own between empty rows: see `delimitedLayout`) is laid out the
+ * same way: Markdown, or CSV when its parts make one table and nothing else. Any other goes in as
+ * it is, except that a file starting with Excel's "sep=" line loses that line and is written again
+ * as comma-separated CSV. Everything else goes in as bytes.
+ */
+export async function uploadIngestInput(name: string, mimeType: string | undefined, bytes: Uint8Array): Promise<IngestInput | UploadErrorCode> {
+  const sheet = await readSpreadsheet(name, bytes);
+  if (sheet?.kind === "legacy-excel") return "legacy-excel";
+  if (sheet) return { name, text: sheet.text, format: sheet.format, mimeType: sheet.format === "csv" ? "text/csv" : "text/markdown" };
+  if (looksBinary(bytes)) return "unsupported";
+  const text = decodeUploadText(bytes);
+  if (isDelimitedFile(name, mimeType)) {
+    let laid: WorkbookText | undefined;
+    try {
+      laid = delimitedLayout(text ?? new TextDecoder().decode(bytes));
+    } catch {
+      // The layout is an extra: a CSV it cannot lay out (too large, say) still goes in as it is.
+      laid = undefined;
+    }
+    if (laid) return { name, text: laid.text, format: laid.format, mimeType: laid.format === "csv" ? "text/csv" : "text/markdown" };
+  }
+  return text === undefined ? { name, mimeType, bytes } : { name, mimeType, text };
 }
 
 /**
