@@ -2,7 +2,7 @@
 
 TinyHarness Studio is becoming a private "drop a file, get an answer you can check" tool that runs entirely in your browser: code does the exact first step and the small model explains the evidence.
 
-Status on 2026-12-11: `main` is at [#9](https://github.com/renanbazinin/tiny-harness-studio/pull/9). [#10](https://github.com/renanbazinin/tiny-harness-studio/pull/10), [#11](https://github.com/renanbazinin/tiny-harness-studio/pull/11) and [#12](https://github.com/renanbazinin/tiny-harness-studio/pull/12) are open. See [CHANGELOG.md](CHANGELOG.md) for what each one does.
+Status on 2026-12-11: [#10](https://github.com/renanbazinin/tiny-harness-studio/pull/10), [#11](https://github.com/renanbazinin/tiny-harness-studio/pull/11) and [#12](https://github.com/renanbazinin/tiny-harness-studio/pull/12) are merged into `main`, and no pull request is open. See [CHANGELOG.md](CHANGELOG.md) for what each one does.
 
 ---
 
@@ -10,26 +10,20 @@ Status on 2026-12-11: `main` is at [#9](https://github.com/renanbazinin/tiny-har
 
 - **Strictly local.** The project runs no server. Models run in the browser or on your own server, with your own keys. The browser itself fetches model files and, only if you turn on web access, public sources such as Wikipedia.
 - **Studio first.** Problems are fixed in the Studio. keyhole-harness is changed only when the owner agrees, in its own pull request, and the Studio then moves its pinned commit.
-- **Ask before a new dependency.** SheetJS (for binary .xls, loaded only on first use) was approved this way. It comes in with #12, which is still open.
+- **Ask before a new dependency.** SheetJS (for binary .xls, loaded only on first use) was approved this way. It came in with #12.
 - **Code does the exact step and shows its work; the model narrates.** Counts, sums and line reads come from code, and each answer shows what it drew on (the "Based on" line, #10).
-
-## Merge order now
-
-1. **[#11](https://github.com/renanbazinin/tiny-harness-studio/pull/11)** (spreadsheet import). Its three requested cleanups are pushed (`0e35773`). Squash-merge it into `main`.
-2. **[#12](https://github.com/renanbazinin/tiny-harness-studio/pull/12)** (binary .xls) only after #11. Rebase it onto `main` with `git rebase --onto origin/main d84d81a feat/legacy-xls`. `d84d81a` is the #11 commit that #12 is built on. #11's head is now `0e35773`, which #12 does not contain but merges with cleanly. Run the typecheck, tests and build again after the rebase, then point it at `main`. If GitHub retargets #12 without this rebase, its diff shows #11's changes again.
-3. **[#10](https://github.com/renanbazinin/tiny-harness-studio/pull/10)** (file report, recipe chips, "Based on" line) can merge at any time, before or after #11. Both are based on `main`. #10 changes the same four files as #11 and #12, so whichever lands second needs a rebase: a trial merge conflicts in `README.md` only.
 
 ## Next
 
 | Item | Why it matters | Starts after |
 |---|---|---|
-| Check #10, #11 and #12 by hand in a browser, with a real model and a real bank or broker export | All tests run under Node. None of the three has been tried in the app. The test files use made-up values because the repo is public. | Before or soon after each merge |
+| Check #10, #11 and #12 by hand in a browser, with a real model and a real bank or broker export | All tests run under Node. None of the three has been tried in the app. The test files use made-up values because the repo is public. | Now |
 | Fix the metered-download question: also require `needsDownloadConfirm(...)` in the `confirming` condition in `ModelLauncher`, with a test | Today a question left open can read "0 MB" and switch off the question for later large downloads (see below) | Now |
-| keyhole-harness pull request, approved by the owner and not started: show the `document_id` of every file sent whole in a table format, and have `aggregate_table` say "table k of N". About half a day. Then the Studio moves its keyhole pin. | In 35 of 40 held-out questions the model cannot see the uploaded file's id, so its first `aggregate_table` call fails and needs a retry. (#11's held-out figures call `aggregateTable` directly, so they assume the id is known.) | Now; the pin moves after it and #11 merge |
-| Answer-checking tests for spreadsheets: the held-out set (11 files, 40 questions), the value study (10 files, 45 questions), about 150 corpus cases, 12,000 plain exports that must come back byte-identical and speed within 1.5× at 20k and 100k rows. About 1.5 days. | Measures the answers users get, not the output of each rule. It guards the layout rewrite below. | #11 merges |
+| keyhole-harness pull request, approved by the owner and not started: show the `document_id` of every file sent whole in a table format, and have `aggregate_table` say "table k of N". About half a day. Then the Studio moves its keyhole pin. | In 35 of 40 held-out questions the model cannot see the uploaded file's id, so its first `aggregate_table` call fails and needs a retry. (#11's held-out figures call `aggregateTable` directly, so they assume the id is known.) | Now; the Studio's pin moves once it merges |
+| Answer-checking tests for spreadsheets: the held-out set (11 files, 40 questions), the value study (10 files, 45 questions), about 150 corpus cases, 12,000 plain exports that must come back byte-identical and speed within 1.5× at 20k and 100k rows. About 1.5 days. | Measures the answers users get, not the output of each rule. It guards the layout rewrite below. | Now |
 | New spreadsheet layout core: one pass, row roles as data, behind the same interfaces. `layout.ts` goes from about 2,000 lines (2,014 at `0e35773`) to about 600. About 3–4 days plus one review round. | The row rules stopped converging: 88 of 119 review findings in rounds 2–5 came from them, and 13 of round 5's findings were regressions from round 4's fixes. Today 13 of 40 held-out answers are silently wrong. | The answer-checking tests |
-| Report card and recipe chips for Markdown tables | Spreadsheets with titles, notes or several tables become Markdown, and #10's report card and totals chip work only on CSV. A Markdown file gets at most the outline chip, and only when it is sent as a card. | #10 and #11 merge |
-| A clear upload message when the SheetJS chunk fails to load | Today the file is reported as unreadable | #12 merges |
+| Report card and recipe chips for Markdown tables | Spreadsheets with titles, notes or several tables become Markdown, and #10's report card and totals chip work only on CSV. A Markdown file gets at most the outline chip, and only when it is sent as a card. | Now |
+| A clear upload message when the SheetJS chunk fails to load | Today the file is reported as unreadable | Now |
 | Make the timing tests reliable (`markdown-perf`, `markdown-render`, `markdown-streaming`) | They fail on slow or busy machines, which gives false failures now and would block any future CI | Now |
 | Name keyhole-harness in the README intro and the `package.json` description | Both still say the app is built on `llm-large-files`; the harness has come from keyhole-harness since [#4](https://github.com/renanbazinin/tiny-harness-studio/pull/4) | Now |
 
