@@ -14,6 +14,8 @@
  * total-formatted-column.xlsx and total-merged-header.xlsx (LibreOffice) are a table under a
  * header with a blank corner and a total row, with a formatted empty column or a merged header
  * cell right of it.
+ * total-formatted-column-biff.xls and total-merged-header-biff.xls are those two sheets saved
+ * again as Excel 97 by LibreOffice.
  */
 import { aggregateTable, ingestDocument, planDocuments, resolveBudget } from "keyhole-harness/files";
 import { describe, expect, it } from "vitest";
@@ -328,6 +330,19 @@ describe("binary .xls (SheetJS)", () => {
     const statement = await converted("statement-biff.xls");
     expect(statement).toMatchObject({ source: "biff", format: "markdown", sheets: 1, tables: 1 });
     expect(statement.text).toBe((await converted("statement.xlsx")).text);
+  });
+
+  it("keeps a total a line under its table as the same sheet saved as .xlsx does, with a formatted empty column or a merged header cell right of it", async () => {
+    for (const name of ["total-formatted-column", "total-merged-header"]) {
+      const xls = await converted(`${name}-biff.xls`);
+      expect(xls, name).toMatchObject({ source: "biff", format: "markdown", sheets: 1, tables: 1 });
+      expect(xls.text, name).toBe((await converted(`${name}.xlsx`)).text);
+      expect(xls.text, name).toMatch(/\n\nTotal · all · Amount: 250\n$/);
+      const input = await uploadIngestInput(`${name}-biff.xls`, "application/vnd.ms-excel", bytesOf(`${name}-biff.xls`));
+      if (typeof input === "string") throw new Error(`${name}: ${input}`);
+      const doc = await ingestDocument(input);
+      expect((await aggregateTable(doc, aggregate(["count", "sum:Amount"]))).groups[0]?.values, name).toEqual({ count: 2, "sum:Amount": 250 });
+    }
   });
 
   it("decodes Excel 5.0/95 text with the workbook's code page (Hebrew in Windows-1255)", async () => {
