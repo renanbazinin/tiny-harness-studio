@@ -1029,9 +1029,10 @@ export function looksBinary(bytes: Uint8Array): boolean {
  * Then binary data is "unsupported", and text the harness would garble as UTF-8 (UTF-16 with a
  * byte order mark, Hebrew in Windows-1255) is decoded here. A CSV or TSV that clearly shows a
  * sheet's layout (a title or "label:" rows above its table, a total row last whose values add up,
- * tables under headers of their own between empty rows: see `delimitedLayout`) becomes Markdown
- * the same way; any other goes in as it is, except that a file starting with Excel's "sep=" line
- * loses that line and is written again as comma-separated CSV. Everything else goes in as bytes.
+ * tables under headers of their own between empty rows: see `delimitedLayout`) is laid out the
+ * same way: Markdown, or CSV when its parts make one table and nothing else. Any other goes in as
+ * it is, except that a file starting with Excel's "sep=" line loses that line and is written again
+ * as comma-separated CSV. Everything else goes in as bytes.
  */
 export async function uploadIngestInput(name: string, mimeType: string | undefined, bytes: Uint8Array): Promise<IngestInput | UploadErrorCode> {
   const sheet = await readSpreadsheet(name, bytes);

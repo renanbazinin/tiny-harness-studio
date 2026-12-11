@@ -96,8 +96,10 @@
  * - Totals that stay rows, so a sum counts them twice: named after their group ("North Total"); of
  *   counts, dashes or durations in words alone ("Total", "3 items"; "1h 30m"); over one row (a
  *   one-item invoice's Subtotal and VAT); next to an email, a link or a number read as a phone
- *   ("+1 250 000.00", a dotted date range); under a subtotal that did not add up. A footer stops
- *   at a contact or sign-off row, and the Subtotal, VAT and Total above it stay rows.
+ *   ("+1 250 000.00", a dotted date range); under a subtotal that did not add up; in an .xlsx, a
+ *   last total under a header with a blank corner when a formatted empty cell stands right of the
+ *   table (the width {@link totalAddsUp} reads counts it). A footer stops at a contact or sign-off
+ *   row, and the Subtotal, VAT and Total above it stay rows.
  * - Rows read as totals, notes or captions: a last record named with a total word, with only
  *   numbers or an empty cell among its values ("Total Wine", "Groceries", "", "45.00"), in a sheet
  *   laid out for another reason; a long last record of a few words in a table of three columns or
