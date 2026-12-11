@@ -7,7 +7,7 @@
  * table starts and ends with an empty row, so the layout step sees where tables begin and end.
  * Nested tables are read as their own rows; the outer cell keeps only its own text.
  */
-import { cleanCell, type Sheet } from "./layout";
+import { append, cleanCell, type Sheet } from "./layout";
 import { scanMarkup } from "./markup";
 
 /** Elements that end a line of text outside a table, or a line inside a cell. */
@@ -118,7 +118,7 @@ export function htmlSheet(source: string, name = "Sheet1"): Sheet {
         if (tag === "table" && table) {
           endRow(table);
           stack.pop();
-          rows.push(...table.rows, []);
+          append(rows, table.rows).push([]);
           return;
         }
         if (!table) {
@@ -142,7 +142,7 @@ export function htmlSheet(source: string, name = "Sheet1"): Sheet {
     const table = stack.pop();
     if (table) {
       endRow(table);
-      rows.push(...table.rows, []);
+      append(rows, table.rows).push([]);
     }
   }
   flushLoose();

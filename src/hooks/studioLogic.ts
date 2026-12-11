@@ -18,7 +18,7 @@ import {
 } from "keyhole-harness/webllm";
 import type { AskResult, HarnessEvent } from "keyhole-harness";
 import type { IngestInput } from "keyhole-harness/files";
-import { readSpreadsheet } from "../lib/spreadsheet";
+import { delimitedLayout, isDelimitedFile, readSpreadsheet, type WorkbookText } from "../lib/spreadsheet";
 import { decodeUploadText } from "../lib/textDecoding";
 import { isQuotaError, sortConversations } from "../state/conversations";
 import {
@@ -1027,7 +1027,11 @@ export function looksBinary(bytes: Uint8Array): boolean {
  *   tables (see src/lib/spreadsheet), under its own name;
  * - an Excel 97–2003 binary workbook is "legacy-excel".
  * Then binary data is "unsupported", and text the harness would garble as UTF-8 (UTF-16 with a
- * byte order mark, Hebrew in Windows-1255) is decoded here. Everything else goes in as bytes.
+ * byte order mark, Hebrew in Windows-1255) is decoded here. A CSV or TSV that clearly shows a
+ * sheet's layout (a title or "label:" rows above its table, a total row last whose values add up,
+ * tables under headers of their own between empty rows: see `delimitedLayout`) becomes Markdown
+ * the same way; any other goes in as it is, except that a file starting with Excel's "sep=" line
+ * loses that line and is written again as comma-separated CSV. Everything else goes in as bytes.
  */
 export async function uploadIngestInput(name: string, mimeType: string | undefined, bytes: Uint8Array): Promise<IngestInput | UploadErrorCode> {
   const sheet = await readSpreadsheet(name, bytes);
@@ -1035,6 +1039,16 @@ export async function uploadIngestInput(name: string, mimeType: string | undefin
   if (sheet) return { name, text: sheet.text, format: sheet.format, mimeType: sheet.format === "csv" ? "text/csv" : "text/markdown" };
   if (looksBinary(bytes)) return "unsupported";
   const text = decodeUploadText(bytes);
+  if (isDelimitedFile(name, mimeType)) {
+    let laid: WorkbookText | undefined;
+    try {
+      laid = delimitedLayout(text ?? new TextDecoder().decode(bytes));
+    } catch {
+      // The layout is an extra: a CSV it cannot lay out (too large, say) still goes in as it is.
+      laid = undefined;
+    }
+    if (laid) return { name, text: laid.text, format: laid.format, mimeType: laid.format === "csv" ? "text/csv" : "text/markdown" };
+  }
   return text === undefined ? { name, mimeType, bytes } : { name, mimeType, text };
 }
 

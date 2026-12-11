@@ -1063,9 +1063,10 @@ describe("adding files", () => {
         fixture("tax.xlsx", XLSX),
         fixture("tax-1255.csv", "text/csv"),
         fixture("statement.xlsx", XLSX),
+        fixture("statement-1255.csv", "text/csv"),
       ]);
     expect(report.failed).toEqual([{ name: "tax-biff.xls", code: "legacy-excel" }]);
-    expect(report.added).toHaveLength(5);
+    expect(report.added).toHaveLength(6);
     await waitUntil(() => expect(app.studio().chatDocuments.map((d) => d.id)).toEqual(report.added));
     const docs = app.studio().chatDocuments;
     expect(docs.map((d) => [d.name, d.format])).toEqual([
@@ -1074,13 +1075,18 @@ describe("adding files", () => {
       ["tax.xlsx", "csv"],
       ["tax-1255.csv", "csv"],
       ["statement.xlsx", "markdown"],
+      ["statement-1255.csv", "markdown"],
     ]);
     for (const doc of docs.slice(0, 4)) {
       expect(doc.csvProfile, doc.name).toMatchObject({ rowCount: 22, columnCount: 4 });
       expect(doc.csvProfile?.columns[0]?.name, doc.name).toBe("אסמכתא");
       expect(doc.previewLines.join("\n"), doc.name).not.toContain("\ufffd");
     }
-    expect(docs[4]?.previewLines[0]).toBe("פירוט תנועות בחשבון 12-345-678");
+    // A CSV with a title is laid out like the sheet it was saved from: the title is not its header.
+    for (const doc of docs.slice(4)) expect(doc.previewLines[0], doc.name).toBe("פירוט תנועות בחשבון 12-345-678");
+    // The same layout; the CSV keeps the text Excel showed, the workbook its numbers and dates.
+    expect(docs[5]).toMatchObject({ lines: docs[4]?.lines, outline: docs[4]?.outline });
+    expect(docs[5]?.previewLines).toContain("| 01/01/26 | משכורת |  | 12,500.00 | 15,000.00 |");
   }, SLOW);
 
   it("keeps handleUploadFiles' ids, and rejects with UploadError when no file could be added", async () => {
