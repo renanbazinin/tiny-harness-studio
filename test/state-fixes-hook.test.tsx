@@ -12,7 +12,8 @@
  * running cache deletion, files read while the draft's first send creates its chat, the queued
  * prompt when the backend changes, the failed preset, the code of a fetch failure before or after
  * weights arrived, what a shader-f16 failure teaches, another tab's load, the report of files that
- * could not be added, the Think setting while a reply runs, and the demo's code loaded on demand.
+ * could not be added, spreadsheet exports converted on upload, the Think setting while a reply
+ * runs, and the demo's code loaded on demand.
  * Code a newer deploy removed (the engine's, the demo's) marks the page out of date, but not code
  * the browser could not fetch offline; the flag is page-wide, so it is reset after every test.
  */
@@ -1025,6 +1026,11 @@ describe("another tab loading a model", () => {
 
 describe("adding files", () => {
   const binary = (name: string): File => new File([Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x00, 0x01, 0x02])], name);
+  /** A file of test/fixtures/spreadsheets (Node's fs, without Node's types in the project). */
+  const fixture = (name: string, type: string): File => {
+    const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): { readFileSync(path: URL): Uint8Array<ArrayBuffer> } } }).process.getBuiltinModule("node:fs");
+    return new File([fs.readFileSync(new URL(`./fixtures/spreadsheets/${name}`, import.meta.url))], name, { type });
+  };
 
   it("adds the text files and names each other file with the reason", async () => {
     const app = await mount();
@@ -1042,6 +1048,47 @@ describe("adding files", () => {
     ]);
     expect(report.added).toHaveLength(1);
     await waitUntil(() => expect(app.studio().chatDocuments.map((d) => d.id)).toEqual(report.added));
+  }, SLOW);
+
+  it("adds spreadsheet exports as tables under their own names, and names an .xls it cannot read", async () => {
+    const app = await mount();
+    const XLS = "application/vnd.ms-excel";
+    const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    const report = await app
+      .studio()
+      .addFiles([
+        fixture("tax-html-1255.xls", XLS),
+        fixture("tax-biff.xls", XLS),
+        fixture("tax-biff-password.xls", XLS),
+        fixture("tax-xml2003.xls", XLS),
+        fixture("tax.xlsx", XLSX),
+        fixture("tax-1255.csv", "text/csv"),
+        fixture("statement.xlsx", XLSX),
+        fixture("statement-1255.csv", "text/csv"),
+      ]);
+    expect(report.failed).toEqual([{ name: "tax-biff-password.xls", code: "legacy-excel" }]);
+    expect(report.added).toHaveLength(7);
+    await waitUntil(() => expect(app.studio().chatDocuments.map((d) => d.id)).toEqual(report.added));
+    const docs = app.studio().chatDocuments;
+    expect(docs.map((d) => [d.name, d.format])).toEqual([
+      ["tax-html-1255.xls", "csv"],
+      ["tax-biff.xls", "csv"],
+      ["tax-xml2003.xls", "csv"],
+      ["tax.xlsx", "csv"],
+      ["tax-1255.csv", "csv"],
+      ["statement.xlsx", "markdown"],
+      ["statement-1255.csv", "markdown"],
+    ]);
+    for (const doc of docs.slice(0, 5)) {
+      expect(doc.csvProfile, doc.name).toMatchObject({ rowCount: 22, columnCount: 4 });
+      expect(doc.csvProfile?.columns[0]?.name, doc.name).toBe("אסמכתא");
+      expect(doc.previewLines.join("\n"), doc.name).not.toContain("\ufffd");
+    }
+    // A CSV with a title is laid out like the sheet it was saved from: the title is not its header.
+    for (const doc of docs.slice(5)) expect(doc.previewLines[0], doc.name).toBe("פירוט תנועות בחשבון 12-345-678");
+    // The same layout; the CSV keeps the text Excel showed, the workbook its numbers and dates.
+    expect(docs[6]).toMatchObject({ lines: docs[5]?.lines, outline: docs[5]?.outline });
+    expect(docs[6]?.previewLines).toContain("| 01/01/26 | משכורת |  | 12,500.00 | 15,000.00 |");
   }, SLOW);
 
   it("keeps handleUploadFiles' ids, and rejects with UploadError when no file could be added", async () => {

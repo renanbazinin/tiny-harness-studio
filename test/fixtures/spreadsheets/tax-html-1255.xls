@@ -1,0 +1,175 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:x="urn:schemas-microsoft-com:office:excel"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta http-equiv=Content-Type content="text/html; charset=windows-1255">
+<meta name=ProgId content=Excel.Sheet>
+<meta name=Generator content="Microsoft Excel 15">
+<!--[if gte mso 9]><xml>
+ <x:ExcelWorkbook>
+  <x:ExcelWorksheets>
+   <x:ExcelWorksheet>
+    <x:Name>Sheet1</x:Name>
+    <x:WorksheetOptions>
+     <x:DisplayRightToLeft/>
+     <x:Selected/>
+     <x:ProtectContents>False</x:ProtectContents>
+     <x:ProtectObjects>False</x:ProtectObjects>
+     <x:ProtectScenarios>False</x:ProtectScenarios>
+    </x:WorksheetOptions>
+   </x:ExcelWorksheet>
+  </x:ExcelWorksheets>
+  <x:WindowHeight>8940</x:WindowHeight>
+  <x:WindowWidth>19200</x:WindowWidth>
+  <x:ProtectStructure>False</x:ProtectStructure>
+  <x:ProtectWindows>False</x:ProtectWindows>
+ </x:ExcelWorkbook>
+</xml><![endif]-->
+<style>
+<!--
+table
+	{mso-displayed-decimal-separator:"\.";
+	mso-displayed-thousand-separator:"\,";}
+.xl60
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl61
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl62
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl63
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl64
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl65
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl66
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl67
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl68
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl69
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl70
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl71
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl72
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+.xl73
+	{mso-style-parent:style0;
+	color:windowtext;
+	font-size:10.0pt;
+	font-family:Arial, sans-serif;
+	mso-number-format:"\@";
+	text-align:center;
+	border:.5pt solid windowtext;}
+-->
+</style>
+</head>
+<body dir=rtl>
+<table border=0 cellpadding=0 cellspacing=0 dir=rtl>
+ <tr><td class=xl60 style="background:#000066;color:white">אסמכתא</td><td class=xl60 style="background:#000066;color:white">מס&#x27; בורסה</td><td class=xl60 style="background:#000066;color:white">תאריך ביצוע</td><td class=xl60 style="background:#000066;color:white">שם נ&quot;ע</td></tr>
+ <tr><td class=xl61>10001111</td><td class=xl61>71001201</td><td class=xl61>06/05/25</td><td class=xl61>ACME FOODS INC</td></tr>
+ <tr><td class=xl61>90000002026</td><td class=xl61>71002402</td><td class=xl61>20/05/25</td><td class=xl61>GLOBEX SYSTEMS</td></tr>
+ <tr><td class=xl61>90000003039</td><td class=xl61>71003603</td><td class=xl61>20/05/25</td><td class=xl61>INITECH CORP</td></tr>
+ <tr><td class=xl61>90000004052</td><td class=xl61>71004804</td><td class=xl61>20/05/25</td><td class=xl61>UMBRELLA INC</td></tr>
+ <tr><td class=xl61>10005555</td><td class=xl61>71002402</td><td class=xl61>21/05/25</td><td class=xl61>GLOBEX SYSTEMS</td></tr>
+ <tr><td class=xl61>90000006078</td><td class=xl61>100185</td><td class=xl61>23/05/25</td><td class=xl61>תעשיות דוגמה</td></tr>
+ <tr><td class=xl61>90000007091</td><td class=xl61>71007206</td><td class=xl61>29/05/25</td><td class=xl61>STARK AERO COR</td></tr>
+ <tr><td class=xl61>90000008104</td><td class=xl61>71004804</td><td class=xl61>29/05/25</td><td class=xl61>UMBRELLA INC</td></tr>
+ <tr><td class=xl61>90000009117</td><td class=xl61>71008407</td><td class=xl61>02/07/25</td><td class=xl61>CONTOSO INC-A</td></tr>
+ <tr><td class=xl61>90000010130</td><td class=xl61>71009608</td><td class=xl61>04/07/25</td><td class=xl61>NORTHWIND CO/THE</td></tr>
+ <tr><td class=xl61>10012221</td><td class=xl61>71010809</td><td class=xl61>10/07/25</td><td class=xl61>SMITH&amp;SMITH</td></tr>
+ <tr><td class=xl61>10013332</td><td class=xl61>71012010</td><td class=xl61>16/07/25</td><td class=xl61>TAILSPIN ENERGY</td></tr>
+ <tr><td class=xl61>10014443</td><td class=xl61>71008407</td><td class=xl61>16/07/25</td><td class=xl61>CONTOSO INC-A</td></tr>
+ <tr><td class=xl61>10015554</td><td class=xl61>100185</td><td class=xl61>19/07/25</td><td class=xl61>תעשיות דוגמה</td></tr>
+ <tr><td class=xl61>10016665</td><td class=xl61>71013211</td><td class=xl61>26/07/25</td><td class=xl61>FABRIKAM INC</td></tr>
+ <tr><td class=xl61>90000016208</td><td class=xl61>71004804</td><td class=xl61>26/07/25</td><td class=xl61>UMBRELLA INC</td></tr>
+ <tr><td class=xl61>90000017221</td><td class=xl61>71003603</td><td class=xl61>27/07/25</td><td class=xl61>INITECH CORP</td></tr>
+ <tr><td class=xl61>10019998</td><td class=xl61>71014412</td><td class=xl61>31/07/25</td><td class=xl61>LITWARE DVD A E</td></tr>
+ <tr><td class=xl61>10021109</td><td class=xl61>71001201</td><td class=xl61>31/07/25</td><td class=xl61>ACME FOODS INC</td></tr>
+ <tr><td class=xl61>10022220</td><td class=xl61>71009608</td><td class=xl61>01/08/25</td><td class=xl61>NORTHWIND CO/THE</td></tr>
+ <tr><td class=xl61>90000021273</td><td class=xl61>71008407</td><td class=xl61>08/08/25</td><td class=xl61>CONTOSO INC-A</td></tr>
+ <tr><td class=xl61>10024442</td><td class=xl61>71015613</td><td class=xl61>08/09/25</td><td class=xl61>WOODGROVE SE</td></tr>
+</table>
+</body>
+</html>

@@ -146,6 +146,7 @@ const UPLOAD_CODES = Object.keys({
   unreadable: true,
   "storage-full": true,
   unsupported: true,
+  "legacy-excel": true,
 } satisfies Record<UploadErrorCode, true>) as UploadErrorCode[];
 
 const NOTICE_CODES = Object.keys({

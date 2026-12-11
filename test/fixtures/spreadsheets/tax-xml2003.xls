@@ -1,0 +1,155 @@
+<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+  <Author>Bank</Author>
+ </DocumentProperties>
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Bottom"/></Style>
+ </Styles>
+ <Worksheet ss:Name="Sheet1">
+  <Table>
+   <Row>
+    <Cell><Data ss:Type="String">אסמכתא</Data></Cell>
+    <Cell><Data ss:Type="String">מס&#x27; בורסה</Data></Cell>
+    <Cell><Data ss:Type="String">תאריך ביצוע</Data></Cell>
+    <Cell><Data ss:Type="String">שם נ&quot;ע</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10001111</Data></Cell>
+    <Cell><Data ss:Type="String">71001201</Data></Cell>
+    <Cell><Data ss:Type="String">06/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">ACME FOODS INC</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000002026</Data></Cell>
+    <Cell><Data ss:Type="String">71002402</Data></Cell>
+    <Cell><Data ss:Type="String">20/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">GLOBEX SYSTEMS</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000003039</Data></Cell>
+    <Cell><Data ss:Type="String">71003603</Data></Cell>
+    <Cell><Data ss:Type="String">20/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">INITECH CORP</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000004052</Data></Cell>
+    <Cell><Data ss:Type="String">71004804</Data></Cell>
+    <Cell><Data ss:Type="String">20/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">UMBRELLA INC</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10005555</Data></Cell>
+    <Cell><Data ss:Type="String">71002402</Data></Cell>
+    <Cell><Data ss:Type="String">21/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">GLOBEX SYSTEMS</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000006078</Data></Cell>
+    <Cell><Data ss:Type="String">100185</Data></Cell>
+    <Cell><Data ss:Type="String">23/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">תעשיות דוגמה</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000007091</Data></Cell>
+    <Cell><Data ss:Type="String">71007206</Data></Cell>
+    <Cell><Data ss:Type="String">29/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">STARK AERO COR</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000008104</Data></Cell>
+    <Cell><Data ss:Type="String">71004804</Data></Cell>
+    <Cell><Data ss:Type="String">29/05/25</Data></Cell>
+    <Cell><Data ss:Type="String">UMBRELLA INC</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000009117</Data></Cell>
+    <Cell><Data ss:Type="String">71008407</Data></Cell>
+    <Cell><Data ss:Type="String">02/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">CONTOSO INC-A</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000010130</Data></Cell>
+    <Cell><Data ss:Type="String">71009608</Data></Cell>
+    <Cell><Data ss:Type="String">04/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">NORTHWIND CO/THE</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10012221</Data></Cell>
+    <Cell><Data ss:Type="String">71010809</Data></Cell>
+    <Cell><Data ss:Type="String">10/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">SMITH&amp;SMITH</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10013332</Data></Cell>
+    <Cell><Data ss:Type="String">71012010</Data></Cell>
+    <Cell><Data ss:Type="String">16/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">TAILSPIN ENERGY</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10014443</Data></Cell>
+    <Cell><Data ss:Type="String">71008407</Data></Cell>
+    <Cell><Data ss:Type="String">16/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">CONTOSO INC-A</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10015554</Data></Cell>
+    <Cell><Data ss:Type="String">100185</Data></Cell>
+    <Cell><Data ss:Type="String">19/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">תעשיות דוגמה</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10016665</Data></Cell>
+    <Cell><Data ss:Type="String">71013211</Data></Cell>
+    <Cell><Data ss:Type="String">26/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">FABRIKAM INC</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000016208</Data></Cell>
+    <Cell><Data ss:Type="String">71004804</Data></Cell>
+    <Cell><Data ss:Type="String">26/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">UMBRELLA INC</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000017221</Data></Cell>
+    <Cell><Data ss:Type="String">71003603</Data></Cell>
+    <Cell><Data ss:Type="String">27/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">INITECH CORP</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10019998</Data></Cell>
+    <Cell><Data ss:Type="String">71014412</Data></Cell>
+    <Cell><Data ss:Type="String">31/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">LITWARE DVD A E</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10021109</Data></Cell>
+    <Cell><Data ss:Type="String">71001201</Data></Cell>
+    <Cell><Data ss:Type="String">31/07/25</Data></Cell>
+    <Cell><Data ss:Type="String">ACME FOODS INC</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10022220</Data></Cell>
+    <Cell><Data ss:Type="String">71009608</Data></Cell>
+    <Cell><Data ss:Type="String">01/08/25</Data></Cell>
+    <Cell><Data ss:Type="String">NORTHWIND CO/THE</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">90000021273</Data></Cell>
+    <Cell><Data ss:Type="String">71008407</Data></Cell>
+    <Cell><Data ss:Type="String">08/08/25</Data></Cell>
+    <Cell><Data ss:Type="String">CONTOSO INC-A</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">10024442</Data></Cell>
+    <Cell><Data ss:Type="String">71015613</Data></Cell>
+    <Cell><Data ss:Type="String">08/09/25</Data></Cell>
+    <Cell><Data ss:Type="String">WOODGROVE SE</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>

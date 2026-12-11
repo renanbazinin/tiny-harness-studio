@@ -15,7 +15,7 @@ import { act, StrictMode, useState, type Dispatch, type JSX, type ReactNode, typ
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getWebLlmPreset } from "../src/adapters";
 import { ModelBar } from "../src/components/model/ModelBar";
-import { forgetLoadAttempt } from "../src/components/model/modelHooks";
+import { forgetLargeDownloads, forgetLoadAttempt } from "../src/components/model/modelHooks";
 import { ModelLauncher } from "../src/components/model/ModelLauncher";
 import { ServerConnectForm } from "../src/components/model/ServerConnectForm";
 import { SettingsData } from "../src/components/settings/SettingsModal";
@@ -432,6 +432,15 @@ async function updateStudio(change: Partial<StudioState>): Promise<void> {
   await act(async () => patch(change));
 }
 
+const QWEN3_4B = "Qwen3-4B-q4f16_1-MLC";
+
+/** Qwen 3 4B (no longer listed: Qwen 3.5 4B took its place), downloaded and loaded last time. */
+const retiredStored: StudioState = {
+  ...firstVisit,
+  ...mockModelFields({ backendTab: "webgpu", lastLoadedPresetId: QWEN3_4B }),
+  cachedModels: { ...firstVisit.cachedModels, [QWEN3_4B]: { cached: true, bytes: 2158 * 1024 * 1024, totalBytes: 2158 * 1024 * 1024 } },
+};
+
 /** Gemma 2 2B downloading (as in `loading`). */
 const downloadingGemma: Partial<StudioState> = {
   ...mockModelFields({ backendTab: "webgpu", loadingPresetId: GEMMA_2B, lastLoadedPresetId: GEMMA_2B }),
@@ -702,6 +711,36 @@ describe("launcher: the view changes under the focused control", () => {
     await updateStudio(failed);
     expect(hasButton(t("model.chooseAnother"))).toBe(false);
     expectFocusOn(buttonNamed(t("app.error.tryAgain")));
+  });
+
+  it("picker: a retired model's focused card leaves the list (removed elsewhere): focus on the card now highlighted", async () => {
+    await mountLauncher(retiredStored, "modal");
+    expect(highlighted().getAttribute("data-preset-id")).toBe(QWEN3_4B);
+    await focus(highlighted());
+    await updateStudio({ cachedModels: firstVisit.cachedModels });
+    expect(all().some((e) => e.getAttribute("data-preset-id") === QWEN3_4B)).toBe(false);
+    expect(highlighted().getAttribute("data-preset-id")).toBe(GEMMA_2B);
+    expectFocusOn(highlighted());
+  });
+
+  it("picker on a metered connection: the download question closes when its model leaves the list; nothing else loads", async () => {
+    vi.stubGlobal("navigator", { connection: { saveData: true } });
+    forgetLargeDownloads();
+    const handleLoadWebLlm = vi.fn<StudioState["handleLoadWebLlm"]>(() => new Promise(() => undefined));
+    const partly = { cached: false, partialBytes: 300 * 1024 * 1024, totalBytes: 2158 * 1024 * 1024 };
+    await mountLauncher(
+      { ...retiredStored, cachedModels: { ...firstVisit.cachedModels, [QWEN3_4B]: partly }, handleLoadWebLlm },
+      "modal",
+    );
+    const downloadAsked = (): boolean => all().some((e) => e.localName === "button" && e.textContent === t("common.download"));
+    await click(query(".ml-primary__button"));
+    expect(downloadAsked()).toBe(true);
+    expectFocusOn(buttonNamed(t("common.cancel")));
+    await updateStudio({ cachedModels: firstVisit.cachedModels });
+    expect(downloadAsked()).toBe(false);
+    expect(highlighted().getAttribute("data-preset-id")).toBe(GEMMA_2B);
+    expectFocusOn(highlighted());
+    expect(handleLoadWebLlm).not.toHaveBeenCalled();
   });
 
   it("picker: a load started elsewhere ends with focus on its progress: focus on the card of the model now in use", async () => {

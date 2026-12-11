@@ -1,4 +1,4 @@
-import { useId, useRef, type JSX, type KeyboardEvent } from "react";
+import { useId, useRef, type JSX, type KeyboardEvent, type RefCallback } from "react";
 import {
   presetAvailability,
   type CachedModelInfo,
@@ -29,6 +29,11 @@ export type PresetChoicesProps = {
   loadedPresetId: string | null;
   loadingPresetId: string | null;
   backendTab: ModelBackendTab;
+  /**
+   * Given each card's element, to tell whether focus went down with a card that left the list (a
+   * retired model removed meanwhile): `useFocusDepartures().ref`.
+   */
+  departureRef?: RefCallback<HTMLElement>;
 };
 
 /**
@@ -50,6 +55,7 @@ export function PresetChoices({
   loadedPresetId,
   loadingPresetId,
   backendTab,
+  departureRef,
 }: PresetChoicesProps): JSX.Element {
   const { t, fmt } = useI18n();
   const baseId = useId();
@@ -120,8 +126,13 @@ export function PresetChoices({
           <div
             key={preset.id}
             ref={(el) => {
-              if (el) items.current.set(preset.id, el);
-              else items.current.delete(preset.id);
+              if (!el) return undefined;
+              items.current.set(preset.id, el);
+              const departed = departureRef?.(el);
+              return () => {
+                if (items.current.get(preset.id) === el) items.current.delete(preset.id);
+                if (typeof departed === "function") departed();
+              };
             }}
             role="radio"
             aria-checked={checked}
