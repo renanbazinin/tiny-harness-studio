@@ -116,8 +116,9 @@
  *   header, three one-cell captions between a header and its rows, pairs under a caption after an
  *   empty row, labels with no colon and no wider header under them ("Prepared by", "Dana"), and
  *   records after a note and an empty row under a table of words, with no copy of its header, make
- *   a record or a pair a header. A first row of one cell in the table's last column (a date or a
- *   title at the top right) reads as a header with a blank corner.
+ *   a record or a pair a header. A row of one cell in the table's last column reads as a header
+ *   with a blank corner, and the table goes in without its own header: a sheet's first row (a
+ *   date at the top right) or, in a CSV, any text row above the header (",,Report" under a title).
  * - Untitled sheets: a one-cell row under a table of two columns is a row of it ("Closing
  *   balance"); a header with a colon in every other cell ("From:", "Subject", "To:", "Date") reads
  *   as labels and values; a date alone in column B of a two-column sheet heads the rows of words
@@ -204,10 +205,16 @@ function extent(row: readonly string[]): number {
   return width;
 }
 
-/** Columns up to the row's last cell that is filled once cleaned (see {@link cleanCell}), as {@link layoutProbe} counts them. */
+/**
+ * Whether `cell` is empty once cleaned (see {@link cleanCell}). Whitespace alone always is, so it
+ * is told without cleaning: an export can end every row in thousands of padding cells.
+ */
+const emptyOnceCleaned = (cell: string): boolean => cell.trim() === "" || cleanCell(cell) === "";
+
+/** Columns up to the row's last cell that is filled once cleaned, as {@link layoutProbe} counts them. */
 function cleanExtent(row: readonly string[]): number {
   let width = row.length;
-  while (width > 0 && cleanCell(row[width - 1] ?? "") === "") width -= 1;
+  while (width > 0 && emptyOnceCleaned(row[width - 1] ?? "")) width -= 1;
   return width;
 }
 

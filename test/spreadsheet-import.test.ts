@@ -1258,12 +1258,22 @@ describe("plain CSV uploads", () => {
     expect(totals.groups[0]?.values).toEqual({ "sum:חובה": 5630.5, "sum:זכות": 12500 });
   });
 
-  it("lays out a total under a header with a blank corner the same with trailing commas", async () => {
+  it("lays out a total under a header with a blank corner the same with trailing commas, spaces or no-break spaces", async () => {
     const plain = ",,Amount\nNorth,retail,100\nSouth,online,150\nTotal,all,250\n";
     const laid = delimitedLayout(plain);
     expect(laid?.text).toMatch(/\n\nTotal · all · Amount: 250\n$/);
     expect(await sums(plain, ["count", "sum:Amount"])).toEqual({ count: 2, "sum:Amount": 250 });
-    for (const text of [",,Amount,\nNorth,retail,100\nSouth,online,150\nTotal,all,250\n", ",,Amount\nNorth,retail,100,\nSouth,online,150\nTotal,all,250\n", ",,Amount,\nNorth,retail,100,\nSouth,online,150,\nTotal,all,250,\n"]) {
+    for (const text of [
+      ",,Amount,\nNorth,retail,100\nSouth,online,150\nTotal,all,250\n",
+      ",,Amount\nNorth,retail,100,\nSouth,online,150\nTotal,all,250\n",
+      ",,Amount,\nNorth,retail,100,\nSouth,online,150,\nTotal,all,250,\n",
+      // A cell of a space or a no-break space, as is or quoted, is empty too.
+      ",,Amount, \nNorth,retail,100\nSouth,online,150\nTotal,all,250\n",
+      ',,Amount," "\nNorth,retail,100\nSouth,online,150\nTotal,all,250\n',
+      ",,Amount\nNorth,retail,100\nSouth,online,150\nTotal,all,250, \n",
+      ",,Amount,\u00a0\nNorth,retail,100,\u00a0\nSouth,online,150,\u00a0\nTotal,all,250,\u00a0\n",
+      ',,Amount,"\u00a0"\nNorth,retail,100\nSouth,online,150\nTotal,all,250\n',
+    ]) {
       expect(delimitedLayout(text)?.text, text).toBe(laid?.text);
       expect(await sums(text, ["count", "sum:Amount"]), text).toEqual({ count: 2, "sum:Amount": 250 });
     }
