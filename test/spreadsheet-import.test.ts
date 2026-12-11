@@ -8,7 +8,9 @@
  * with a title, a period, a total row and a note; statement.xlsx is the same sheet saved by
  * LibreOffice. cell-types.xlsx, cell-types-biff.xls and cell-types-1904-biff.xls are one made-up
  * workbook (LibreOffice 24.2) with a cell of every kind, a hidden sheet and a second sheet; the
- * last one counts its dates from 1904.
+ * last one counts its dates from 1904. sections.xlsx and sections-biff.xls are three made-up cards
+ * (LibreOffice 24.2), each under a merged caption of its own and a copy of the same header row;
+ * statement-biff.xls is statement.xlsx saved again as Excel 97 by LibreOffice.
  * total-formatted-column.xlsx and total-merged-header.xlsx (LibreOffice) are a table under a
  * header with a blank corner and a total row, with a formatted empty column or a merged header
  * cell right of it.
@@ -301,6 +303,31 @@ describe("binary .xls (SheetJS)", () => {
 
   it("reads the dates of a workbook that counts them from 1904", async () => {
     expect((await converted("cell-types-1904-biff.xls")).text).toBe(CELL_TYPES);
+  });
+
+  it("lays a sheet out as the same sheet saved as .xlsx: cards under one header become one CSV table with a Section column", async () => {
+    const SECTIONS = [
+      "Section,Date,Merchant,Amount",
+      "Card ending 1234,2026-03-01,Cafe,4.5",
+      "Card ending 1234,2026-03-02,Books,48",
+      "Card ending 5678,2026-03-03,Fuel,68",
+      "Card ending 9012,2026-03-04,Pharmacy,23.9",
+      "Card ending 9012,2026-03-05,Electronics,1250",
+      "",
+    ].join("\n");
+    expect(await converted("sections-biff.xls")).toEqual({ kind: "converted", source: "biff", format: "csv", sheets: 1, tables: 1, text: SECTIONS });
+    expect(await converted("sections.xlsx")).toEqual({ kind: "converted", source: "xlsx", format: "csv", sheets: 1, tables: 1, text: SECTIONS });
+    // One aggregate_table call reads every card; a Section filter reads one.
+    const input = await uploadIngestInput("sections-biff.xls", "application/vnd.ms-excel", bytesOf("sections-biff.xls"));
+    if (typeof input === "string") throw new Error(input);
+    const doc = await ingestDocument(input);
+    expect(doc.meta.format).toBe("csv");
+    expect((await aggregateTable(doc, aggregate(["count", "sum:Amount"]))).groups[0]?.values).toEqual({ count: 5, "sum:Amount": 1394.4 });
+    expect((await aggregateTable(doc, aggregate(["count", "sum:Amount"], undefined, "Card ending 9012"))).groups[0]?.values).toEqual({ count: 2, "sum:Amount": 1273.9 });
+    // A title, a period, a total row and a note (statement.xlsx saved again as .xls): the same Markdown.
+    const statement = await converted("statement-biff.xls");
+    expect(statement).toMatchObject({ source: "biff", format: "markdown", sheets: 1, tables: 1 });
+    expect(statement.text).toBe((await converted("statement.xlsx")).text);
   });
 
   it("decodes Excel 5.0/95 text with the workbook's code page (Hebrew in Windows-1255)", async () => {
