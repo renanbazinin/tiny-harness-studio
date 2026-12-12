@@ -728,12 +728,17 @@ describe("basis line", () => {
     const html = renderMessage({ message: reply({ evidence: PREVIEW_ONLY_EVIDENCE }) });
     expect(html).toContain('<div class="msg-basis" role="group" aria-label="What this reply is based on">');
     expect(html).toContain('class="msg-basis__item msg-basis__item--warn" data-code="not-opened"');
-    expect(textOf(html)).toContain("Answered without looking inside sales-2026.csv");
+    expect(textOf(html)).toContain("Answered without opening sales-2026.csv");
     expect(html).toContain('<bdi class="msg-basis__file-name" dir="auto">sales-2026.csv</bdi>');
     expect(html).toContain(`title="${en("message.basis.notOpenedTitle")}"`);
     // No ranges to open, but the explanation and remedy must be reachable without a pointer.
     expect(html).toMatch(/<button type="button" class="msg-basis__toggle" aria-expanded="false"><span>Sources<\/span>/);
     expect(html).not.toContain("msg-basis__panel");
+    // When the card's preview size is known, the line says what the model saw of the file.
+    const file = { ...PREVIEW_ONLY_EVIDENCE.files[0]!, preview: 9 };
+    const shown = renderMessage({ message: reply({ evidence: { ...PREVIEW_ONLY_EVIDENCE, files: [file] } }) });
+    expect(shown).toContain('class="msg-basis__item msg-basis__item--warn" data-code="not-opened"');
+    expect(textOf(shown)).toContain("Answered from a preview only: the first 9 of 1,221 lines of sales-2026.csv");
   });
 
   it("calls reading a share of a big file info, not a warning, and keeps Sources collapsed", () => {

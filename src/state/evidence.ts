@@ -386,9 +386,11 @@ export function buildMessageEvidence(result: AskResult, context: EvidenceContext
     const placement = entry.placement === "inline" ? "inline" : "card";
     const named = citedIds.has(id) || citedNames.has(lower) || mentionsName(text, lower);
     const asked = mentionsName(question, lower);
+    const card = placement === "card" ? cards[id] : undefined;
+    // The card's preview lines ("  12| text"): what the model saw of the file without a tool.
+    const preview = typeof card === "string" ? (card.match(/^\s*\d+\| /gm) ?? []).length : 0;
     let related = false;
     if (placement === "card" && !named && !asked) {
-      const card = cards[id];
       const terms = fileTermsOf(name, typeof card === "string" ? card : undefined);
       related = sharedCount(questionTerms, terms) >= 1 || sharedCount(answerTerms, terms) >= ANSWER_TERMS_FOR_RELATED;
     }
@@ -406,6 +408,7 @@ export function buildMessageEvidence(result: AskResult, context: EvidenceContext
       ...(named ? { named: true as const } : {}),
       ...(asked ? { asked: true as const } : {}),
       ...(related ? { related: true as const } : {}),
+      ...(preview > 0 ? { preview } : {}),
     });
   }
   if (files.length === 0) return undefined;
@@ -448,7 +451,8 @@ export type BasisTone = "ok" | "info" | "warn";
 
 /**
  * - "not-opened" (warn): a file that was only a preview in the prompt and that no tool looked at,
- *   while the reply is about it (`others`: more such files).
+ *   while the reply is about it (`count` of `total` lines: what the preview showed, when known;
+ *   `others`: more such files).
  * - "out-of-steps" (warn): the turn limit (`count`) stopped the tool calls.
  * - "hidden-before-answer" (warn, approximate): the context window ran short and older results were
  *   cut down; `count` (when known) older tool rounds were stand-ins when it answered.
@@ -566,7 +570,9 @@ export function answerBasis(evidence: MessageEvidence | undefined | null): Basis
   const flagged = usedAFile ? pointed : [...pointed, ...unopened.filter((file) => !pointedAt(file) && file.related === true)];
   const firstFlagged = flagged[0];
   if (firstFlagged) {
-    items.push({ code: "not-opened", tone: "warn", params: { file: firstFlagged.name, others: flagged.length - 1 } });
+    const shown = firstFlagged.preview ?? 0;
+    const preview = shown > 0 && firstFlagged.totalLines > 0 ? { count: shown, total: firstFlagged.totalLines } : {};
+    items.push({ code: "not-opened", tone: "warn", params: { file: firstFlagged.name, others: flagged.length - 1, ...preview } });
   }
   if (evidence.outOfSteps) {
     items.push({ code: "out-of-steps", tone: "warn", params: evidence.maxTurns !== undefined ? { count: evidence.maxTurns } : {} });
@@ -683,6 +689,7 @@ function sanitizeFile(raw: unknown): EvidenceFile | null {
     ...(raw.named === true ? { named: true as const } : {}),
     ...(raw.asked === true ? { asked: true as const } : {}),
     ...(raw.related === true ? { related: true as const } : {}),
+    ...(count(raw.preview, 0) > 0 ? { preview: count(raw.preview, 0) } : {}),
   };
 }
 

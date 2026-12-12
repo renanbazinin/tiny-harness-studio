@@ -39,8 +39,11 @@ function itemText(item: BasisItem, file: ReactNode): ItemText {
   const withCount = count !== undefined ? { count } : {};
   switch (item.code) {
     case "not-opened":
-      return others !== undefined && others > 0
-        ? { key: "message.basis.notOpenedMore", nodes: { file, count: others }, titleKey: "message.basis.notOpenedTitle" }
+      if (others !== undefined && others > 0) {
+        return { key: "message.basis.notOpenedMore", nodes: { file, count: others }, titleKey: "message.basis.notOpenedTitle" };
+      }
+      return count !== undefined && total !== undefined
+        ? { key: "message.basis.previewOnly", nodes: { file, count, total }, titleKey: "message.basis.notOpenedTitle" }
         : { key: "message.basis.notOpened", nodes: { file }, titleKey: "message.basis.notOpenedTitle" };
     case "out-of-steps":
       return count !== undefined

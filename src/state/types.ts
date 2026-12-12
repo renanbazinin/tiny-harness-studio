@@ -347,6 +347,8 @@ export type EvidenceFile = {
    * least two: a sign the reply was about this file even though neither names it (approximate).
    */
   related?: true;
+  /** A card file: how many of its first lines the card's preview showed the model. */
+  preview?: number;
 };
 
 /** A value a tool computed over a file instead of the model estimating it. */

@@ -131,8 +131,16 @@ describe("buildMessageEvidence on the sample files", () => {
     expect(ev?.toolCalls).toBe(0);
     expect(ev?.files.find((f) => f.name === "sales-2026.csv")).toMatchObject({ placement: "card", read: [], matched: [], calls: 0, named: true });
     const basis = answerBasis(ev);
+    // The model saw the card's preview: its first lines, which the warning counts.
+    const sales = ev?.files.find((f) => f.name === "sales-2026.csv");
+    expect(sales?.preview).toBeGreaterThan(0);
+    expect(sanitizeEvidence(ev)?.files.find((f) => f.name === "sales-2026.csv")?.preview).toBe(sales?.preview);
     // Only the file the reply is about: the log and the handbook have nothing to do with regions.
-    expect(basis[0]).toEqual({ code: "not-opened", tone: "warn", params: { file: "sales-2026.csv", others: 0 } });
+    expect(basis[0]).toEqual({
+      code: "not-opened",
+      tone: "warn",
+      params: { file: "sales-2026.csv", others: 0, count: sales?.preview, total: sales?.totalLines },
+    });
   });
 
   it("flags a preview-only answer the question points at, even when neither names the file", async () => {
@@ -140,12 +148,14 @@ describe("buildMessageEvidence on the sample files", () => {
     const ev = buildMessageEvidence(result, { question: REGION_QUESTION });
     expect(ev?.files.find((f) => f.name === "sales-2026.csv")).toMatchObject({ related: true });
     expect(ev?.files.find((f) => f.name === "sales-2026.csv")?.named).toBeUndefined();
-    expect(warnings(ev)).toEqual([{ code: "not-opened", tone: "warn", params: { file: "sales-2026.csv", others: 0 } }]);
+    const sales = ev?.files.find((f) => f.name === "sales-2026.csv");
+    const preview = { count: sales?.preview, total: sales?.totalLines };
+    expect(warnings(ev)).toEqual([{ code: "not-opened", tone: "warn", params: { file: "sales-2026.csv", others: 0, ...preview } }]);
     // A question that names the file counts as pointing at it too.
     const named = await askScripted([{ text: "North sold the most." }], {}, "Which region sold the most in sales-2026.csv?");
     const namedEv = buildMessageEvidence(named, { question: "Which region sold the most in sales-2026.csv?" });
     expect(namedEv?.files.find((f) => f.name === "sales-2026.csv")).toMatchObject({ asked: true });
-    expect(warnings(namedEv)[0]).toEqual({ code: "not-opened", tone: "warn", params: { file: "sales-2026.csv", others: 0 } });
+    expect(warnings(namedEv)[0]).toEqual({ code: "not-opened", tone: "warn", params: { file: "sales-2026.csv", others: 0, ...preview } });
   });
 
   it("does not warn under a correct answer from the whole file in the prompt (the tiny-note.txt sample question)", async () => {
