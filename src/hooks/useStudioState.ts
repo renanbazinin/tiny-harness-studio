@@ -1385,7 +1385,9 @@ export function useStudioState() {
             },
           });
         }
-        const web = webPlugin && pinned ? withoutFirstSearch(webPlugin) : webPlugin;
+        // No search of ours before the model's first turn when the chat has files: the question is
+        // most likely about them, and the decision sees only the message. The model can still search.
+        const web = webPlugin && (pinned || documentIds.length > 0) ? withoutFirstSearch(webPlugin) : webPlugin;
         const plugins = [...(web ? [web] : []), ...(pinned ? [pinned.plugin] : [])];
         result = await askWithHarness({
           store,
