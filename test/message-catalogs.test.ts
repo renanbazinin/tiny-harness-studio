@@ -155,7 +155,7 @@ describe("message, thinking and tool wording", () => {
     expect(en("message.basis.exactRows", { file, count: 1 })).toBe("Computed exactly over 1 row of sales-2026.csv");
     expect(en("message.basis.exactRows", { file, count: 1_220 })).toBe("Computed exactly over 1,220 rows of sales-2026.csv");
     expect(en("message.basis.readFraction", { file: "app.log", count: 46, total: 4_812 })).toBe("Read 46 of 4,812 lines of app.log");
-    expect(en("message.basis.notOpenedMore", { file, count: 2 })).toBe("Answered without looking inside sales-2026.csv and 2 more files");
+    expect(en("message.basis.notOpenedMore", { file, count: 2 })).toBe("Answered without opening sales-2026.csv and 2 more files");
     // Russian never agrees a noun with a number here: 1, 21 and 101 read as well as 5.
     for (const count of [1, 21, 101, 5]) {
       expect(ru("message.basis.exactRows", { file, count })).toMatch(/^Точный расчёт по строкам файла sales-2026\.csv: \d/u);
@@ -170,6 +170,12 @@ describe("message, thinking and tool wording", () => {
     expect(ar("message.basis.readFraction", { file: "app.log", count: 46, total: 560 })).toBe("قُرئ 46 من أصل 560 سطرًا في app.log");
     expect(ar("message.basis.readFraction", { file: "app.log", count: 46, total: 600 })).toBe("قُرئ 46 من أصل 600 سطر في app.log");
     expect(ar("message.basis.readFraction", { file: "app.log", count: 3, total: 8 })).toBe("قُرئ 3 من أصل 8 أسطر في app.log");
+    // An answer from the file card's preview says how much of the file that was.
+    const shown = { file, count: 8, total: 80 };
+    expect(en("message.basis.previewOnly", shown)).toBe("Answered from a preview only: the first 8 of 80 lines of sales-2026.csv");
+    expect(ru("message.basis.previewOnly", shown)).toBe("Ответ написан только по превью файла sales-2026.csv: первые строки, 8 из 80");
+    expect(he("message.basis.previewOnly", shown)).toBe("התשובה מבוססת רק על תצוגה מקדימה: 8 השורות הראשונות מתוך 80 בקובץ sales-2026.csv");
+    expect(ar("message.basis.previewOnly", shown)).toBe("استندت الإجابة إلى معاينة فقط: أول 8 من أصل 80 سطرًا في sales-2026.csv");
     // A grouped search can count 0 matches; Arabic has its own zero form.
     expect(ar("message.basis.exactMatches", { file, count: 0 })).toBe("عدّ دقيق: لا توجد أسطر مطابقة في sales-2026.csv");
     expect(ar("message.basis.exactRows", { file, count: 0 })).toBe("حساب دقيق من sales-2026.csv: لا توجد صفوف");
