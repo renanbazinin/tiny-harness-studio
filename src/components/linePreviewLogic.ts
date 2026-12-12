@@ -18,10 +18,12 @@ export type LinePreviewTarget = {
 /** Most lines of a "read" range loaded and marked (a raw run's prefix can be thousands of lines). */
 export const READ_PREVIEW_LINES = 200;
 
-/** The document a target opens: by id when it has one that is still in the library, else by name. */
+/**
+ * The document a target opens: by id when it has one (none once that file was removed: a newer file
+ * with its name is another file), else by name.
+ */
 export function findPreviewDocument(documents: readonly DocumentMeta[], target: LinePreviewTarget): DocumentMeta | undefined {
-  const byId = target.documentId ? documents.find((d) => d.id === target.documentId) : undefined;
-  if (byId) return byId;
+  if (target.documentId) return documents.find((d) => d.id === target.documentId);
   const lower = target.documentName.toLowerCase();
   return documents.find((d) => {
     const own = d.name.toLowerCase();

@@ -52,6 +52,7 @@ export const message = defineMessages({
       other: "Counted exactly: {count} matching lines in {file}",
     },
     "message.basis.exact": "Computed exactly from {file}",
+    "message.basis.partialCount": "Counted only part of {file}: the search stopped early",
     "message.basis.exactTitle": "A tool worked this out from the file itself; the model did not estimate it",
     "message.basis.readFraction": { by: "total", one: "Read {count} of {total} line of {file}", other: "Read {count} of {total} lines of {file}" },
     "message.basis.readCount": { one: "Read {count} line of {file}", other: "Read {count} lines of {file}" },
@@ -119,6 +120,7 @@ export const message = defineMessages({
     "message.basis.exactRows": "Точный расчёт по строкам файла {file}: {count}",
     "message.basis.exactMatches": "Точный подсчёт совпавших строк в файле {file}: {count}",
     "message.basis.exact": "Точный расчёт по файлу {file}",
+    "message.basis.partialCount": "Подсчитана только часть файла {file}: поиск остановился раньше времени",
     "message.basis.exactTitle": "Это значение вычислил инструмент по самому файлу, модель его не оценивала",
     "message.basis.readFraction": "Прочитано строк файла {file}: {count} из {total}",
     "message.basis.readCount": "Прочитано строк файла {file}: {count}",
@@ -190,6 +192,7 @@ export const message = defineMessages({
       other: "ספירה מדויקת: {count} שורות תואמות בקובץ {file}",
     },
     "message.basis.exact": "חישוב מדויק מתוך הקובץ {file}",
+    "message.basis.partialCount": "נספר רק חלק מהקובץ {file}: החיפוש נעצר מוקדם",
     "message.basis.exactTitle": "הערך חושב בכלי מתוך הקובץ עצמו ולא הוערך על ידי המודל",
     "message.basis.readFraction": {
       by: "total",
@@ -295,6 +298,7 @@ export const message = defineMessages({
       other: "عدّ دقيق: {count} سطر مطابق في {file}",
     },
     "message.basis.exact": "حساب دقيق من الملف {file}",
+    "message.basis.partialCount": "جرى عدّ جزء من الملف {file} فقط: توقّف البحث مبكرًا",
     "message.basis.exactTitle": "حسبت أداةٌ هذه القيمة من الملف نفسه، ولم يقدّرها النموذج",
     "message.basis.readFraction": {
       by: "total",

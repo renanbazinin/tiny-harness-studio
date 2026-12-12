@@ -64,11 +64,9 @@ function hebrew1255(bytes: Uint8Array): string | undefined {
 export function decodeText(bytes: Uint8Array, declared?: string): string {
   const bom = byBom(bytes);
   if (bom !== undefined) return bom;
-  const label = declared?.trim().toLowerCase();
-  if (label && !/^utf-?8$|^unicode-1-1-utf-8$|^utf-?16/.test(label)) {
-    const decoder = decoderFor(label, false);
-    if (decoder) return decoder.decode(bytes);
-  }
+  // TextDecoder says what a label means ("unicode" and "ucs-2" are UTF-16 too).
+  const decoder = declared ? decoderFor(declared, false) : undefined;
+  if (decoder && decoder.encoding !== "utf-8" && !decoder.encoding.startsWith("utf-16")) return decoder.decode(bytes);
   return strictUtf8(bytes) ?? hebrew1255(bytes) ?? new TextDecoder("utf-8").decode(bytes);
 }
 

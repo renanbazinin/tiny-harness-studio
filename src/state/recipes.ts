@@ -220,10 +220,10 @@ const DEFAULT_LIMITS: RecipeLimits = { resultCharacters: DEFAULT_BROWSER_BUDGET.
  * 50 and 60, and glog's `E` / `F` line prefixes.
  */
 export const ERROR_LEVELS_QUERY = [
+  // Run case-sensitive, as levelOf reads a bare level: "connection error" in a WARN line is not one.
   "\\b(?:ERROR|ERR|FATAL|CRIT(?:ICAL)?|EMERG|PANIC)\\b",
-  "\\[alert\\b",
-  '\\b(?:level|lvl|severity)=\\s*"?alert\\b',
-  '"(?:level|severity)"\\s*:\\s*"alert\\b',
+  // A level marked as one ([error], level=error, "level":"error") may be lowercase.
+  '(?:\\[|\\b(?:level|lvl|severity)=\\s*"?|"(?:level|severity)"\\s*:\\s*")(?:fatal|critical|crit|emerg|alert|ALERT|error|err|panic)\\b',
   '"level"\\s*:\\s*[56]0\\b',
   "^[EF]\\d{4} \\d{2}:\\d{2}:\\d{2}",
 ].join("|");
@@ -524,7 +524,7 @@ function exampleRanges(meta: DocumentMeta): Array<[number, number]> {
 function errorSearch(meta: DocumentMeta, groups: number): ToolCall {
   return {
     name: TOOL_NAMES.search,
-    args: { document_id: meta.id, query: ERROR_LEVELS_QUERY, mode: "regex", group_by: "shape", max_results: groups },
+    args: { document_id: meta.id, query: ERROR_LEVELS_QUERY, mode: "regex", case_sensitive: true, group_by: "shape", max_results: groups },
   };
 }
 

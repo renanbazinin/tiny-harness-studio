@@ -56,6 +56,8 @@ function itemText(item: BasisItem, file: ReactNode): ItemText {
       return { key: "message.basis.exactMatches", nodes: { file, ...withCount }, titleKey: "message.basis.exactTitle" };
     case "exact":
       return { key: "message.basis.exact", nodes: { file }, titleKey: "message.basis.exactTitle" };
+    case "partial-count":
+      return { key: "message.basis.partialCount", nodes: { file } };
     case "read-fraction":
       return total !== undefined && total > 0
         ? { key: "message.basis.readFraction", nodes: { file, count: count ?? 0, total }, titleKey: "message.basis.readTitle" }

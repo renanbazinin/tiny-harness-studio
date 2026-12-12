@@ -13,6 +13,7 @@ import {
   buildMessageEvidence,
   capRanges,
   evidenceSources,
+  exactOf,
   lineCount,
   MAX_EVIDENCE_FILES,
   MAX_EVIDENCE_RANGES,
@@ -189,6 +190,18 @@ describe("buildMessageEvidence on the sample files", () => {
     const basis = answerBasis(ev);
     expect(basis[0]).toEqual({ code: "exact-rows", tone: "ok", params: { file: "sales-2026.csv", count: 1_220 } });
     expect(basis.some((item) => item.code === "not-opened")).toBe(false);
+  });
+
+  it("does not call a search that stopped early an exact count", () => {
+    const steps = (stopped: boolean) =>
+      [{
+        name: "search_document",
+        args: { document_id: "sample-prod-outage", query: "ERROR", mode: "regex", group_by: "shape" },
+        result: { group_by: "shape", total_matching_lines: 25_012, ...(stopped ? { stopped_early: true } : {}) },
+      }] as unknown as Parameters<typeof exactOf>[0];
+    expect(exactOf(steps(false), new Set(["sample-prod-outage"]))).toHaveLength(1);
+    const partial = exactOf(steps(true), new Set(["sample-prod-outage"]));
+    expect(partial).toEqual([{ tool: "search_document", documentId: "sample-prod-outage", partial: true }]);
   });
 
   it("records running out of tool rounds", async () => {

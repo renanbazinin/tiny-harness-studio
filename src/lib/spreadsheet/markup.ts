@@ -13,6 +13,14 @@
 
 export type MarkupAttributes = ReadonlyMap<string, string>;
 
+/**
+ * Throws a RangeError (shown as "too large") for a row or column past Excel's own sheet size: a few
+ * bytes naming row 100,000,000 would otherwise fill memory with empty rows.
+ */
+export function withinSheet(row: number, column = 0): void {
+  if (row > 1_048_576 || column >= 16_384) throw new RangeError("The sheet is larger than Excel allows.");
+}
+
 export type MarkupHandler = {
   open?(name: string, attributes: MarkupAttributes, selfClosing: boolean): void;
   close?(name: string): void;

@@ -9,7 +9,7 @@
  * Cell comments are not cell text. Hidden worksheets are skipped.
  */
 import type { Sheet } from "./layout";
-import { scanMarkup } from "./markup";
+import { scanMarkup, withinSheet } from "./markup";
 
 /** "2026-01-06T00:00:00.000" → "2026-01-06"; "2026-01-06T13:45:00.000" → "2026-01-06 13:45". */
 export function isoDateTime(value: string): string {
@@ -79,6 +79,14 @@ export function spreadsheetMlSheets(source: string): Sheet[] {
           if (!sheet) break;
           const at = index(attributes.get("index"));
           const target = at ?? rowNumber + 1;
+          withinSheet(target);
+          // Rows left out (ss:Index) still use up a cell merged down from above.
+          const skipped = target - rowNumber - 1;
+          for (const [column, left] of [...mergedDown]) {
+            if (skipped <= 0) break;
+            if (left <= skipped) mergedDown.delete(column);
+            else mergedDown.set(column, left - skipped);
+          }
           while (sheet.rows.length < target - 1) sheet.rows.push([]);
           rowNumber = target;
           row = [];
@@ -90,6 +98,7 @@ export function spreadsheetMlSheets(source: string): Sheet[] {
           const given = index(attributes.get("index"));
           let column = given === undefined ? nextColumn : given - 1;
           if (given === undefined) while (mergedDown.has(column)) column += 1;
+          withinSheet(rowNumber, column);
           cell = {
             column,
             across: Math.min(Number.parseInt(attributes.get("mergeacross") ?? "0", 10) || 0, 255),

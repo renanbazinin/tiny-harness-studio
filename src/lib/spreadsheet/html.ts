@@ -84,7 +84,7 @@ export function htmlSheet(source: string, name = "Sheet1"): Sheet {
     {
       open(tag, attributes) {
         if (tag === "head") inHead = true;
-        else if (tag === "body") inHead = false;
+        else if (tag === "body" || tag === "table") inHead = false; // HTML may leave out </head> and <body>
         if (inHead) return;
         const table = current();
         if (tag === "table") {

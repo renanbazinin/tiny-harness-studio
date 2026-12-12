@@ -244,8 +244,8 @@ function documentIdOf(step: ToolStepRecord): string {
   return typeof id === "string" ? id.trim() : "";
 }
 
-/** Exact computations of the run: aggregate_table calls and grouped searches that worked. */
-function exactOf(steps: readonly ToolStepRecord[] | undefined, fileIds: ReadonlySet<string>): EvidenceExact[] {
+/** Exact computations of the run: aggregate_table calls and grouped searches that worked (`partial` when a search stopped early). */
+export function exactOf(steps: readonly ToolStepRecord[] | undefined, fileIds: ReadonlySet<string>): EvidenceExact[] {
   const byKey = new Map<string, EvidenceExact>();
   for (const step of steps ?? []) {
     if (step.error !== undefined || step.deduped === true) continue;
@@ -259,7 +259,8 @@ function exactOf(steps: readonly ToolStepRecord[] | undefined, fileIds: Readonly
       entry = { tool: step.name, documentId, ...(rows >= 0 ? { rows } : {}) };
     } else if (step.name === SEARCH_TOOL && typeof result.group_by === "string" && result.group_by !== "") {
       const matches = count(result.total_matching_lines, -1);
-      entry = { tool: step.name, documentId, ...(matches >= 0 ? { matches } : {}) };
+      // A search that stopped early counted only part of the file: no count to show as exact.
+      entry = result.stopped_early === true ? { tool: step.name, documentId, partial: true } : { tool: step.name, documentId, ...(matches >= 0 ? { matches } : {}) };
     } else {
       continue;
     }
@@ -272,7 +273,8 @@ function exactOf(steps: readonly ToolStepRecord[] | undefined, fileIds: Readonly
     // The same computation again on the same file: one entry with the largest count.
     const rows = Math.max(earlier.rows ?? -1, entry.rows ?? -1);
     const matches = Math.max(earlier.matches ?? -1, entry.matches ?? -1);
-    byKey.set(key, { tool: entry.tool, documentId, ...(rows >= 0 ? { rows } : {}), ...(matches >= 0 ? { matches } : {}) });
+    const partial = earlier.partial === true && entry.partial === true;
+    byKey.set(key, { tool: entry.tool, documentId, ...(rows >= 0 ? { rows } : {}), ...(matches >= 0 ? { matches } : {}), ...(partial ? { partial } : {}) });
   }
   return [...byKey.values()].slice(0, MAX_EVIDENCE_EXACT);
 }
@@ -451,6 +453,7 @@ export type BasisTone = "ok" | "info" | "warn";
  * - "hidden-before-answer" (warn, approximate): the context window ran short and older results were
  *   cut down; `count` (when known) older tool rounds were stand-ins when it answered.
  * - "exact-rows" / "exact-matches" / "exact" (ok): a tool computed over the file (`count` rows / matching lines).
+ * - "partial-count" (warn): a grouped search stopped early, so it counted only part of the file.
  * - "read-fraction" (info): `count` of the file's `total` lines were shown (no `total` when the
  *   length is unknown). Normal for big files.
  * - "read-all" (info): every line of a file it read with tools.
@@ -467,6 +470,7 @@ export type BasisCode =
   | "exact-rows"
   | "exact-matches"
   | "exact"
+  | "partial-count"
   | "read-fraction"
   | "read-all"
   | "summarized"
@@ -575,7 +579,8 @@ export function answerBasis(evidence: MessageEvidence | undefined | null): Basis
   for (const entry of exact) {
     const file = byId.get(entry.documentId);
     if (!file) continue;
-    if (entry.rows !== undefined) items.push({ code: "exact-rows", tone: "ok", params: { file: file.name, count: entry.rows } });
+    if (entry.partial === true) items.push({ code: "partial-count", tone: "warn", params: { file: file.name } });
+    else if (entry.rows !== undefined) items.push({ code: "exact-rows", tone: "ok", params: { file: file.name, count: entry.rows } });
     else if (entry.matches !== undefined) items.push({ code: "exact-matches", tone: "ok", params: { file: file.name, count: entry.matches } });
     else items.push({ code: "exact", tone: "ok", params: { file: file.name } });
   }
@@ -688,7 +693,7 @@ function sanitizeExact(raw: unknown, fileIds: ReadonlySet<string>): EvidenceExac
   if (!tool || !fileIds.has(documentId)) return null;
   const rows = count(raw.rows, -1);
   const matches = count(raw.matches, -1);
-  return { tool, documentId, ...(rows >= 0 ? { rows } : {}), ...(matches >= 0 ? { matches } : {}) };
+  return { tool, documentId, ...(rows >= 0 ? { rows } : {}), ...(matches >= 0 ? { matches } : {}), ...(raw.partial === true ? { partial: true as const } : {}) };
 }
 
 /**

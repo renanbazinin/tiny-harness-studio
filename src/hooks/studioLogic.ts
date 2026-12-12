@@ -673,20 +673,14 @@ export function queuedPromptOf(entry: QueueEntry | null): QueuedPrompt | null {
 }
 
 /**
- * The queue entry after `text` (sent with `pin`, if any) is queued for the chat that `existing`
- * already waits in: the texts merged (see {@link mergeQueuedText}), and the first pin kept, so a
- * recipe chip's step still runs when a question is added to it, and a question added to a typed one
- * brings its own step. `waitsFor` names the preset when a load is running.
+ * The queue entry after `text` is queued for the chat that `existing` already waits in: the
+ * texts merged (see {@link mergeQueuedText}) and no pin. A pin is one question's first step, with
+ * the turns for that step only: two questions sent as one get the usual tool turns. `waitsFor`
+ * names the preset when a load is running.
  */
-export function mergedQueueEntry(
-  existing: QueueEntry,
-  text: string,
-  pin: RecipePin | undefined,
-  waitsFor: { presetId?: string },
-): QueueEntry {
-  const keptPin = existing.pin ?? pin;
-  const { pin: _old, ...rest } = existing;
-  return { ...rest, text: mergeQueuedText(existing.text, text), ...waitsFor, ...(keptPin ? { pin: keptPin } : {}) };
+export function mergedQueueEntry(existing: QueueEntry, text: string, waitsFor: { presetId?: string }): QueueEntry {
+  const { pin: _pin, ...rest } = existing;
+  return { ...rest, text: mergeQueuedText(existing.text, text), ...waitsFor };
 }
 
 /**
@@ -1058,7 +1052,8 @@ export function looksBinary(bytes: Uint8Array): boolean {
 export async function uploadIngestInput(name: string, mimeType: string | undefined, bytes: Uint8Array): Promise<IngestInput | UploadErrorCode> {
   const sheet = await readSpreadsheet(name, bytes);
   if (sheet?.kind === "legacy-excel") return "legacy-excel";
-  if (sheet) return { name, text: sheet.text, format: sheet.format, mimeType: sheet.format === "csv" ? "text/csv" : "text/markdown" };
+  // A workbook that gave no text goes in as any other file would, not as an empty document.
+  if (sheet?.text.trim()) return { name, text: sheet.text, format: sheet.format, mimeType: sheet.format === "csv" ? "text/csv" : "text/markdown" };
   if (looksBinary(bytes)) return "unsupported";
   const text = decodeUploadText(bytes);
   if (isDelimitedFile(name, mimeType)) {
