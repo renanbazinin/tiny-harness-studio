@@ -10,7 +10,7 @@
  * hidden sheets are skipped.
  */
 import type { Sheet } from "./layout";
-import { scanMarkup } from "./markup";
+import { scanMarkup, withinSheet } from "./markup";
 import { readZipEntry, zipEntries, type ZipEntry } from "./zip";
 
 type Relationship = { type: string; target: string };
@@ -88,7 +88,8 @@ function sharedStrings(xml: string): string[] {
   return strings;
 }
 
-export type FormatKind = "date" | "time" | "datetime" | "percent" | "number";
+/** "time" is a clock time of day (h:mm); "duration" counts hours past 24 ([h]:mm), as Excel shows them. */
+export type FormatKind = "date" | "time" | "duration" | "datetime" | "percent" | "number";
 
 const BUILT_IN_FORMATS: Record<number, FormatKind> = {
   9: "percent",
@@ -103,7 +104,7 @@ const BUILT_IN_FORMATS: Record<number, FormatKind> = {
   21: "time",
   22: "datetime",
   45: "time",
-  46: "time",
+  46: "duration",
   47: "time",
 };
 // East Asian built-in date formats.
@@ -123,7 +124,7 @@ export function formatKind(code: string): FormatKind {
   const date = /[dy]/.test(section) || (/m/.test(section) && !time);
   if (date && time) return "datetime";
   if (date) return "date";
-  if (time) return "time";
+  if (time) return /\[[hms]+\]/.test(section) ? "duration" : "time";
   return "number";
 }
 
@@ -160,7 +161,7 @@ export function numberText(raw: string): string {
 const pad = (n: number): string => String(n).padStart(2, "0");
 
 /** An Excel serial date (days since 1899-12-30, or since 1904-01-01) as text of the given kind. */
-export function serialDate(serial: number, kind: "date" | "time" | "datetime", date1904 = false): string | undefined {
+export function serialDate(serial: number, kind: "date" | "time" | "duration" | "datetime", date1904 = false): string | undefined {
   if (!Number.isFinite(serial) || serial < 0 || serial >= 2958466) return undefined;
   let days = Math.floor(serial);
   let seconds = Math.round((serial - days) * 86400);
@@ -173,7 +174,8 @@ export function serialDate(serial: number, kind: "date" | "time" | "datetime", d
     const hm = `${pad(hours)}:${pad(Math.floor(rest / 60))}`;
     return rest % 60 ? `${hm}:${pad(rest % 60)}` : hm;
   };
-  if (kind === "time") return clock(days * 24 + Math.floor(seconds / 3600));
+  if (kind === "duration") return clock(days * 24 + Math.floor(seconds / 3600));
+  if (kind === "time") return clock(Math.floor(seconds / 3600));
   let date: string;
   if (!date1904 && days === 60) date = "1900-02-29"; // Excel's own leap day, kept as Excel shows it
   else {
@@ -229,6 +231,7 @@ function worksheetRows(xml: string, strings: readonly string[], kinds: readonly 
       switch (tag) {
         case "row": {
           const target = rowOf(attributes.get("r") ?? "") ?? rowNumber + 1;
+          withinSheet(target);
           while (rows.length < target - 1) rows.push([]);
           rowNumber = target;
           row = [];

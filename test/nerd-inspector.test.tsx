@@ -214,11 +214,12 @@ describe("citation line preview", () => {
     expect(render(<LinePreviewModal target={null} documents={[doc]} store={store} onClose={vi.fn()} onInspectInNerd={vi.fn()} />)).toBe("");
   });
 
-  it("opens the target's own document when two files share a name, and falls back to the name", () => {
+  it("opens the target's own document when two files share a name, by name only without an id", () => {
     const twin = { ...MOCK_DOCUMENTS.salesCsv, id: "twin", name: doc.name };
     expect(findPreviewDocument([doc, twin], { documentName: doc.name, documentId: "twin", line: 1 })).toBe(twin);
     expect(findPreviewDocument([doc, twin], { documentName: doc.name, line: 1 })).toBe(doc);
-    expect(findPreviewDocument([doc, twin], { documentName: doc.name, documentId: "gone", line: 1 })).toBe(doc);
+    // Its file was removed: a file with the same name is another file.
+    expect(findPreviewDocument([doc, twin], { documentName: doc.name, documentId: "gone", line: 1 })).toBeUndefined();
   });
 
   it("marks a cited range whole and a read range only up to its first lines", () => {

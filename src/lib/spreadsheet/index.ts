@@ -45,6 +45,8 @@ export type SpreadsheetImport =
 const LEGACY_EXTENSIONS = new Set(["xls", "xlt"]);
 const OOXML_EXTENSIONS = new Set(["xlsx", "xlsm", "xltx", "xltm"]);
 const HTML_EXTENSIONS = new Set(["htm", "html", "xhtml", "mht", "mhtml"]);
+/** Names Excel 2003 XML may have: only these are read for its marker, so a text file that quotes it stays text. */
+const SPREADSHEET_ML_EXTENSIONS = new Set(["xls", "xlt", "xml"]);
 
 const OLE_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
@@ -62,8 +64,8 @@ function head(bytes: Uint8Array, length = 16384): string {
 
 const SPREADSHEET_ML = /<\?mso-application[^>]*progid\s*=\s*["']Excel\.Sheet|<(?:\w+:)?Workbook\b[^>]*urn:schemas-microsoft-com:office:spreadsheet/i;
 const HTML_MARKUP = /<(?:!doctype\s+html|html|head|body|meta|style|table|tr|td)[\s>/]/i;
-/** What Excel writes into a page it saves: the Office namespaces or `ProgId=Excel.Sheet`. */
-const EXCEL_HTML = /urn:schemas-microsoft-com:office:excel|ProgId[^>]*Excel\.Sheet|<x:ExcelWorkbook/i;
+/** What Excel writes into a page it saves: `ProgId=Excel.Sheet` or its workbook block (Outlook and Word declare the namespace too). */
+const EXCEL_HTML = /ProgId[^>]*Excel\.Sheet|<x:ExcelWorkbook/i;
 
 const htmlCharset = (text: string): string | undefined => /<meta\b[^>]*charset\s*=\s*["']?\s*([\w.:-]+)/i.exec(text)?.[1];
 const xmlEncoding = (text: string): string | undefined => /^\s*<\?xml\b[^>]*encoding\s*=\s*["']([\w.:-]+)["']/i.exec(text)?.[1];
@@ -252,8 +254,8 @@ const converted = (sheets: readonly Sheet[], source: SpreadsheetSource): Spreads
 export async function readSpreadsheet(name: string, bytes: Uint8Array): Promise<SpreadsheetImport | undefined> {
   const extension = extensionOf(name);
   if (isOle(bytes)) {
-    // Only under an Excel name: an OLE file is also a .doc, a .msg, a .ppt…
-    if (!LEGACY_EXTENSIONS.has(extension)) return undefined;
+    // Only under an Excel name: an OLE file is also a .doc, a .msg, a .ppt… An .xlsx with a password is one too.
+    if (!LEGACY_EXTENSIONS.has(extension) && !OOXML_EXTENSIONS.has(extension)) return undefined;
     const sheets = await biffSheets(bytes);
     return sheets ? converted(sheets, "biff") : { kind: "legacy-excel" };
   }
@@ -272,7 +274,7 @@ export async function readSpreadsheet(name: string, bytes: Uint8Array): Promise<
   }
   const start = head(bytes);
   if (start.includes("\u0000")) return undefined;
-  if (SPREADSHEET_ML.test(start)) return converted(spreadsheetMlSheets(decodeText(bytes, xmlEncoding(start))), "spreadsheetml");
+  if (SPREADSHEET_ML_EXTENSIONS.has(extension) && SPREADSHEET_ML.test(start)) return converted(spreadsheetMlSheets(decodeText(bytes, xmlEncoding(start))), "spreadsheetml");
   const legacyName = LEGACY_EXTENSIONS.has(extension);
   if ((legacyName && HTML_MARKUP.test(start)) || (HTML_EXTENSIONS.has(extension) && EXCEL_HTML.test(start))) {
     return converted([htmlSheet(decodeText(bytes, htmlCharset(start)))], "html");

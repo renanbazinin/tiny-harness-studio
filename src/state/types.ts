@@ -358,6 +358,8 @@ export type EvidenceExact = {
   rows?: number;
   /** Grouped search: every matching line counted. */
   matches?: number;
+  /** Grouped search that stopped early: it counted only part of the file (no `matches`). */
+  partial?: true;
 };
 
 /**

@@ -356,11 +356,15 @@ describe("binary .xls (SheetJS)", () => {
     blanked.fill(0, 1536, 4000); // the workbook stream's records: SheetJS finds no sheet
     expect(await readSpreadsheet("blanked.xls", blanked)).toEqual({ kind: "legacy-excel" });
     expect(await readSpreadsheet("letter.xls", ole({ "/WordDocument": new Uint8Array(600).fill(7) }))).toEqual({ kind: "legacy-excel" });
+    // An .xlsx with a password is an OLE file too.
+    expect(await readSpreadsheet("budget.xlsx", bytesOf("tax-biff-password.xls"))).toEqual({ kind: "legacy-excel" });
   });
 
   it("loads SheetJS with import() only, so the app's bundle does not carry it", () => {
     const SRC = new URL("../src/", import.meta.url);
-    const files = readdirSync(SRC, { encoding: "utf8", recursive: true }).filter((file) => /\.tsx?$/.test(file));
+    const files = readdirSync(SRC, { encoding: "utf8", recursive: true })
+      .map((file) => file.replaceAll("\\", "/")) // Windows gives back-slashes
+      .filter((file) => /\.tsx?$/.test(file));
     expect(files).toContain("lib/spreadsheet/biff.ts");
     for (const file of files) {
       const source = readFileSync(new URL(file, SRC), "utf8");
@@ -1243,8 +1247,12 @@ describe("htmlSheet", () => {
   it("converts .htm only when Excel wrote it", async () => {
     const page = "<html><body><table><tr><td>a</td><td>b</td></tr><tr><td>1</td><td>2</td></tr></table></body></html>";
     expect(await readSpreadsheet("page.html", utf8(page))).toBeUndefined();
-    const excel = `<html xmlns:x="urn:schemas-microsoft-com:office:excel">${page.slice(6)}`;
+    // Outlook and Word declare Excel's namespace too: only Excel's ProgId or workbook block counts.
+    expect(await readSpreadsheet("email.htm", utf8(`<html xmlns:x="urn:schemas-microsoft-com:office:excel">${page.slice(6)}`))).toBeUndefined();
+    const excel = `<html><head><meta name=ProgId content=Excel.Sheet></head>${page.slice(6)}`;
     expect((await converted("book.htm", utf8(excel))).text).toBe("a,b\n1,2\n");
+    // A page may leave out </head> and <body>.
+    expect((await converted("export.xls", utf8("<html><head><meta charset=utf-8><table><tr><td>a</td></tr><tr><td>1</td></tr></table>"))).text).toBe("a\n1\n");
   });
 });
 
@@ -1277,11 +1285,21 @@ describe("spreadsheetMlSheets", () => {
       ["", "12.5", "2026-01-06", "TRUE"],
       ["bold text", "2026-01-06 13:45", "", "", "after merge"],
     ]);
+    // Rows left out with ss:Index use up a cell merged down over them.
+    const merged = spreadsheetMlSheets(workbook(`<Worksheet ss:Name="S"><Table>
+      <Row><Cell ss:MergeAcross="2" ss:MergeDown="2"><Data ss:Type="String">Title</Data></Cell></Row>
+      <Row ss:Index="4"><Cell><Data ss:Type="String">Date</Data></Cell><Cell><Data ss:Type="String">Amount</Data></Cell></Row>
+    </Table></Worksheet>`));
+    expect(merged[0]?.rows.at(-1)).toEqual(["Date", "Amount"]);
+    // A row past Excel's own size is "too large", not millions of empty rows.
+    expect(() => spreadsheetMlSheets(workbook('<Worksheet ss:Name="S"><Table><Row ss:Index="100000000"/></Table></Worksheet>'))).toThrow(RangeError);
   });
 
-  it("reads the XML under any name, in the encoding it declares", async () => {
+  it("reads the XML under an Excel or .xml name only, in the encoding it declares", async () => {
     const xml = workbook('<Worksheet ss:Name="S"><Table><Row><Cell><Data ss:Type="String">a</Data></Cell><Cell><Data ss:Type="String">b</Data></Cell></Row><Row><Cell><Data ss:Type="Number">1</Data></Cell><Cell><Data ss:Type="Number">2</Data></Cell></Row></Table></Worksheet>');
     expect((await converted("export.xml", utf8(xml))).text).toBe("a,b\n1,2\n");
+    // Notes or code that quote the marker stay text.
+    expect(await readSpreadsheet("notes.md", utf8(xml))).toBeUndefined();
   });
 
   it("writes DateTime values as dates, times or both", () => {
@@ -1364,7 +1382,8 @@ describe("xlsxSheets", () => {
     expect(serialDate(45000, "date")).toBe("2023-03-15");
     expect(serialDate(45000.5, "date")).toBe("2023-03-15");
     expect(serialDate(45000.999999, "datetime")).toBe("2023-03-16");
-    expect(serialDate(1.5, "time")).toBe("36:00");
+    expect(serialDate(1.5, "time")).toBe("12:00"); // h:mm is the time of day
+    expect(serialDate(1.5, "duration")).toBe("36:00"); // [h]:mm counts past 24
     expect(serialDate(-1, "date")).toBeUndefined();
   });
 
@@ -1374,7 +1393,7 @@ describe("xlsxSheets", () => {
     expect(formatKind("mmm-yy")).toBe("date");
     expect(formatKind("h:mm")).toBe("time");
     expect(formatKind("mm:ss")).toBe("time");
-    expect(formatKind("[h]:mm:ss")).toBe("time");
+    expect(formatKind("[h]:mm:ss")).toBe("duration");
     expect(formatKind("yyyy-mm-dd hh:mm")).toBe("datetime");
     expect(formatKind('#,##0.00 "₪"')).toBe("number");
     expect(formatKind('"day" 0')).toBe("number");
@@ -2045,6 +2064,8 @@ describe("text decoding", () => {
     expect(decodeText(utf8("שלום"), "x-unknown-charset")).toBe("שלום");
     expect(decodeText(Uint8Array.from([0xf9, 0xec, 0xe5, 0xed]))).toBe("שלום");
     expect(decodeText(Uint8Array.from([0x61, 0xff]))).toBe("a\ufffd");
+    // "unicode" is a UTF-16 label too: without a byte order mark it was read as ASCII.
+    expect(decodeText(utf8("שלום"), "unicode")).toBe("שלום");
   });
 
   it("decodes the character references of XML and HTML", () => {

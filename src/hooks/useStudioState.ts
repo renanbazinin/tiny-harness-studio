@@ -984,7 +984,7 @@ export function useStudioState() {
     const existing = queueRef.current;
     const waitsFor = presetId ? { presetId } : {};
     if (existing && existing.conversationId === conversationId) {
-      setQueue(mergedQueueEntry(existing, text, pin, waitsFor));
+      setQueue(mergedQueueEntry(existing, text, waitsFor));
       return;
     }
     if (existing) returnTextToDraft(existing.conversationId, existing.text);

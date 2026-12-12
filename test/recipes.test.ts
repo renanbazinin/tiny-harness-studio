@@ -221,7 +221,7 @@ describe("recipeFirstCalls on the sample files", () => {
     const [search, ...reads] = calls;
     expect(search).toEqual({
       name: TOOL_NAMES.search,
-      args: { document_id: OUTAGE, query: ERROR_LEVELS_QUERY, mode: "regex", group_by: "shape", max_results: 10 },
+      args: { document_id: OUTAGE, query: ERROR_LEVELS_QUERY, mode: "regex", case_sensitive: true, group_by: "shape", max_results: 10 },
     });
     // The profile's three top ERROR / FATAL templates (FATAL first), each read with a line around it.
     const top = (log.logProfile?.topIssues ?? []).filter((issue) => issue.level === "ERROR" || issue.level === "FATAL").slice(0, 3);
@@ -704,12 +704,12 @@ describe("the errors search on other log styles", () => {
     const levels = doc.meta.logProfile?.levels ?? {};
     const expected = (levels.ERROR ?? 0) + (levels.FATAL ?? 0);
     expect(expected).toBeGreaterThan(0);
-    const found = await searchDocument(doc, { query: ERROR_LEVELS_QUERY, mode: "regex", groupBy: "shape" });
+    const found = await searchDocument(doc, { query: ERROR_LEVELS_QUERY, mode: "regex", caseSensitive: true, groupBy: "shape" });
     expect(found.totalMatchingLines).toBe(expected);
   });
 
   it("matches what levelOf calls ERROR or FATAL line by line, and not an alert named in a message", () => {
-    const pattern = new RegExp(ERROR_LEVELS_QUERY, "iu");
+    const pattern = new RegExp(ERROR_LEVELS_QUERY, "u");
     const lines = [
       "2026-12-09 10:00:00 ERROR db down",
       "2026-12-09 10:00:00 ERR db down",
@@ -738,6 +738,8 @@ describe("the errors search on other log styles", () => {
       "I1209 10:00:00.000000  42 a.cc:1] ok",
       "W1209 10:00:00.000000  42 a.cc:1] slow",
       "2026-12-09 10:00:00 INFO 0 errors",
+      "2026-12-09 10:00:00 WARN db pool: connection error, retrying",
+      "2026-12-09 10:00:00 INFO job finished with 0 error",
     ]) {
       expect(pattern.test(line), line).toBe(false);
     }
