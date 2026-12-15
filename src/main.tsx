@@ -19,3 +19,6 @@ createRoot(document.getElementById("root")!).render(
     </I18nProvider>
   </StrictMode>,
 );
+
+// Dev builds only, with ?acceptance in the URL: the acceptance test runner (acceptance/README.md).
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("acceptance")) void import("../acceptance/runner");

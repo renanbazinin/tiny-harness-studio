@@ -1,0 +1,587 @@
+{
+  "model": "Qwen3.5-2B-q4f16_1-MLC (WebGPU)",
+  "modelId": "Qwen3.5-2B-q4f16_1-MLC",
+  "backend": "webgpu",
+  "harness": "github:renanbazinin/keyhole-harness#a6b1b915526060cc7975ca31a2a01951a5cdf1cc",
+  "think": "on",
+  "date": "2026-12-15T17:55:12.196Z",
+  "contextTokens": 4096,
+  "configuredContextTokens": 8192,
+  "scenarios": [
+    {
+      "id": "capital",
+      "pass": true,
+      "notes": [],
+      "answer": "The capital of Australia is Canberra.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 19578,
+        "firstAnswerMs": 30666,
+        "generationMs": 30835,
+        "thinkingMs": 11039,
+        "inputTokens": 312,
+        "outputTokens": 369,
+        "thoughtTokens": 399,
+        "decodeTps": 34.3,
+        "prefillTps": 16,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 217
+      },
+      "provenance": []
+    },
+    {
+      "id": "pens",
+      "pass": false,
+      "notes": [
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: total in dollars 8 is not stated"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 712,
+        "generationMs": 88083,
+        "thinkingMs": 86813,
+        "inputTokens": 664,
+        "outputTokens": 3072,
+        "thoughtTokens": 3453,
+        "decodeTps": 37.3,
+        "prefillTps": 556.3,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 251
+      },
+      "provenance": [
+        {
+          "label": "total in dollars",
+          "value": 8,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bullets",
+      "pass": false,
+      "notes": [
+        "fail: error code \"repetition\"",
+        "fail: finish \"repetition\" is not a normal finish",
+        "fail: empty answer",
+        "fail: 0 bullets, not 3",
+        "fail: no bullet for red, green, blue"
+      ],
+      "answer": "",
+      "finish": "repetition",
+      "errorCode": "repetition",
+      "metrics": {
+        "ttftMs": 713,
+        "generationMs": 38628,
+        "thinkingMs": 37870,
+        "outputTokens": 1487,
+        "thoughtTokens": 1487,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 221
+      },
+      "provenance": []
+    },
+    {
+      "id": "memory",
+      "pass": false,
+      "notes": [
+        "fail: reply 1: cut at the token limit (finish \"length\")",
+        "fail: reply 1: copies prompt text: \"then write a direct helpful final answer\"",
+        "fail: reply 2: cut at the token limit (finish \"length\")",
+        "fail: reply 2: reads like leaked reasoning",
+        "fail: reply 2: copies prompt text: \"the user for normal conversation greetings or general questions that do not need the attached files reply directly without calling tools\""
+      ],
+      "answer": ", then write a direct, helpful final answer.\"\n    *   Actually, looking at the very last user message provided in the context window (the one I'm responding to now), it seems like a continuation of a session where the AI previously failed or didn't provide information. The current prompt is asking for my response to \"What city do I live in?\".\n    *   Wait, I am an AI model. My internal knowledge base should know that Haifa is a city in Israel.\n    *   My system instructions say: \"Reply in the same language as the user... For normal conversation, greetings, or general questions that do not need the attached files, reply directly without calling tools.\"\n    *   The instruction also says \"Briefly think step by step (1-4 short sentences) before closing , then write a direct, helpful final answer.\"\n    *   There is a slight contradiction in the instructions regarding whether to call tools vs. answer directly. Haifa is common knowledge. No documents are needed.\n    *   So, I should answer directly.\n\n2.  **Constraint Checklist & Confidence Score:**\n    1.  Reply in the same language as the user? Yes (English).\n    2.  For normal conversation, greetings, or general questions that do not need the attached files, reply directly without calling tools? Yes.\n    3.  Briefly think step by step (1-4 short sentences) before closing ？Yes.\n    4.  Write a direct, helpful final answer? Yes.\n\n3.  **Confidence Score:** 100%\n\n4.  **Internal Reasoning:**\n    *   Haifa is a well-known city in Israel…",
+      "finish": "length",
+      "metrics": {
+        "ttftMs": 920,
+        "firstAnswerMs": 48798,
+        "generationMs": 90710,
+        "thinkingMs": 46981,
+        "inputTokens": 1072,
+        "outputTokens": 3072,
+        "thoughtTokens": 1700,
+        "decodeTps": 36.8,
+        "prefillTps": 617,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 483
+      },
+      "provenance": []
+    },
+    {
+      "id": "hebrew",
+      "pass": true,
+      "notes": [],
+      "answer": "בירת צרפת היא פריז.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 799,
+        "firstAnswerMs": 4433,
+        "generationMs": 4682,
+        "thinkingMs": 3582,
+        "inputTokens": 347,
+        "outputTokens": 156,
+        "thoughtTokens": 163,
+        "decodeTps": 42.5,
+        "prefillTps": 474.1,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 254
+      },
+      "provenance": []
+    },
+    {
+      "id": "note-inline",
+      "pass": false,
+      "notes": [
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: day Saturday is not named",
+        "fail: start time 03:00 is not given",
+        "end time 03:20 not given",
+        "time zone UTC not given"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 1416,
+        "generationMs": 92213,
+        "thinkingMs": 89613,
+        "inputTokens": 1478,
+        "outputTokens": 3072,
+        "thoughtTokens": 3326,
+        "decodeTps": 35.8,
+        "prefillTps": 590.1,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 704
+      },
+      "provenance": [
+        {
+          "label": "day",
+          "value": "Saturday",
+          "inAnswer": false,
+          "seenIn": [
+            "inline"
+          ]
+        },
+        {
+          "label": "start time",
+          "value": "03:00",
+          "inAnswer": false,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-fatal",
+      "pass": false,
+      "notes": [
+        "fail: node pg-prod-eu-01 is not named",
+        "fail: root cause not named (NVMe controller firmware stall on /dev/nvme0n1 caused fsync stall)",
+        "gives line 368; the card prints L368, so that alone is no sign of reading",
+        "no tool result showed the FATAL line"
+      ],
+      "answer": "Based on the outage.log analysis, here's what I found:\n\n**Database Node:** `pg-prod-eu-0` (from the `[FATAL]` message indicating `[db-router]` failure)\n\n**Line Number:** 368\n\n**Root Cause:** High replication lag between replica nodes during the network partition (lines 368-369). The `db-router` component experienced a critical failure where one replica could not connect to another replica due to network issues. This resulted in failed authentication attempts (auth-proxy failures), inventory synchronization problems (inventory-worker errors), and checkout processing delays (checkout-svc errors).\n\nThe log shows 61 total ERRORs, with 61 instances of network-related failures primarily affecting the pg-prod-eu-0 database router during the time period 2026-11-18T02:00:01.238Z to 2026-11-18T02:28:01.348Z.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2806,
+        "firstAnswerMs": 18639,
+        "generationMs": 25364,
+        "thinkingMs": 15774,
+        "inputTokens": 1617,
+        "outputTokens": 768,
+        "thoughtTokens": 644,
+        "decodeTps": 34.9,
+        "prefillTps": 585.7,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1386
+      },
+      "provenance": [
+        {
+          "label": "node",
+          "value": "pg-prod-eu-01",
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        },
+        {
+          "label": "FATAL line",
+          "value": 368,
+          "inAnswer": true,
+          "seenIn": [
+            "card"
+          ]
+        },
+        {
+          "label": "cause word",
+          "value": "NVMe",
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-chip-errors",
+      "pass": false,
+      "notes": [
+        "clicked the chip \"Summarize the errors in outage.log: what failed, how often, and the likely cause\"",
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: ranking by message: \"Redis read timeout waiting for session key <id>\" is not named",
+        "fail: ranking by message: \"Upstream timeout connecting to payment-svc at <ip>\" is not named",
+        "fail: ranking by message: \"Retry budget exhausted for order <id> against pg-primary-rw\" is not named",
+        "does not name the FATAL line's cause"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 5449,
+        "generationMs": 77216,
+        "thinkingMs": 66495,
+        "inputTokens": 6274,
+        "outputTokens": 1920,
+        "thoughtTokens": 2115,
+        "decodeTps": 29.4,
+        "prefillTps": 588.7,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 3231
+      },
+      "provenance": [
+        {
+          "label": "count of \"Redis read timeout waiting for session key <id>\"",
+          "value": 24,
+          "inAnswer": false,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        },
+        {
+          "label": "count of \"Upstream timeout connecting to payment-svc at <ip>\"",
+          "value": 20,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        },
+        {
+          "label": "count of \"Retry budget exhausted for order <id> against pg-primary-rw\"",
+          "value": 16,
+          "inAnswer": false,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-sum",
+      "pass": false,
+      "notes": [
+        "fail: Europe revenue 909530 is not stated"
+      ],
+      "answer": "Based on the preview data in the file, I can identify the Europe region orders from the provided lines:\n\n- Line 2: Order O1, **Europe**, Q1, HarnessPro, 12 units, **$7800** revenue\n- Line 5: Order O5, **Europe**, Q1, HarnessPro, 3 units, **$1950** revenue\n\nTotal Revenue (Europe Region) = 7800 + 1950 = **$9750**",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2261,
+        "firstAnswerMs": 101840,
+        "generationMs": 105171,
+        "thinkingMs": 87034,
+        "inputTokens": 6944,
+        "outputTokens": 3138,
+        "thoughtTokens": 3194,
+        "decodeTps": 34.4,
+        "prefillTps": 615.7,
+        "requests": 5,
+        "turns": 4,
+        "contextTokens": 4096,
+        "finalSentTokens": 1501
+      },
+      "provenance": [
+        {
+          "label": "Europe revenue",
+          "value": 909530,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-count",
+      "pass": false,
+      "notes": [
+        "fail: HarnessPro orders 306 is not stated"
+      ],
+      "answer": "Based on the preview of the sales.csv file, there are **5 orders** for the product HarnessPro. These appear at order IDs: O1, O2, O4, O5, and O7.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2293,
+        "firstAnswerMs": 10413,
+        "generationMs": 11651,
+        "thinkingMs": 8064,
+        "inputTokens": 1282,
+        "outputTokens": 336,
+        "thoughtTokens": 326,
+        "decodeTps": 36.8,
+        "prefillTps": 570,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 857
+      },
+      "provenance": [
+        {
+          "label": "HarnessPro orders",
+          "value": 306,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-chip-totals",
+      "pass": false,
+      "notes": [
+        "clicked the chip \"Show the totals in sales.csv\"",
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: sum:revenue: Europe is not named",
+        "fail: sum:revenue: APAC is not named",
+        "fail: sum:revenue: LATAM is not named",
+        "fail: sum:revenue: North America is not named",
+        "the chip asked for count, sum:revenue by [\"region\"]",
+        "row counts not given"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 2003,
+        "generationMs": 94248,
+        "thinkingMs": 90440,
+        "inputTokens": 2264,
+        "outputTokens": 3072,
+        "thoughtTokens": 3308,
+        "decodeTps": 35.2,
+        "prefillTps": 603.9,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 1138
+      },
+      "provenance": [
+        {
+          "label": "sum:revenue of Europe",
+          "value": 909530,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of APAC",
+          "value": 876130,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of LATAM",
+          "value": 879230,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of North America",
+          "value": 912210,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handbook",
+      "pass": true,
+      "notes": [],
+      "answer": "Based on the provided handbook, the **p99 latency target for Tier-0 mutating write APIs is ≤ 420 ms** (see Section 4.1 Service Level Objectives, line 283).",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2294,
+        "firstAnswerMs": 21338,
+        "generationMs": 22704,
+        "thinkingMs": 14293,
+        "inputTokens": 3306,
+        "outputTokens": 607,
+        "thoughtTokens": 634,
+        "decodeTps": 36.3,
+        "prefillTps": 599,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 1895
+      },
+      "provenance": [
+        {
+          "label": "p99 target (ms)",
+          "value": 420,
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xls-tax",
+      "pass": false,
+      "notes": [
+        "fail: cites \"filename\", which is not an attached file"
+      ],
+      "answer": "Based on the attached file, there are **3** trades for UMBRELLA INC.\n\nEvidence from (filename L123):\n- Line 5: UMBRELLA INC with trade ID 90000004052\n- Line 9: UMBRELLA INC with trade ID 90000008104\n- Line 17: UMBRELLA INC with trade ID 90000016208",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2427,
+        "firstAnswerMs": 8848,
+        "generationMs": 12014,
+        "thinkingMs": 6367,
+        "inputTokens": 1378,
+        "outputTokens": 345,
+        "thoughtTokens": 230,
+        "decodeTps": 36.9,
+        "prefillTps": 579.2,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1237
+      },
+      "provenance": [
+        {
+          "label": "UMBRELLA INC trades",
+          "value": 3,
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-statement-he",
+      "pass": true,
+      "notes": [],
+      "answer": "הסכום הכולל בעמודת \"חובה\" הוא **5630.5** ש\"ח.\n\n(Source: mark 14dc373c)",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1428,
+        "firstAnswerMs": 58322,
+        "generationMs": 59465,
+        "thinkingMs": 55603,
+        "inputTokens": 1576,
+        "outputTokens": 2025,
+        "thoughtTokens": 2067,
+        "decodeTps": 36.9,
+        "prefillTps": 603.5,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 666
+      },
+      "provenance": [
+        {
+          "label": "debit total",
+          "value": 5630.5,
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-cards",
+      "pass": false,
+      "notes": [
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: card 9012 total 1273.9 is not stated"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 1285,
+        "generationMs": 88125,
+        "thinkingMs": 85749,
+        "inputTokens": 1342,
+        "outputTokens": 3072,
+        "thoughtTokens": 3214,
+        "decodeTps": 37.3,
+        "prefillTps": 576.2,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 546
+      },
+      "provenance": [
+        {
+          "label": "card 9012 total",
+          "value": 1273.9,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "scenarios": 15,
+    "passed": 4,
+    "failed": 11,
+    "medianTtftMs": 2003,
+    "medianGenerationMs": 59465
+  }
+}
