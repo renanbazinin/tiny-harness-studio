@@ -157,6 +157,34 @@ describe("execution flow: calls in flight", () => {
     expect(label).toContain("إعادة المحاولة");
     expect(markup).toContain(`<span class="badge badge-amber">${esc(label)}</span>`);
   });
+
+  it("counts the harness's stops: thinking it stopped, and repeating answers it cut, in every language", () => {
+    const thinkingStopped = (answerStep: boolean): HarnessEvent => ({
+      type: "thinking_stopped",
+      timestamp: MOCK_NOW,
+      turn: 1,
+      reason: "loop",
+      thinkingTokens: 900,
+      budgetTokens: 880,
+      answerStep,
+    });
+    const answerStopped: HarnessEvent = { type: "answer_stopped", timestamp: MOCK_NOW, turn: 2, reason: "loop", keptCharacters: 40 };
+    const badges = (markup: string): string[] => [...markup.matchAll(/<span class="badge badge-amber">([^<]*)<\/span>/g)].map((m) => m[1] ?? "");
+    // None of them: no counters at all.
+    expect(timeline([], "en", [])).not.toContain("nerd-badges");
+    for (const locale of SUPPORTED_LOCALES) {
+      // With and without the answer step, each stop counts once.
+      const markup = timeline([], locale, [thinkingStopped(true), thinkingStopped(false), answerStopped]);
+      expect(badges(markup), locale).toEqual([tr(locale, "nerd.flow.thinkingStops", { count: 2 }), tr(locale, "nerd.flow.answerCuts", { count: 1 })]);
+      expect(badges(timeline([], locale, [answerStopped])), locale).toEqual([tr(locale, "nerd.flow.answerCuts", { count: 1 })]);
+      expect(badges(timeline([], locale, [thinkingStopped(false)])), locale).toEqual([tr(locale, "nerd.flow.thinkingStops", { count: 1 })]);
+      for (const count of [1, 2, 5, 21]) {
+        expect(tr(locale, "nerd.flow.thinkingStops", { count }), `${locale} ${count}`).not.toBe(tr(locale, "nerd.flow.answerCuts", { count }));
+      }
+    }
+    expect(createTranslator("en")("nerd.flow.thinkingStops", { count: 2 })).toBe("Thinking stopped 2 times");
+    expect(createTranslator("en")("nerd.flow.answerCuts", { count: 1 })).toBe("1 repeating answer cut");
+  });
 });
 
 // ---------------------------------------------------------------------------

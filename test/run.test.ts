@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOpenAiAdapter, listOpenAiModels, type TextRetractHooks } from "keyhole-harness/openai";
 import { ModelRequestError } from "keyhole-harness";
 import { askWithHarness, MemoryDocumentStore } from "keyhole-harness";
+import { fakeModel } from "keyhole-harness/testing";
 import type {
   AskResult,
   Budget,
@@ -19,12 +20,11 @@ import type {
   ToolStepRecord,
   TurnBudgetSnapshot,
 } from "keyhole-harness";
-import { addClosedThinking, addNarration, addNotice, reasoningTextOf, summarizeActivity } from "../src/state/activity";
+import { addClosedThinking, addNarration, addNotice, noticeMessageKey, reasoningTextOf, summarizeActivity } from "../src/state/activity";
 import {
   chatErrorFromUnknown,
   createRun,
   createRunRequestListener,
-  detectRepetition,
   instrumentAdapter,
   isToolCallMarkupOnly,
   RUN_REQUEST_LOG_CAP,
@@ -37,7 +37,6 @@ import {
   runSnapshot,
   runStopForRepetition,
   stripToolCallPayload,
-  trimRepeatedTail,
   type RunOptions,
   type RunRequestEndInfo,
   type RunRequestListener,
@@ -126,6 +125,8 @@ function toolRecord(over: Partial<ToolStepRecord> & Pick<ToolStepRecord, "id" | 
 }
 
 const E = {
+  /** The run's first event: `bypassHarness` true for a raw run (no loop of the harness's own). */
+  plan: (t: number, bypassHarness: boolean): HarnessEvent => ({ type: "plan", timestamp: t, plan: EMPTY_PLAN, bypassHarness }),
   turn: (t: number, turn: number, phase: "tools" | "final", maxTurns = 4): HarnessEvent => ({
     type: "turn_start",
     timestamp: t,
@@ -155,6 +156,22 @@ const E = {
     turn,
     reason,
     attempt: 1,
+  }),
+  thinkingStopped: (t: number, turn: number, reason: "budget" | "loop", answerStep: boolean): HarnessEvent => ({
+    type: "thinking_stopped",
+    timestamp: t,
+    turn,
+    reason,
+    thinkingTokens: 900,
+    budgetTokens: 880,
+    answerStep,
+  }),
+  answerStopped: (t: number, turn: number, keptCharacters: number): HarnessEvent => ({
+    type: "answer_stopped",
+    timestamp: t,
+    turn,
+    reason: "loop",
+    keptCharacters,
   }),
   complete: (t: number, result: AskResult): HarnessEvent => ({ type: "complete", timestamp: t, result }),
   error: (t: number, message: string, kind?: ModelErrorKind): HarnessEvent => ({
@@ -996,9 +1013,10 @@ describe("run accumulator: purity, repetition stop and log cap", () => {
     expect(runSnapshot(s, T0 + 400).thinking).toBe("abc");
   });
 
-  it("stops a looping answer: snapshot flag, one notice, trimmed text, errorCode repetition", () => {
+  it("stops a raw run's looping answer: snapshot flag, one notice, trimmed text, errorCode repetition", () => {
     const loop = "The answer is 42 because of the data. ";
     let s = play([
+      E.plan(T0 + 5, true),
       E.turn(T0 + 10, 1, "final", 1),
       R.start(1, T0 + 20),
       R.delta(1, T0 + 100),
@@ -1018,8 +1036,9 @@ describe("run accumulator: purity, repetition stop and log cap", () => {
     expect(done.activity.at(-1)).toMatchObject({ kind: "notice", code: "repetition-stopped", tone: "warn" });
   });
 
-  it("stops looping reasoning and trims it", () => {
+  it("stops a raw run's looping reasoning and trims it", () => {
     let s = play([
+      E.plan(T0 + 5, true),
       E.turn(T0 + 10, 1, "final", 1),
       E.think(T0 + 100, 1, `Let me think. ${"I need to check the file again. ".repeat(10)}`),
     ]);
@@ -1029,6 +1048,20 @@ describe("run accumulator: purity, repetition stop and log cap", () => {
     expect(done.errorCode).toBe("repetition");
     expect(done.text).toBe("");
     expect(done.thinking).toBe("Let me think. I need to check the file again.");
+  });
+
+  it("leaves a harness run's loops to the harness: no stop of its own", () => {
+    const answer = [
+      E.turn(T0 + 10, 1, "final", 1),
+      E.text(T0 + 100, 1, "Intro.\n"),
+      E.text(T0 + 200, 1, "The answer is 42 because of the data. ".repeat(8)),
+    ];
+    const reasoning = [E.turn(T0 + 10, 1, "final", 1), E.think(T0 + 100, 1, "I need to check the file again. ".repeat(10))];
+    for (const actions of [answer, reasoning]) {
+      expect(runSnapshot(play(actions), T0 + 300).shouldStopForRepetition).toBe(false);
+      expect(runSnapshot(play([E.plan(T0 + 5, false), ...actions]), T0 + 300).shouldStopForRepetition).toBe(false);
+      expect(runSnapshot(play([E.plan(T0 + 5, true), ...actions]), T0 + 300).shouldStopForRepetition).toBe(true);
+    }
   });
 
   it(`keeps at most ${RUN_REQUEST_LOG_CAP} request log entries but counts every request`, () => {
@@ -1052,6 +1085,360 @@ describe("run accumulator: purity, repetition stop and log cap", () => {
     s = runOnRequestStart(s, { id: 2, kind: "turn", now: T0 + 30 });
     expect(s.activity).toEqual([]);
     expect(s.activeTurnRequestId).toBe(2);
+  });
+});
+
+describe("run accumulator: the harness's stops", () => {
+  /** How the adapter's send ends when the harness aborts it to stop the request. */
+  const aborted = { error: new DOMException("Aborted", "AbortError"), aborted: true };
+  type NoticeActivity = Extract<ActivityStep, { kind: "notice" }>;
+  const notices = (steps: ActivityStep[]): NoticeActivity[] => steps.filter((s): s is NoticeActivity => s.kind === "notice");
+
+  it("thinking out of room, then the answer step: the reasoning closes, a notice, the request logged as stopped", () => {
+    let s = play([
+      E.turn(T0 + 10, 1, "final", 1),
+      R.start(1, T0 + 20),
+      R.delta(1, T0 + 100),
+      E.think(T0 + 100, 1, "Let me look at the error lines first."),
+      R.end(1, T0 + 300, aborted),
+      E.thinkingStopped(T0 + 300, 1, "budget", true),
+    ]);
+    expect(thinkingSteps(s.activity)).toHaveLength(1);
+    expect(thinkingSteps(s.activity)[0]?.text).toBe("Let me look at the error lines first.");
+    expect(thinkingSteps(s.activity)[0]?.endedAt).toBeDefined();
+    expect(s.activity.at(-1)).toMatchObject({
+      kind: "notice",
+      tone: "warn",
+      code: "thinking-stopped",
+      params: { reason: "budget", answerStep: 1 },
+      text: "Thinking ran out of room, so the model answered without it.",
+    });
+    // Stopped, not failed: the answer step is no retry.
+    expect(s.requests[0]).toMatchObject({ finish: "thinking_stopped", endedAt: T0 + 300 });
+    expect(s.requests[0]?.error).toBeUndefined();
+    expect(s.failedAttempts).toBe(0);
+
+    s = more(s, [R.start(2, T0 + 310), R.delta(2, T0 + 400), E.text(T0 + 400, 1, "The database lost quorum.")]);
+    const snap = runSnapshot(s, T0 + 450);
+    expect(snap.text).toBe("The database lost quorum.");
+    expect(snap.shouldStopForRepetition).toBe(false);
+    expect(notices(s.activity).map((n) => n.code)).toEqual(["thinking-stopped"]);
+    // The reasoning step stays closed: the answer step thinks no more.
+    expect(thinkingSteps(s.activity)[0]?.text).toBe("Let me look at the error lines first.");
+
+    s = more(s, [R.end(2, T0 + 480)]);
+    const done = runFinish(s, {
+      result: askResult({ text: "The database lost quorum.", usage: usage(40, 2) }),
+      aborted: false,
+      now: T0 + 500,
+    });
+    expect(done.errorCode).toBeUndefined();
+    expect(done.text).toBe("The database lost quorum.");
+    expect(done.metrics.requestLog?.map((entry) => [entry.finish, entry.error])).toEqual([
+      ["thinking_stopped", undefined],
+      [undefined, undefined],
+    ]);
+  });
+
+  it("looping thinking keeps its first copy; with no answer step the notice says it was stopped", () => {
+    const s = play([
+      E.turn(T0 + 10, 1, "tools", 4),
+      R.start(1, T0 + 20),
+      E.think(T0 + 100, 1, `Let me think. ${"I need to check the file again. ".repeat(10)}`),
+      R.end(1, T0 + 300, aborted),
+      E.thinkingStopped(T0 + 300, 1, "loop", false),
+    ]);
+    expect(thinkingSteps(s.activity).map((step) => step.text)).toEqual(["Let me think. I need to check the file again."]);
+    expect(s.activity.at(-1)).toMatchObject({
+      kind: "notice",
+      code: "thinking-stopped",
+      params: { reason: "loop", answerStep: 0 },
+      text: "Thinking started repeating itself, so it was stopped.",
+    });
+    expect(runSnapshot(s, T0 + 310).shouldStopForRepetition).toBe(false);
+    // The other two cases' English texts.
+    const answered = play([E.turn(T0 + 10, 1, "tools", 4), E.think(T0 + 100, 1, "Hmm."), E.thinkingStopped(T0 + 300, 1, "loop", true)]);
+    expect(answered.activity.at(-1)).toMatchObject({ text: "Thinking started repeating itself, so the model answered without it." });
+    const budget = play([E.turn(T0 + 10, 1, "tools", 4), E.thinkingStopped(T0 + 300, 1, "budget", false)]);
+    expect(budget.activity.at(-1)).toMatchObject({ text: "Thinking ran out of room, so it was stopped.", params: { answerStep: 0 } });
+  });
+
+  it("text the stopped request wrote stays as narration, out of the answer", () => {
+    const s = play([
+      E.turn(T0 + 10, 1, "tools", 4),
+      R.start(1, T0 + 20),
+      R.delta(1, T0 + 100),
+      E.text(T0 + 100, 1, "Let me check the logs."),
+      R.end(1, T0 + 300, aborted),
+      E.thinkingStopped(T0 + 300, 1, "budget", true),
+    ]);
+    expect(kinds(s.activity)).toEqual(["narration", "notice"]);
+    expect(runSnapshot(s, T0 + 310).text).toBe("");
+  });
+
+  it("an answer that loops is cut after its first copy, at once, and the harness's result is the answer", () => {
+    const loop = "The answer is 42 because of the data. ";
+    let s = play([
+      E.turn(T0 + 10, 1, "final", 1),
+      R.start(1, T0 + 20),
+      R.delta(1, T0 + 100),
+      E.text(T0 + 100, 1, "Intro.\n"),
+      E.text(T0 + 200, 1, loop.repeat(8)),
+    ]);
+    // Not the Studio's to stop: the harness does.
+    expect(runSnapshot(s, T0 + 250).shouldStopForRepetition).toBe(false);
+    s = more(s, [R.end(1, T0 + 300, aborted), E.answerStopped(T0 + 300, 1, 44)]);
+    expect(runSnapshot(s, T0 + 310).text).toBe("Intro.\nThe answer is 42 because of the data.");
+    expect(s.activity.at(-1)).toMatchObject({
+      kind: "notice",
+      tone: "warn",
+      code: "answer-loop-stopped",
+      text: "The answer started repeating itself, so it was cut there.",
+    });
+    expect(s.requests[0]).toMatchObject({ finish: "loop" });
+    expect(s.requests[0]?.error).toBeUndefined();
+
+    const done = runFinish(s, {
+      result: askResult({ text: "Intro.\nThe answer is 42 because of the data.", finishReason: "loop" }),
+      aborted: false,
+      now: T0 + 350,
+    });
+    expect(done.errorCode).toBeUndefined();
+    expect(done.text).toBe("Intro.\nThe answer is 42 because of the data.");
+    expect(notices(done.activity).map((n) => n.code)).toEqual(["answer-loop-stopped"]);
+  });
+
+  it("keeps identity for a stop with nothing to change in the request log", () => {
+    const s = play([E.turn(T0 + 10, 1, "final", 1), R.start(1, T0 + 20)]);
+    // The request is still open (no end yet): its log entry stays as it is.
+    const next = runOnEvent(s, E.answerStopped(T0 + 30, 1, 0));
+    expect(next.requests).toBe(s.requests);
+  });
+
+  it("cuts a looping answer where the harness cut it, though the delta that completed the loop never streamed", () => {
+    // The harness looks for a loop every 32 characters and holds back the delta that completed it:
+    // here 7 + 190 characters (checked: no loop), 20 more (not checked), then 18 that complete the
+    // sixth copy (checked: a loop, so they are not streamed). Five copies and a part are no loop.
+    const loop = "The answer is 42 because of the data. ";
+    const s = play([
+      E.turn(T0 + 10, 1, "final", 1),
+      R.start(1, T0 + 20),
+      R.delta(1, T0 + 100),
+      E.text(T0 + 100, 1, "Intro.\n"),
+      E.text(T0 + 150, 1, loop.repeat(5)),
+      E.text(T0 + 200, 1, loop.slice(0, 20)),
+      R.end(1, T0 + 300, aborted),
+      E.answerStopped(T0 + 300, 1, 44),
+    ]);
+    expect(runSnapshot(s, T0 + 310).text).toBe("Intro.\nThe answer is 42 because of the data.");
+  });
+
+  /** Asks the real harness through the run accumulator, as the state hook does. */
+  async function askThrough(model: ModelAdapter): Promise<{ run: RunState; result: AskResult; shown: Array<{ type: string; text: string }> }> {
+    let run = createRun({ ...OPTS, startedAt: Date.now(), backend: "openai" });
+    const instrumented = instrumentAdapter(
+      model,
+      createRunRequestListener((update) => {
+        run = update(run);
+      }),
+    );
+    const shown: Array<{ type: string; text: string }> = [];
+    const result = await askWithHarness({
+      store: new MemoryDocumentStore(),
+      model: instrumented,
+      documentIds: [],
+      messages: [{ role: "user", text: "What is the answer?" }],
+      onEvent: (ev) => {
+        run = runOnEvent(run, ev);
+        shown.push({ type: ev.type, text: runSnapshot(run, ev.timestamp).text });
+      },
+    });
+    return { run, result, shown };
+  }
+
+  it("end to end: right after the harness cuts a looping answer, the answer shown is the harness's, whatever the deltas", async () => {
+    const loop = "The answer is 42 because of the data. ";
+    for (const chunkCharacters of [1, 2, 4, 8]) {
+      for (let length = 1; length <= 40; length++) {
+        const answer = `${"x".repeat(length)}\n${loop.repeat(30)}`;
+        const { result, shown } = await askThrough(fakeModel({ plan: { answer: () => answer }, contextTokens: 4096, chunkCharacters }));
+        const label = `chunks of ${chunkCharacters}, intro of ${length}`;
+        expect(result.finishReason, label).toBe("loop");
+        expect(shown.find((at) => at.type === "answer_stopped")?.text, label).toBe(result.text);
+      }
+    }
+  });
+
+  it("thinking that loops with no answer step: the attempt stays narration, the empty reply is nudged, and the nudge's text is the answer", () => {
+    // An adapter that cannot switch thinking off: the harness stops only the loop, the request ends
+    // with no text, and the loop goes on as after an empty reply: a nudge, and another request.
+    let s = play([
+      E.turn(T0 + 10, 1, "final", 1),
+      R.start(1, T0 + 20),
+      R.delta(1, T0 + 100),
+      E.think(T0 + 100, 1, `Let me think. ${"I need to check the file again. ".repeat(10)}`),
+      R.end(1, T0 + 300, aborted),
+      E.thinkingStopped(T0 + 300, 1, "loop", false),
+    ]);
+    const stopped = {
+      kind: "notice",
+      code: "thinking-stopped",
+      params: { reason: "loop", answerStep: 0 },
+      text: "Thinking started repeating itself, so it was stopped.",
+    };
+    expect(s.activity.at(-1)).toMatchObject(stopped);
+    expect(s.requests[0]).toMatchObject({ finish: "thinking_stopped", endedAt: T0 + 300 });
+    expect(s.requests[0]?.error).toBeUndefined();
+    expect(s.failedAttempts).toBe(0);
+
+    s = more(s, [
+      E.nudge(T0 + 301, 1, "no_text"),
+      R.start(2, T0 + 310),
+      R.delta(2, T0 + 400),
+      // Nothing switched thinking off: the nudge's request may think too.
+      E.think(T0 + 400, 1, "The log says the primary database lost quorum."),
+      E.text(T0 + 500, 1, "The database lost quorum."),
+    ]);
+    // The stopped request's reasoning keeps its first copy. The nudge's reasoning is a step of its
+    // own, and leaves the notice as it was: there was no answer step.
+    expect(kinds(s.activity)).toEqual(["thinking", "notice", "notice", "thinking"]);
+    expect(thinkingSteps(s.activity).map((step) => step.text)).toEqual([
+      "Let me think. I need to check the file again.",
+      "The log says the primary database lost quorum.",
+    ]);
+    const [stop, nudge] = notices(s.activity);
+    expect(stop).toMatchObject(stopped);
+    expect(stop && noticeMessageKey(stop.code ?? "thinking-stopped", stop.params)).toBe("notices.thinking-stopped.loop.stopped");
+    expect(nudge?.code).toBe("nudge-no-text");
+    const snap = runSnapshot(s, T0 + 550);
+    expect(snap.text).toBe("The database lost quorum.");
+    expect(snap.shouldStopForRepetition).toBe(false);
+
+    s = more(s, [R.end(2, T0 + 600, { finish: "stop" })]);
+    const done = runFinish(s, {
+      result: askResult({ text: "The database lost quorum.", usage: usage(60, 2), finishReason: "stop" }),
+      aborted: false,
+      now: T0 + 620,
+    });
+    expect(done.errorCode).toBeUndefined();
+    expect(done.text).toBe("The database lost quorum.");
+    expect(notices(done.activity).map((n) => n.code)).toEqual(["thinking-stopped", "nudge-no-text"]);
+    // The stopped request is logged as stopped, the nudge's as any other.
+    expect(done.metrics.requestLog?.map((entry) => [entry.finish, entry.error])).toEqual([
+      ["thinking_stopped", undefined],
+      ["stop", undefined],
+    ]);
+
+    // Text the stopped request wrote before its reasoning looped stays narration, out of the answer.
+    const wrote = play([
+      E.turn(T0 + 10, 1, "final", 1),
+      R.start(1, T0 + 20),
+      R.delta(1, T0 + 100),
+      E.text(T0 + 100, 1, "I will look at the log."),
+      E.think(T0 + 150, 1, "Let me think."),
+      R.end(1, T0 + 300, aborted),
+      E.thinkingStopped(T0 + 300, 1, "loop", false),
+      E.nudge(T0 + 301, 1, "no_text"),
+      R.start(2, T0 + 310),
+      R.delta(2, T0 + 400),
+      E.text(T0 + 400, 1, "The database lost quorum."),
+    ]);
+    expect(wrote.activity.filter((step) => step.kind === "narration")).toEqual([
+      expect.objectContaining({ turn: 1, text: "I will look at the log." }),
+    ]);
+    expect(runSnapshot(wrote, T0 + 450).text).toBe("The database lost quorum.");
+  });
+
+  it("end to end: where thinking cannot be switched off, a loop is stopped, the empty reply nudged, and the nudge's reply is the answer", async () => {
+    // The fake loops while it may think, and keeps to `thinking: "off"`, which only the nudge asks
+    // for here: its adapter says it cannot switch thinking off, so there is no answer step.
+    const looper = fakeModel({ behavior: { thinking: "loop" }, plan: { answer: () => "The answer is 42." }, contextTokens: 4096 });
+    const model: ModelAdapter = { ...looper, capabilities: { ...looper.capabilities, switchesThinkingOff: false } };
+    const { run, result } = await askThrough(model);
+    expect(result.text).toBe("The answer is 42.");
+    expect(result.budgetSnapshots[0]?.thinkingBudgetTokens).toBeUndefined();
+    const stops = result.events.filter((ev) => ev.type === "thinking_stopped");
+    expect(stops).toEqual([expect.objectContaining({ reason: "loop", answerStep: false })]);
+    expect(notices(run.activity).map((n) => [n.code, n.params])).toEqual([
+      ["thinking-stopped", { reason: "loop", answerStep: 0 }],
+      ["nudge-no-text", undefined],
+    ]);
+    const done = runFinish(run, { result, aborted: false, now: Date.now() });
+    expect(done.errorCode).toBeUndefined();
+    expect(done.text).toBe("The answer is 42.");
+    expect(done.metrics.requestLog?.map((entry) => entry.finish)).toEqual(["thinking_stopped", "stop"]);
+    expect(done.metrics.requestLog?.map((entry) => entry.error)).toEqual([undefined, undefined]);
+  });
+
+  it("an answer step that thinks all the same: its notice says only that thinking was stopped", () => {
+    // The adapter asks for no thinking in the answer step, and the model thinks all the same.
+    let s = play([
+      E.turn(T0 + 10, 1, "final", 1),
+      R.start(1, T0 + 20),
+      E.think(T0 + 100, 1, `Let me think. ${"I need to check the file again. ".repeat(10)}`),
+      R.end(1, T0 + 300, aborted),
+      E.thinkingStopped(T0 + 300, 1, "loop", true),
+      R.start(2, T0 + 310),
+    ]);
+    expect(notices(s.activity)[0]?.params).toEqual({ reason: "loop", answerStep: 1 });
+    s = more(s, [E.think(T0 + 400, 1, "The file says 42."), E.text(T0 + 500, 1, "It is 42.")]);
+    expect(kinds(s.activity)).toEqual(["thinking", "notice", "thinking"]);
+    expect(notices(s.activity)).toEqual([
+      expect.objectContaining({
+        code: "thinking-stopped",
+        params: { reason: "loop", answerStep: 0 },
+        text: "Thinking started repeating itself, so it was stopped.",
+      }),
+    ]);
+    // Hidden reasoning is reasoning too.
+    const hidden = play(
+      [E.turn(T0 + 10, 1, "final", 1), E.thinkingStopped(T0 + 300, 1, "budget", true), E.think(T0 + 400, 1, "Hmm.")],
+      { showThinking: false },
+    );
+    expect(notices(hidden.activity)[0]).toMatchObject({ params: { reason: "budget", answerStep: 0 }, text: "Thinking ran out of room, so it was stopped." });
+  });
+
+  it("keeps 'answered without it' for an answer step that writes text only, and for reasoning of a later turn", () => {
+    const answered = { code: "thinking-stopped", params: { reason: "budget", answerStep: 1 } };
+    const s = play([
+      E.turn(T0 + 10, 1, "tools", 4),
+      E.think(T0 + 100, 1, "Let me look."),
+      E.thinkingStopped(T0 + 300, 1, "budget", true),
+      E.text(T0 + 400, 1, "I will search the log."),
+      E.think(T0 + 410, 1, "   "),
+    ]);
+    expect(notices(s.activity)).toEqual([expect.objectContaining(answered)]);
+    const later = more(s, [
+      E.toolStart(T0 + 500, 1, "c1", "search_document", { query: "error" }, "Searching"),
+      E.turn(T0 + 600, 2, "final", 4),
+      E.think(T0 + 700, 2, "The search found it."),
+    ]);
+    expect(notices(later.activity)).toEqual([expect.objectContaining(answered)]);
+    // Only the turn's own notices are looked at, even when nothing else stands after them.
+    const nextTurn = play([
+      E.turn(T0 + 10, 1, "tools", 4),
+      E.thinkingStopped(T0 + 300, 1, "budget", true),
+      E.nudge(T0 + 400, 1, "malformed_call"),
+      E.turn(T0 + 600, 2, "final", 4),
+      E.think(T0 + 700, 2, "The search found it."),
+    ]);
+    expect(notices(nextTurn.activity)[0]).toMatchObject(answered);
+  });
+
+  it("end to end: no notice says the model answered without thinking when it thought all the same", async () => {
+    const plan = { answer: () => "The answer is 42." };
+    // A model that thinks whatever it is asked, so its adapter says it cannot switch thinking off: no
+    // answer step; the nudge's request loops again too, and there is no answer.
+    const stubborn = await askThrough(fakeModel({ behavior: { thinking: "loop", ignoresThinkingOff: true }, plan, contextTokens: 4096 }));
+    const stops = notices(stubborn.run.activity).filter((n) => n.code === "thinking-stopped");
+    expect(stops.length).toBeGreaterThan(1);
+    expect(stops.map((n) => n.params?.answerStep)).toEqual(stops.map(() => 0));
+    // A model that switches it off answers without it, and the notice says so.
+    const obedient = await askThrough(fakeModel({ behavior: { thinking: "loop" }, plan, contextTokens: 4096 }));
+    expect(obedient.result.text).toBe("The answer is 42.");
+    expect(notices(obedient.run.activity)).toEqual([
+      expect.objectContaining({ code: "thinking-stopped", params: { reason: "loop", answerStep: 1 } }),
+    ]);
   });
 });
 
@@ -1885,69 +2272,8 @@ describe("stripToolCallPayload / isToolCallMarkupOnly", () => {
   });
 });
 
-describe("detectRepetition / trimRepeatedTail", () => {
-  it("fires on degenerate loops", () => {
-    expect(detectRepetition(`Intro.\n${"The answer is 42 because of the data. ".repeat(8)}`)).toBe(true);
-    expect(detectRepetition("I am not sure. ".repeat(12))).toBe(true);
-    expect(detectRepetition("لا أعرف. ".repeat(20))).toBe(true);
-    expect(detectRepetition("ha".repeat(250))).toBe(true);
-    const lineLoop = `${Array.from(
-      { length: 40 },
-      (_, i) => `${" ".repeat(i % 3)}Retrying the request now.${" ".repeat(i % 5)}`,
-    ).join("\n")}\n`;
-    expect(detectRepetition(lineLoop)).toBe(true);
-  });
-
-  it("does not fire on legitimate structure", () => {
-    const table = [
-      "| Line | Level | Message |",
-      "|------|-------|---------|",
-      ...Array.from({ length: 40 }, (_, i) => `| ${100 + i * 7} | ERROR | Connection to db-${i % 4} refused after ${i + 1} retries |`),
-    ].join("\n");
-    const list = Array.from(
-      { length: 30 },
-      (_, i) => `${i + 1}. Check the configuration of service ${String.fromCharCode(65 + (i % 26))}.`,
-    ).join("\n");
-    const code = `\`\`\`ts\n${Array.from({ length: 30 }, (_, i) => `const value${i} = compute(${i});`).join("\n")}\n\`\`\`\nThat is all.`;
-    const sections = Array.from(
-      { length: 8 },
-      (_, i) => `Section ${i + 1}: details about item ${i + 1}.\n${"-".repeat(80)}`,
-    ).join("\n");
-    const prose = Array.from({ length: 20 }, (_, i) => `Step ${i + 1}: inspect component ${i * 3 + 1} and note its state.`).join(" ");
-    for (const text of [
-      table,
-      list,
-      code,
-      sections,
-      prose,
-      "I am not sure. ".repeat(11), // one copy short
-      "ha".repeat(150), // a short unit needs a 400-character run
-      `Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor. ${"no ".repeat(30)}`,
-      `Initial weights: [${"0, ".repeat(100)}`,
-      `\`\`\`json\n[${"0, ".repeat(300)}`, // inside an open code block
-      `Here is the grid:\n\`\`\`python\ngrid = [\n${"    [0, 0, 0, 0],\n".repeat(12)}`,
-      "",
-    ]) {
-      expect(detectRepetition(text), text.slice(0, 60)).toBe(false);
-    }
-  });
-
-  it("trims a loop down to its first copy", () => {
-    expect(trimRepeatedTail(`Intro.\n${"The answer is 42 because of the data. ".repeat(8)}`)).toBe(
-      "Intro.\nThe answer is 42 because of the data.",
-    );
-    // The run starts inside the intro ("…of the data. " ends like the unit): cut at the sentence end.
-    expect(trimRepeatedTail(`See the data. ${"The answer is 42 because of the data. ".repeat(8)}`)).toBe(
-      "See the data. The answer is 42 because of the data.",
-    );
-    const body = Array.from(
-      { length: 40 },
-      (_, i) => `${i % 2 === 0 ? "- Check the logs." : "- Restart the server."}${" ".repeat(i % 5)}`,
-    ).join("\n");
-    expect(trimRepeatedTail(`Summary:\n${body}\n`)).toBe("Summary:\n- Check the logs.\n- Restart the server.");
-    expect(trimRepeatedTail("No loop here.")).toBe("No loop here.");
-  });
-
+// detectRepetition and trimRepeatedTail are the harness's (keyhole-harness test/repetition.test.ts).
+describe("stripToolCallPayload on long texts", () => {
   it("stays linear on long blank runs and long texts (runs on every streaming flush)", () => {
     const blank = " ".repeat(200_000);
     const started = performance.now();
@@ -1955,9 +2281,7 @@ describe("detectRepetition / trimRepeatedTail", () => {
     expect(stripToolCallPayload(openJson)).toBe(openJson);
     expect(stripToolCallPayload(`<tool_call>{}</tool_call>${blank}tail`)).toBe(`${blank}tail`);
     expect(stripToolCallPayload(`Answer:\n${blank}{"na`)).toBe("Answer:");
-    expect(detectRepetition(openJson)).toBe(false);
     const prose = Array.from({ length: 4000 }, (_, i) => `Sentence ${i} talks about item ${i * 7}.`).join(" ");
-    expect(detectRepetition(prose)).toBe(false);
     expect(stripToolCallPayload(prose)).toBe(prose);
     // Quadratic behaviour would take many seconds on these inputs.
     expect(performance.now() - started).toBeLessThan(1500);

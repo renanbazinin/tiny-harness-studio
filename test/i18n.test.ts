@@ -44,6 +44,7 @@ import {
   tokensPerSecond,
   type FinishReasonCode,
 } from "../src/state/format";
+import { applyHarnessEvent, noticeMessageKey } from "../src/state/activity";
 import type {
   ChatErrorCode,
   ConnectErrorCode,
@@ -59,6 +60,13 @@ import type {
 // ---------------------------------------------------------------------------
 
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+
+/** The key of a notice's message, as the thinking panel picks it (`noticeMessageKey`); throws when no catalog has it. */
+function noticeKey(code: NoticeCode, params?: Readonly<Record<string, string | number>>): MessageKey {
+  const key = noticeMessageKey(code, params);
+  if (!has(key)) throw new Error(`no message ${key}`);
+  return key;
+}
 const PLURAL_FIELDS = new Set(["by", "zero", "one", "two", "few", "many", "other"]);
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const STRONG_LETTER = /[A-Za-z\u00C0-\u024F\u0400-\u04FF\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
@@ -158,6 +166,8 @@ const NOTICE_CODES = Object.keys({
   "request-retry": true,
   "repetition-stopped": true,
   "history-trimmed": true,
+  "thinking-stopped": true,
+  "answer-loop-stopped": true,
 } satisfies Record<NoticeCode, true>) as NoticeCode[];
 
 const TOAST_CODES = Object.keys({
@@ -310,6 +320,9 @@ describe("message catalogs", () => {
       for (const code of CHAT_CODES) keys.push(t(`errors.chat.${code}`));
       for (const code of UPLOAD_CODES) keys.push(t(`errors.upload.${code}`, { name: "report.pdf" }));
       for (const code of NOTICE_CODES) keys.push(t(`notices.${code}`, { rounds: 2, tokens: 1840, attempt: 2, pairs: 3 }));
+      for (const reason of ["budget", "loop"]) {
+        for (const answerStep of [0, 1]) keys.push(t(noticeKey("thinking-stopped", { reason, answerStep })));
+      }
       for (const code of TOAST_CODES) keys.push(t(`toasts.${code}`, { model: "Gemma 2 2B", seconds: 41, duration: "41s", count: 3 }));
       for (const code of FINISH_CODES) keys.push(t(`common.finish.${code}`));
       for (const group of DATE_GROUPS) keys.push(t(`time.group.${group}`));
@@ -483,6 +496,37 @@ describe("translator", () => {
     expect(t("common.tokens", { count: "1" })).toBe("1 token");
     expect(t("common.tokens", { count: "many" })).toBe("many tokens");
     expect(t("common.tokens")).toBe("{count} tokens");
+  });
+
+  it("words a thinking-stopped notice by its params: the reason, and whether the model answered without thinking", () => {
+    const en = createTranslator("en");
+    expect(noticeMessageKey("thinking-stopped", { reason: "budget", answerStep: 1 })).toBe("notices.thinking-stopped.budget.answered");
+    expect(noticeMessageKey("thinking-stopped", { reason: "loop", answerStep: 0 })).toBe("notices.thinking-stopped.loop.stopped");
+    // Without its params, or with a reason this version does not know: the plain message.
+    expect(noticeMessageKey("thinking-stopped")).toBe("notices.thinking-stopped");
+    expect(noticeMessageKey("thinking-stopped", { reason: "other", answerStep: 1 })).toBe("notices.thinking-stopped");
+    expect(noticeMessageKey("answer-loop-stopped", { reason: "loop" })).toBe("notices.answer-loop-stopped");
+    expect(noticeMessageKey("masking", { rounds: 2, tokens: 10 })).toBe("notices.masking");
+    // The run stores the English message as the notice's fallback text.
+    const events = [
+      ...(["budget", "loop"] as const).flatMap((reason) =>
+        [true, false].map((answerStep) => ({
+          type: "thinking_stopped" as const,
+          timestamp: 1,
+          turn: 1,
+          reason,
+          thinkingTokens: 900,
+          budgetTokens: 880,
+          answerStep,
+        })),
+      ),
+      { type: "answer_stopped" as const, timestamp: 1, turn: 1, reason: "loop" as const, keptCharacters: 40 },
+    ];
+    for (const event of events) {
+      const [notice] = applyHarnessEvent([], event);
+      if (notice?.kind !== "notice" || notice.code === undefined) throw new Error(`no coded notice for ${event.type}`);
+      expect(notice.text, JSON.stringify(event)).toBe(en(noticeKey(notice.code, notice.params), notice.params));
+    }
   });
 
   it("selects plurals by the message's own variable (`by`)", () => {

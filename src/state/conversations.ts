@@ -339,6 +339,8 @@ const NOTICE_CODES: Record<NoticeCode, true> = {
   "request-retry": true,
   "repetition-stopped": true,
   "history-trimmed": true,
+  "thinking-stopped": true,
+  "answer-loop-stopped": true,
 };
 
 function isChatErrorCode(value: unknown): value is ChatErrorCode {

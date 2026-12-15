@@ -71,6 +71,8 @@ export function classifyFilter(ev: HarnessEvent): TraceFilter {
     case "masking_applied":
     case "nudge_retry":
     case "overflow_recovery":
+    case "thinking_stopped":
+    case "answer_stopped":
     case "error":
       return "resilience";
     case "token_budget":
@@ -166,6 +168,10 @@ function badgeForEvent(ev: HarnessEvent): { cls: string; label: string } {
       return { cls: "badge-amber", label: "NUDGE" };
     case "overflow_recovery":
       return { cls: "badge-rose", label: "OVERFLOW" };
+    case "thinking_stopped":
+      return { cls: "badge-amber", label: "THINKING STOP" };
+    case "answer_stopped":
+      return { cls: "badge-amber", label: "ANSWER CUT" };
     case "coverage_update":
       return { cls: "badge-cyan", label: "COVERAGE" };
     case "citations_verified":
@@ -253,6 +259,21 @@ function summarizeEvent(ev: HarnessEvent, t: Translator, fmt: Formatters): strin
         turn: need(ev.turn),
         strategy: text(ev.strategy),
         details: typeof ev.details === "string" ? ev.details : "",
+      });
+    case "thinking_stopped": {
+      const main = t("nerd.trace.sum.thinkingStopped", {
+        turn: need(ev.turn),
+        reason: text(ev.reason),
+        tokens: fmt.number(need(ev.thinkingTokens)),
+        budget: fmt.number(need(ev.budgetTokens)),
+      });
+      return ev.answerStep === true ? `${main} · ${t("nerd.trace.sum.answerStep")}` : main;
+    }
+    case "answer_stopped":
+      return t("nerd.trace.sum.answerStopped", {
+        turn: need(ev.turn),
+        reason: text(ev.reason),
+        kept: fmt.number(need(ev.keptCharacters)),
       });
     case "coverage_update":
       return t("nerd.trace.sum.coverage", { count: Object.keys(need(ev.coverage)).length });

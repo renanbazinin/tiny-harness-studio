@@ -11,7 +11,7 @@ type TokenBudgetMeterProps = {
   bypassHarness: boolean;
 };
 
-type SegmentKey = "system" | "inline" | "cards" | "history" | "tools" | "standins" | "free";
+type SegmentKey = "system" | "toolList" | "inline" | "cards" | "history" | "tools" | "standins" | "free";
 
 type SegmentDef = { key: SegmentKey; tokens: number; color: string };
 
@@ -37,12 +37,22 @@ export function TokenBudgetMeter({ snapshots, plan, budget, lastResult, bypassHa
   const historyTokens = finite(latest?.historyTokens);
   const activeToolsTokens = finite(latest?.activeToolsTokens);
   const standInsTokens = finite(latest?.standInsTokens);
+  // The tool list the request sends, as the adapter writes it: part of what the harness counts as sent.
+  const toolListTokens = finite(latest?.toolListTokens);
 
   const totalSent = finite(
     latest?.totalSentTokens,
-    systemTokens + inlineDocsTokens + docCardsTokens + historyTokens + activeToolsTokens + standInsTokens,
+    systemTokens + toolListTokens + inlineDocsTokens + docCardsTokens + historyTokens + activeToolsTokens + standInsTokens,
   );
   const freeTokens = finite(latest?.freeTokens, Math.max(0, contextTokens - totalSent));
+  // What the latest request let the model write, and the thinking share of it: 0, the request asked
+  // for no thinking; none, no share applies (the adapter cannot switch thinking off, so the loop does
+  // not hold thinking to one, and the model may still think).
+  const outputTokens = typeof latest?.outputTokens === "number" && Number.isFinite(latest.outputTokens) ? latest.outputTokens : undefined;
+  const thinkingBudgetTokens =
+    typeof latest?.thinkingBudgetTokens === "number" && Number.isFinite(latest.thinkingBudgetTokens)
+      ? latest.thinkingBudgetTokens
+      : undefined;
   const savingsPercent = finite(
     latest?.savingsPercent,
     finite(
@@ -53,6 +63,7 @@ export function TokenBudgetMeter({ snapshots, plan, budget, lastResult, bypassHa
 
   const segments: SegmentDef[] = [
     { key: "system", tokens: systemTokens, color: "var(--ink-3)" },
+    { key: "toolList", tokens: toolListTokens, color: "var(--ink-2)" },
     { key: "inline", tokens: inlineDocsTokens, color: "var(--emerald)" },
     { key: "cards", tokens: docCardsTokens, color: "var(--amber)" },
     { key: "history", tokens: historyTokens, color: "var(--accent)" },
@@ -159,6 +170,15 @@ export function TokenBudgetMeter({ snapshots, plan, budget, lastResult, bypassHa
             </li>
           ))}
         </ul>
+        {outputTokens !== undefined ? (
+          <p className="nerd-muted">
+            {thinkingBudgetTokens === undefined
+              ? t("nerd.budget.outputOnly", { output: fmt.number(outputTokens) })
+              : thinkingBudgetTokens > 0
+                ? t("nerd.budget.output", { output: fmt.number(outputTokens), thinking: fmt.number(thinkingBudgetTokens) })
+                : t("nerd.budget.outputNoThinking", { output: fmt.number(outputTokens) })}
+          </p>
+        ) : null}
       </section>
 
       <section className="nerd-card">

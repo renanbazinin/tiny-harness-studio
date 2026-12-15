@@ -10,12 +10,21 @@
  *
  * The state hook is mounted with react-dom/client into a minimal fake DOM (the probe component
  * renders nothing), so its effects run. The adapters module is mocked: the WebGPU check, and a fake
- * in-browser engine whose load waits for a gate. `askWithHarness` is wrapped to record its options.
+ * in-browser engine whose load waits for a gate, with the capabilities the real WebLLM adapter gives
+ * the model (its window, token scale and tool list). `askWithHarness` is wrapped to record its options.
  * Node has no IndexedDB: the document store keeps the files in memory.
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { estimateTokens, ingestDocument, type AskOptions, type AskResult, type ModelRequest, type ToolCall } from "keyhole-harness";
+import {
+  estimateTokens,
+  ingestDocument,
+  type AskOptions,
+  type AskResult,
+  type ModelCapabilities,
+  type ModelRequest,
+  type ToolCall,
+} from "keyhole-harness";
 import { findingQuestion } from "../src/components/shell/fileReportAsk";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
 import { buildSampleFiles } from "../src/samples";
@@ -44,13 +53,16 @@ const lab = vi.hoisted(() => {
     });
   }
 
-  function createFakeEngine(modelId: string) {
+  /** An engine that is never called: the real adapter is made only for its capabilities. */
+  const idleEngine = { chat: { completions: { create: () => Promise.reject(new Error("not called")) } } };
+
+  /** `capabilities`: the real WebLLM adapter's for the model (every preset has a 4K window, scale 1.05). */
+  function createFakeEngine(modelId: string, capabilities: ModelCapabilities) {
     let loaded = false;
     return {
       id: modelId,
       name: modelId,
-      // As the WebLLM adapter's: every preset has a 4K window, and estimates are scaled by 1.05.
-      capabilities: { contextTokens: 4096, supportsTools: true, supportsStreaming: true, tokenScale: 1.05 },
+      capabilities,
       async load(): Promise<void> {
         if (state.loadGate) await state.loadGate;
         loaded = true;
@@ -78,7 +90,7 @@ const lab = vi.hoisted(() => {
     };
   }
 
-  return { state, holdLoad, createFakeEngine };
+  return { state, holdLoad, createFakeEngine, idleEngine };
 });
 
 vi.mock("keyhole-harness", async (importOriginal) => {
@@ -100,7 +112,10 @@ vi.mock("../src/adapters", async (importOriginal) => {
   return {
     ...actual,
     checkWebGpuSupport: () => Promise.resolve({ supported: true, hasShaderF16: true }),
-    createWebLlmAdapter: (options: { modelId?: string } = {}) => lab.createFakeEngine(options.modelId ?? "fake-model"),
+    createWebLlmAdapter: (options: { modelId?: string } = {}) => {
+      const modelId = options.modelId ?? "fake-model";
+      return lab.createFakeEngine(modelId, actual.createWebLlmAdapter({ modelId, engine: lab.idleEngine }).capabilities);
+    },
   };
 });
 
@@ -278,8 +293,8 @@ describe("a recipe question queued while the model loads", () => {
     expect(calls?.[0]).toMatchObject({ id: "pinned_1", name: "search_document", args: { document_id: id, group_by: "shape" } });
     expect(calls?.every((call) => call.args.document_id === id)).toBe(true);
     // The search and the lines of all three top error entries: priced at their real results, they
-    // fit the 4K window whole, though only a request without the tool declarations, which the WebLLM
-    // adapter leaves out of the answer request: the answer comes on turn 2.
+    // fit the 4K window whole, though only the answer request, where the WebLLM adapter lists no
+    // tools, only its note against tool calls: the answer comes on turn 2.
     expect(calls?.map((call) => call.args.start_line ?? call.name)).toEqual(["search_document", 2, 28, 367]);
     expect(lab.state.asks[0]?.maxTurns).toBe(2);
     await waitUntil(() => expect(lab.state.results).toHaveLength(1));
@@ -388,9 +403,11 @@ describe("an outline question on a handbook alone, in the in-browser model's 4K 
     const request = lab.state.requests[0];
     expect(request?.toolChoice).toBe("auto");
     expectWhole(lab.state.results[0], request, 1);
-    // With the declarations, which that request sends, the answer's share stays free.
-    const sent = lab.state.results[0]?.budgetSnapshots[0]?.totalSentTokens ?? Infinity;
-    const declared = Math.ceil(estimateTokens(JSON.stringify(request?.tools ?? [])) * 1.05);
-    expect(sent + declared).toBeLessThanOrEqual(4096 - 512);
+    // The tool list that request sends, as the adapter writes it, is counted in what was sent (the
+    // model the question got passes the adapter's capabilities through): the answer's share stays free.
+    const listed = lab.state.asks[0]?.model.capabilities.toolListText?.(request?.tools ?? [], "auto") ?? "";
+    expect(listed).toContain("search_document");
+    const snapshot = lab.state.results[0]?.budgetSnapshots[0];
+    expect(snapshot?.toolListTokens).toBe(Math.ceil(estimateTokens(listed) * (snapshot?.tokenScale ?? 1)));
   }, SLOW);
 });
