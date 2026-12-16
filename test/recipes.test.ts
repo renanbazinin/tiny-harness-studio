@@ -14,7 +14,6 @@ import {
   ingestDocument,
   levelOf,
   MemoryDocumentStore,
-  numberedSize,
   planDocuments,
   resolveBudget,
   searchDocument,
@@ -29,6 +28,7 @@ import {
   type StoredDocument,
   type ToolCall,
 } from "keyhole-harness";
+import { createOpenAiAdapter } from "keyhole-harness/openai";
 import { createJsSandboxTool } from "keyhole-harness/sandbox";
 import { scriptedModel } from "keyhole-harness/testing";
 import { web } from "keyhole-harness/web";
@@ -72,6 +72,7 @@ import {
   type RecipePluginParts,
   type RecipeRequest,
   type RecipeResult,
+  type RecipeRoom,
   type RecipeRun,
 } from "../src/state/recipes";
 import type { RecipePin } from "../src/state/types";
@@ -89,19 +90,37 @@ const WIDE = resolveBudget(GIVEN_BUDGET, { contextTokens: 8_192 });
 /** A model with a 4K window and no tool list of its own: the harness counts the declarations as JSON. */
 const MODEL_CAPS = { contextTokens: 4_096, supportsTools: true };
 /**
- * A WebLLM model, as its adapter describes it: every preset has a 4K window, the adapter scales the
- * harness's estimates by 1.05 and writes a short tool list of its own, and with the answer request
- * no list, only its note against tool calls (`toolListText`). The engine is never called.
+ * A WebLLM model, as its adapter describes it: every preset has a 4K window, the adapter writes a short
+ * tool list of its own, and with the answer request no list, only its note against tool calls
+ * (`toolListText`), and a tool round in tags (`toolCallText`, `toolResultText`). It gives no token
+ * scale: the harness starts from 1. The engine is never called.
  */
 const WEBLLM_CAPS: ModelCapabilities & { contextTokens: number } = {
   ...createWebLlmAdapter({ engine: { chat: { completions: { create: () => Promise.reject(new Error("not called")) } } } })
     .capabilities,
   contextTokens: 4_096,
 };
-/** An OpenAI-compatible endpoint with the same window and token scale: the declarations go as JSON with every request. */
-const ENDPOINT_CAPS = { contextTokens: 4_096, supportsTools: true, supportsStreaming: true, tokenScale: 1.05 };
-/** The answer's share a pinned question keeps free in a 4K window (src/state/recipes.ts `answerTokens`). */
-const ANSWER_SHARE = 512;
+/**
+ * An OpenAI-compatible endpoint, as its adapter describes it, with a 4K window: the declarations go
+ * with every request, each in its `{"type":"function",...}` (`toolListText`), and a tool round as JSON.
+ * The adapter gives no token scale of its own: the harness starts from 1. Never called.
+ */
+const OPENAI_CAPS: ModelCapabilities & { contextTokens: number } = {
+  ...createOpenAiAdapter({ model: "endpoint-model", baseUrl: "http://127.0.0.1:9/v1", contextTokens: 4_096 }).capabilities,
+  contextTokens: 4_096,
+};
+/** The same endpoint at a token scale of 1.05, as one the Studio carries from the chat's earlier replies. */
+const ENDPOINT_CAPS = { ...OPENAI_CAPS, tokenScale: 1.05 };
+/**
+ * The largest request the harness sends as it is (keyhole-harness `createHarness`): the window less
+ * the room it keeps for the answer (an eighth, at least 512 tokens, at most 2,048 and a quarter of the
+ * window), less 8% for its estimate being under the request's count. In a 4K window, 3,318: within the
+ * answer's share a pinned question keeps free (src/state/recipes.ts `answerTokens`).
+ */
+function harnessRequest(contextTokens: number): number {
+  const answerRoom = Math.min(Math.floor(contextTokens / 4), 2_048, Math.max(512, Math.floor(contextTokens / 8)));
+  return Math.floor((contextTokens - answerRoom) / 1.08);
+}
 /**
  * The room's high estimates (src/state/recipes.ts): its margin, and the harness's texts it cannot
  * read (not exported): the default system prompt and the note before the answer.
@@ -109,12 +128,29 @@ const ANSWER_SHARE = 512;
 const ROOM_MARGIN = 64;
 const DEFAULT_SYSTEM_ESTIMATE = 64;
 const ANSWER_NOTE_ESTIMATE = 48;
+/** What the harness counts for a message's markers in the chat format, and for the reply's opening. */
+const MESSAGE_MARKERS = 5;
+const REPLY_OPENING = 4;
 
 /** What `recipeRun` learns of the model from its capabilities, as the state hook passes it. */
-function modelRequest(caps: ModelCapabilities): Pick<RecipeRequest, "tokenScale" | "toolListText"> {
+function modelRequest(
+  caps: ModelCapabilities,
+): Pick<RecipeRequest, "tokenScale" | "toolListText" | "toolCallText" | "toolResultText"> {
   return {
     ...(caps.tokenScale !== undefined ? { tokenScale: caps.tokenScale } : {}),
     ...(caps.toolListText ? { toolListText: caps.toolListText } : {}),
+    ...(caps.toolCallText ? { toolCallText: caps.toolCallText } : {}),
+    ...(caps.toolResultText ? { toolResultText: caps.toolResultText } : {}),
+  };
+}
+
+/** A room of `tokens` at `scale`, with a tool round as the adapter with `caps` writes it. */
+function roomOf(tokens: number, scale: number, caps: ModelCapabilities): RecipeRoom {
+  return {
+    tokens,
+    scale,
+    ...(caps.toolCallText ? { toolCallText: caps.toolCallText } : {}),
+    ...(caps.toolResultText ? { toolResultText: caps.toolResultText } : {}),
   };
 }
 
@@ -189,7 +225,10 @@ async function prepared(
   return { lines, results };
 }
 
-/** The recipe run of `pin` as the hook makes it: with the lines and results it gets beforehand from `store`. */
+/**
+ * The recipe run of `pin` with the lines and results the hook gets beforehand from `store`, but with no
+ * request: no conversation, no extra tools, no tool list of the model's (the hook always gives these).
+ */
 async function hookRun(pinned: RecipePin, doc: StoredDocument, store: MemoryDocumentStore) {
   return recipeRun({
     pin: pinned,
@@ -202,6 +241,17 @@ async function hookRun(pinned: RecipePin, doc: StoredDocument, store: MemoryDocu
 }
 
 type ReadResult = { lines?: string; total_lines?: number; content?: string; note?: string; error?: string };
+
+/**
+ * Whether the model's first request holds every turn-1 result as its tool gave it (the harness's record
+ * of the step): none halved by the harness's guard to fit, which it does to a long result, before it
+ * masks anything, without an event.
+ */
+function sentWhole(result: AskResult, request: ModelRequest | undefined): boolean {
+  const round = request?.messages.find((message) => message.role === "tools");
+  const sent = round?.role === "tools" ? round.answers.map((answer) => answer.result) : [];
+  return JSON.stringify(sent) === JSON.stringify(result.steps.filter((step) => step.turn === 1).map((step) => step.result));
+}
 
 /** Asks with the pinned calls of `run` and a scripted model; the results of the pinned calls, in order. */
 async function pinnedResults(
@@ -618,6 +668,9 @@ describe("the pinned plugin inside askWithHarness", () => {
     expect(round?.role).toBe("tools");
     if (round?.role !== "tools") return;
     expect(round.calls.map((call) => call.id)).toEqual(["pinned_1", "pinned_2", "pinned_3", "pinned_4"]);
+    // Every result as its tool gave it (the harness's record of the step): its guard halved none of
+    // them to fit, which it does to a long result (the search here) without an event.
+    expect(round.answers.map((answer) => answer.result)).toEqual(result.steps.map((step) => step.result));
     const search = round.answers[0]?.result as { group_by?: string; groups?: unknown[]; total_matching_lines?: number };
     expect(search.group_by).toBe("shape");
     expect(search.groups?.length).toBeGreaterThan(0);
@@ -633,7 +686,7 @@ describe("the pinned plugin inside askWithHarness", () => {
     expect(result.citations.supported).toBe(1);
     // It all fits a 4K window with the answer's share free, nothing masked.
     expect(result.events.some((event) => event.type === "masking_applied")).toBe(false);
-    expect(result.finalSentTokens).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
+    expect(result.finalSentTokens).toBeLessThanOrEqual(harnessRequest(4_096));
     expect(result.budgetSnapshots.at(-1)?.standInsTokens).toBe(0);
   });
 
@@ -903,8 +956,8 @@ describe("reads sized from the real lines", () => {
     if (!range) throw new Error("no range");
     const lines = [{ documentId: doc.meta.id, from: range.from, text: await store.readLines(doc.meta.id, range.from, range.to) }];
 
-    // A 4K window: one read (two full results would leave the reply no room), cut here to the lines
-    // one result holds: whole lines, at least as many as the tool's own cut of the range would keep.
+    // A 4K window: one read (two full results would leave the reply no room), cut here to whole lines
+    // that fit one result and the room: at least as many as the tool's own cut of the range would keep.
     expect(lineReadsFor(BUDGET)).toBe(1);
     const small = await hookRun(asked, doc, store);
     if (!small) throw new Error("no lines run");
@@ -921,7 +974,8 @@ describe("reads sized from the real lines", () => {
     expect(end).toBeLessThan(159);
 
     // An 8K window: two reads, the first one whole, the second from where it stopped, each cut here
-    // to what one result holds.
+    // to what one result holds: the first holds as many lines as the 4K read, or more (there the room
+    // may cut it first).
     const wide = resolveBudget(GIVEN_BUDGET, { contextTokens: 8_192 });
     expect(lineReadsFor(wide)).toBe(MAX_LINE_READS);
     const run = recipeRun({ pin: asked, documents: [doc.meta], budget: wide, maxTurns: 8, callsPerTurn: 8, lines });
@@ -929,7 +983,7 @@ describe("reads sized from the real lines", () => {
     expect(run.calls).toHaveLength(MAX_LINE_READS);
     const [first, second] = run.calls;
     expect(first?.args.start_line).toBe(100);
-    expect(first?.args.end_line).toBe(end);
+    expect(first?.args.end_line).toBeGreaterThanOrEqual(end);
     expect(second?.args.start_line).toBe((first?.args.end_line as number) + 1);
     expect(second?.args.end_line).toBeGreaterThan(150);
     expect(second?.args.end_line).toBeLessThanOrEqual(159);
@@ -984,8 +1038,8 @@ describe("sized to the room the model's first request has left", () => {
     result: AskResult | null;
     request: ModelRequest | undefined;
     requests: number;
-    /** The model's capabilities: how its adapter writes the tool list. */
-    caps: ModelCapabilities;
+    /** The model's capabilities: its window, and how its adapter writes the tool list. */
+    caps: ModelCapabilities & { contextTokens: number };
   };
 
   /**
@@ -1025,7 +1079,9 @@ describe("sized to the room the model's first request has left", () => {
     const web = options.web ? webPlugin(budget.toolResultCharacters) : null;
     const run = recipeRun({
       pin: pinned,
-      documents,
+      // Every file with its text, as the harness loads them. (The state hook reads only the inline
+      // ones' text: a card's text changes nothing in the room.)
+      documents: docs,
       budget,
       maxTurns: 8,
       callsPerTurn: 8,
@@ -1054,6 +1110,8 @@ describe("sized to the room the model's first request has left", () => {
       wholeDocumentAnalysis: true,
       limits: { callsPerTurn: 8 },
       plugins: [...(web ? [withoutFirstSearch(web)] : []), run.plugin],
+      // A scale learned in the chat starts the harness too, as the hook gives it.
+      ...(options.request?.tokenScale !== undefined ? { tokenScale: options.request.tokenScale } : {}),
     });
     return { run, result, request: scripted.requests[0]?.request, requests: scripted.requests.length, caps };
   }
@@ -1072,11 +1130,15 @@ describe("sized to the room the model's first request has left", () => {
       expect(answer.result.dropped, label).toBeUndefined();
       expect(answer.result.error, label).toBeUndefined();
     }
+    // Each result as its tool gave it (the harness's record of the step): a request over its limit has
+    // its long results halved by the harness's guard before any is masked, with no event.
+    const own = (asked.result?.steps ?? []).filter((step) => step.turn === 1).map((step) => step.result);
+    expect(round.answers.map((answer) => answer.result), label).toEqual(own);
     // The answer keeps its share of the window. The harness counts all the request sends, the tool
     // list too, as the adapter writes it for the request.
     const snapshot = asked.result?.budgetSnapshots[0];
     expect(snapshot?.toolListTokens, label).toBe(Math.ceil(toolListTokens(asked.caps, asked.request) * (snapshot?.tokenScale ?? 1)));
-    expect(snapshot?.totalSentTokens ?? Infinity, label).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
+    expect(snapshot?.totalSentTokens ?? Infinity, label).toBeLessThanOrEqual(harnessRequest(asked.caps.contextTokens));
     return round.answers.map((answer) => answer.result as ReadResult);
   }
 
@@ -1149,8 +1211,9 @@ describe("sized to the room the model's first request has left", () => {
 
   it("leaves free the room the harness keeps for the answer, also when the reserve is set lower", async () => {
     // In an 8K window the harness keeps 1,024 tokens free for the answer before every request,
-    // whatever the reserve. With the reserve at 512 the first step does not reach into them: the
-    // harness would cut its results before the model read them.
+    // whatever the reserve. With the reserve at 512 the first step does not reach into them: the room
+    // is held to the harness's own limit (6,637), under the window less those 1,024, and the harness
+    // would cut the step's results before the model read them.
     const docs = await ingestSamples();
     const caps = { ...WEBLLM_CAPS, contextTokens: 8_192 };
     const asked = linesPin(OUTAGE, 300, 378);
@@ -1180,7 +1243,7 @@ describe("sized to the room the model's first request has left", () => {
     const answers = round?.role === "tools" ? round.answers : [];
     expect(answers).toHaveLength(asking.run?.calls.length ?? -1);
     for (const answer of answers) expect(answer.result).toEqual(await tools.execute(answer.call.name, answer.call.args));
-    expect(asking.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity).toBeLessThanOrEqual(8_192 - 1_024);
+    expect(asking.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity).toBeLessThanOrEqual(harnessRequest(8_192));
   });
 
   it("answers on turn 2 when the first step fits only the answer request, where the WebLLM adapter lists no tools, only its note against tool calls", async () => {
@@ -1200,7 +1263,8 @@ describe("sized to the room the model's first request has left", () => {
     expect(note).toContain("Do not call any tools");
     for (const tool of declared) expect(note).not.toContain(tool.name);
     const snapshot = webllm.result?.budgetSnapshots[0];
-    expect(snapshot?.toolListTokens).toBe(Math.ceil(estimateTokens(note) * WEBLLM_CAPS.tokenScale!));
+    expect(snapshot?.tokenScale).toBe(1);
+    expect(snapshot?.toolListTokens).toBe(estimateTokens(note));
     expect(snapshot?.toolListTokens).toBeGreaterThan(0);
     // The whole first step fits next to that note, and not next to the list of a tools request.
     const room = (answer: boolean): number =>
@@ -1214,16 +1278,16 @@ describe("sized to the room the model's first request has left", () => {
     expect(snapshot?.activeToolsTokens ?? Infinity).toBeLessThanOrEqual(room(true));
     expect(snapshot?.activeToolsTokens ?? 0).toBeGreaterThan(room(false));
 
-    // An OpenAI-compatible endpoint gets the declarations with every request: they are counted, and
-    // the model keeps its tool turn, with less room for the first step.
+    // An OpenAI-compatible endpoint gets the declarations with every request: they are counted as its
+    // adapter writes them, and the model keeps its tool turn, with less room for the first step.
     const openAi = { caps: ENDPOINT_CAPS };
     const endpoint = await askPinned([log], pin("errors", OUTAGE), question, openAi);
     expect(endpoint.run?.maxTurns).toBe(3);
     expect(endpoint.run?.calls.length).toBeLessThan(webllm.run?.calls.length ?? 0);
     expect(endpoint.result?.budgetSnapshots[0]?.toolListTokens).toBe(
-      Math.ceil(estimateTokens(JSON.stringify(endpoint.request?.tools ?? [])) * ENDPOINT_CAPS.tokenScale),
+      Math.ceil(toolListTokens(ENDPOINT_CAPS, endpoint.request) * ENDPOINT_CAPS.tokenScale),
     );
-    expect(endpoint.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
+    expect(endpoint.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity).toBeLessThanOrEqual(harnessRequest(4_096));
     // A lines pin with all four samples does not fit next to them at all: no pin.
     const docs = await ingestSamples();
     expect((await askPinned(docs, linesPin(OUTAGE, 363, 378), "Lines 363–378?", openAi)).run).toBeNull();
@@ -1309,7 +1373,7 @@ describe("sized to the room the model's first request has left", () => {
     expect((overview as { outline?: unknown[] } | undefined)?.outline?.length).toBeGreaterThan(0);
   });
 
-  it("groups the totals of a small inline table next to the log on a 4K endpoint", async () => {
+  it("groups the totals of a small inline table on a 4K endpoint, priced at its real result; next to the log, the whole table's", async () => {
     const rows = [
       "region,product,units,amount",
       ...Array.from({ length: 40 }, (_, n) => `${["north", "south", "east", "west"][n % 4]},${["a", "b", "c"][n % 3]},${(n % 9) + 1},${(n * 13.5 + 20).toFixed(2)}`),
@@ -1317,29 +1381,59 @@ describe("sized to the room the model's first request has left", () => {
     const { doc: table } = await userFile("user-small-table", "small.csv", rows.join("\n"));
     const log = (await ingestSamples()).find((doc) => doc.meta.id === OUTAGE);
     if (!log) throw new Error("no sample log");
-    const asking = await askPinned([table, log], pin("totals", table.meta.id), "Totals of small.csv", {
-      caps: MODEL_CAPS,
-      generates: true,
-    });
-    expect(placementIn(planDocuments([table.meta, log.meta], BUDGET), table.meta.id)).toBe("inline");
+    const asked = pin("totals", table.meta.id);
     // Priced at its real result, the grouped aggregate fits: the sums per region, not only the total.
-    expect(asking.run?.calls[0]?.args.group_by).toEqual(["region"]);
-    const [totals] = expectUnmasked(asking, "totals");
+    // Priced at most (see totalsTokens), its result alone would be more than the harness sends in 4K.
+    const cols = table.meta.csvProfile?.columns ?? [];
+    expect(totalsTokens(table.meta, sumColumn(cols), groupColumn(cols), { resultCharacters: BUDGET.toolResultCharacters })).toBeGreaterThan(
+      harnessRequest(4_096),
+    );
+    const alone = await askPinned([table], asked, "Totals of small.csv", { caps: OPENAI_CAPS, generates: true });
+    expect(placementIn(planDocuments([table.meta], BUDGET), table.meta.id)).toBe("inline");
+    expect(alone.run?.calls[0]?.args.group_by).toEqual(["region"]);
+    const [totals] = expectUnmasked(alone, "the table alone");
     expect((totals as { groups?: unknown[] } | undefined)?.groups).toHaveLength(4);
+    // Next to the log's card and file tools, the room the answer request leaves holds the totals of
+    // the whole table, not the groups' (235 tokens with the call, in a room of 223).
+    const beside = await askPinned([table, log], asked, "Totals of small.csv", { caps: OPENAI_CAPS, generates: true });
+    expect(placementIn(planDocuments([table.meta, log.meta], BUDGET), table.meta.id)).toBe("inline");
+    expect(beside.run?.calls).toHaveLength(1);
+    expect(beside.run?.calls[0]?.args.group_by).toBeUndefined();
+    const [whole] = expectUnmasked(beside, "next to the log");
+    expect((whole as { groups?: Array<{ key?: unknown }> } | undefined)?.groups?.map((group) => group.key)).toEqual([{}]);
   });
 
-  it("counts the request beside the first step as the harness does, with the answer's share and a small margin to spare", async () => {
+  it("counts the request beside the first step as the harness does, within its largest request and with a small margin to spare", async () => {
     const samples = await ingestSamples();
     const log = samples.find((doc) => doc.meta.id === OUTAGE);
     const handbook = samples.find((doc) => doc.meta.id === HANDBOOK);
     if (!log || !handbook) throw new Error("no sample log or handbook");
+    const note = samples.find((doc) => doc.meta.id === NOTE);
+    if (!note) throw new Error("no sample note");
+    // Small files of the user's, sent inline next to the note: an empty one, Markdown with trailing
+    // spaces and an indented line, and a table (its frame names its document_id).
+    const small = [
+      await ingestDocument({ id: "user-empty", name: "empty.txt", text: "" }),
+      await ingestDocument({ id: "user-notes", name: "notes.md", text: "# Notes  \n\n    an indented line\n- one  \n- two\n" }),
+      await ingestDocument({ id: "user-table", name: "table.csv", text: "region,amount\nnorth,12.5\nsouth,7\neast,3.25\n" }),
+    ];
     const lines = { asked: linesPin(OUTAGE, 363, 378), text: "What happened in lines 363–378 of prod-outage.log?", generates: false, answer: true };
-    // The answer request (two turns): the log alone (a card), and all four samples (the note inline,
-    // the rest as cards). A tools request (three turns), with the adapter's list of the tools in it:
-    // the handbook's outline, whole-file reads offered.
-    for (const { label, docs, asked, text, generates, answer } of [
+    // The answer request (two turns): the log alone (a card), all four samples (the note inline, the
+    // rest as cards), and the log next to four inline files at a scale the chat taught (1.1). A tools
+    // request (three turns), with the adapter's list of the tools in it: the handbook's outline,
+    // whole-file reads offered.
+    const cases: Array<{
+      label: string;
+      docs: StoredDocument[];
+      asked: RecipePin | undefined;
+      text: string;
+      generates: boolean;
+      answer: boolean;
+      scale?: number;
+    }> = [
       { label: "the log alone", docs: [log], ...lines },
       { label: "all four samples", docs: samples, ...lines },
+      { label: "four inline files beside the log, at a learned scale", docs: [log, note, ...small], ...lines, scale: 1.1 },
       {
         label: "the handbook's outline, a tools request",
         docs: [handbook],
@@ -1348,63 +1442,211 @@ describe("sized to the room the model's first request has left", () => {
         generates: true,
         answer: false,
       },
-    ]) {
-      const documents = docs.map((doc) => doc.meta);
+    ];
+    for (const { label, docs, asked, text, generates, answer, scale } of cases) {
+      const documents = docs;
       const plan = planDocuments(documents, BUDGET);
-      const room = recipeRoom({
-        documents,
-        budget: BUDGET,
-        plan,
-        request: { messages: [{ role: "user", text }], extraTools: [createJsSandboxTool()], wholeReads: generates, ...modelRequest(WEBLLM_CAPS) },
-        answer,
-      });
-      expect(room.scale, label).toBe(1.05);
-      const asking = await askPinned(docs, asked, text, { generates });
+      if (scale) expect(plan.inline.map((meta) => meta.id), label).toHaveLength(4);
+      const request = {
+        messages: [{ role: "user" as const, text }],
+        extraTools: [createJsSandboxTool()],
+        wholeReads: generates,
+        ...modelRequest(WEBLLM_CAPS),
+        ...(scale ? { tokenScale: scale } : {}),
+      };
+      const room = recipeRoom({ documents, budget: BUDGET, plan, request, answer });
+      // The WebLLM adapter gives no token scale: the harness starts from 1, or from the chat's.
+      expect(room.scale, label).toBe(scale ?? 1);
+      // Without the inline files' text (the store failing), they are counted by a high estimate.
+      const metas = docs.map((doc) => doc.meta);
+      const withoutText = recipeRoom({ documents: metas, budget: BUDGET, plan: planDocuments(metas, BUDGET), request, answer });
+      if (plan.inline.length > 0) expect(withoutText.tokens, label).toBeLessThan(room.tokens);
+      else expect(withoutText.tokens, label).toBe(room.tokens);
+      const asking = await askPinned(docs, asked, text, { generates, ...(scale ? { request: { tokenScale: scale } } : {}) });
       expect(asking.run?.maxTurns, label).toBe(answer ? 2 : 3);
+      expect(asking.result?.budgetSnapshots[0]?.tokenScale, label).toBe(scale ?? 1);
       expectUnmasked(asking, label);
       const snapshot = asking.result?.budgetSnapshots[0];
       const sent = asking.request;
       if (!snapshot || !sent) throw new Error("no snapshot");
-      // What the harness counts besides the first step, and the room: together the window less the
-      // answer's share, less only the margin and what the Studio's high estimates add over the texts
-      // they stand for, each counted and rounded as the room counts it (src/state/recipes.ts). The
-      // rest of the request, the WebLLM adapter's list of the tools or its note against tool calls
-      // too, is counted as the harness counts it: nothing more.
+      // What the harness counts besides the first step, and the room: together the largest request
+      // the harness sends as it is, less only the margin and what the Studio's high estimates add over
+      // the texts they stand for, each counted and rounded as the room counts it
+      // (src/state/recipes.ts). The rest of the request, the WebLLM adapter's list of the tools or its
+      // note against tool calls too, is counted as the harness counts it: nothing more.
       const beside = snapshot.totalSentTokens - snapshot.activeToolsTokens;
       const scaled = (tokens: number): number => Math.ceil(tokens * snapshot.tokenScale);
       // The harness's default system prompt leads the system text: the room counts it as 64 tokens.
+      // Both count the system text's markers.
       const [prompt = ""] = sent.system.split("\n\n");
-      const system = scaled(estimateTokens(sent.system.slice(prompt.length + 2)) + DEFAULT_SYSTEM_ESTIMATE) - snapshot.systemTokens;
-      // The history: the question in its part, the part in front of it that holds the files (4, and 4
-      // for the blank line between the inline files and the cards), and in the answer request the
-      // harness's note before the answer (the request's last message), which the room counts as 48.
+      const system =
+        scaled(estimateTokens(sent.system.slice(prompt.length + 2)) + MESSAGE_MARKERS + DEFAULT_SYSTEM_ESTIMATE) - snapshot.systemTokens;
+      // The history: the question in its message, the part in front of it that holds the files (a
+      // token for the blank line after it, 3 for the one between the inline files and the cards), the
+      // reply's opening, and in the answer request the harness's note before the answer (the request's
+      // last message), which the room counts as 48.
       const parts = (plan.inline.length > 0 ? 1 : 0) + (plan.searchable.length > 0 ? 1 : 0);
-      const history = scaled(estimateTokens(text) + 4 + 4 * parts + (answer ? ANSWER_NOTE_ESTIMATE : 0)) - snapshot.historyTokens;
-      // The inline files, by `numberedSize`: at or above the harness's count.
-      const inlineEstimate = plan.inline.reduce((sum, meta) => sum + estimateTokens(plan.cards[meta.id] ?? "") + numberedSize(meta).tokens + 4, 0);
-      const inline = (inlineEstimate > 0 ? scaled(inlineEstimate) : 0) - (snapshot.inlineDocsTokens ?? 0);
-      expect(4_096 - ANSWER_SHARE - beside - room.tokens, label).toBe(ROOM_MARGIN + system + history + inline);
-      // Each about what its estimate adds over the text, times the token scale: the rest is rounding.
-      const near = (excess: number, estimate: number, text: string): void => {
-        const over = (estimate - estimateTokens(text) - 4) * snapshot.tokenScale;
-        expect(excess, label).toBeGreaterThanOrEqual(over - 2);
-        expect(excess, label).toBeLessThanOrEqual(over + 2);
+      const blankLines = Math.max(0, parts - 1);
+      const history =
+        scaled(MESSAGE_MARKERS + estimateTokens(text) + 1 + 3 * blankLines + REPLY_OPENING + (answer ? ANSWER_NOTE_ESTIMATE : 0)) -
+        snapshot.historyTokens;
+      // The inline files, given with their text: as the harness counts them.
+      const inlineText = plan.inline.map((meta) => plan.cards[meta.id] ?? "").filter(Boolean).join("\n\n");
+      expect(inlineText ? scaled(estimateTokens(inlineText)) : 0, label).toBe(snapshot.inlineDocsTokens ?? 0);
+      expect(harnessRequest(4_096) - beside - room.tokens, label).toBe(ROOM_MARGIN + system + history);
+      // Each about what its estimate adds over what the harness counts, times the token scale: the
+      // rest is rounding. `more`: what a blank line between the blocks before the question may add (3
+      // counted, 2.4 before rounding).
+      const near = (excess: number, over: number, more = 0): void => {
+        expect(excess, label).toBeGreaterThanOrEqual(over * snapshot.tokenScale - 2);
+        expect(excess, label).toBeLessThanOrEqual((over + more) * snapshot.tokenScale + 2);
       };
-      near(system, DEFAULT_SYSTEM_ESTIMATE, prompt);
+      // The default prompt, and the blank line after it (2.4).
+      near(system, DEFAULT_SYSTEM_ESTIMATE - estimateTokens(prompt) - 2.4);
       const lastSent = sent.messages.at(-1);
       if (answer) {
         const answerNote = lastSent?.role === "user" ? lastSent.parts.map((part) => part.text).join("") : "";
         expect(answerNote, label).toMatch(/^Stop calling tools\./);
-        near(history, ANSWER_NOTE_ESTIMATE, answerNote);
+        // The note in its own message, with its markers.
+        near(history, ANSWER_NOTE_ESTIMATE - estimateTokens(answerNote) - MESSAGE_MARKERS, 3 * blankLines);
       } else {
-        // No note before a tools request, which ends with the first step: its history is exact.
+        // No note before a tools request, which ends with the first step: with one block before the
+        // question, its history is exact.
         expect(lastSent?.role, label).toBe("tools");
+        expect(blankLines, label).toBe(0);
         expect(history, label).toBe(0);
       }
-      expect(inline, label).toBeGreaterThanOrEqual(0);
-      if (plan.inline.length === 0) expect(inline, label).toBe(0);
       // The first step takes no more than the room.
       expect(snapshot.activeToolsTokens, label).toBeLessThanOrEqual(room.tokens);
+    }
+  });
+
+  it("counts an inline file read without its text at or above its count as sent, lines indented by 16 spaces too", async () => {
+    // The "N| " in front of a line indented by 16, 32, ... spaces adds a token to its run of spaces,
+    // which the size estimate must allow for. Next to the log's card, the answer request.
+    const log = (await ingestSamples()).find((doc) => doc.meta.id === OUTAGE);
+    if (!log) throw new Error("no sample log");
+    const texts = {
+      braces: Array.from({ length: 150 }, () => `${" ".repeat(16)}}`).join("\n"),
+      deep: Array.from({ length: 60 }, (_, n) => `${" ".repeat(32)}value_${n}: ${n * 7}`).join("\n"),
+      prose: Array.from({ length: 60 }, (_, n) => `Line ${n} of a plain note about the release.`).join("\n"),
+    };
+    for (const [label, text] of Object.entries(texts)) {
+      const doc = await ingestDocument({ id: `user-${label}`, name: `${label}.txt`, text });
+      const request = { messages: [{ role: "user" as const, text: "What does it say?" }], ...modelRequest(WEBLLM_CAPS) };
+      const withText = recipeRoom({ documents: [log, doc], budget: BUDGET, request, answer: true });
+      expect(placementIn(planDocuments([log, doc], BUDGET), doc.meta.id), label).toBe("inline");
+      const without = recipeRoom({ documents: [log.meta, doc.meta], budget: BUDGET, request, answer: true });
+      expect(without.tokens, label).toBeLessThanOrEqual(withText.tokens);
+    }
+  });
+
+  it("prices a first step as the harness counts its tool round: as the adapter writes it, the round's markers once", async () => {
+    // Each first step made in an 8K window with all the room it wants, then counted by the harness in
+    // the request that holds it (its tool round), with the WebLLM adapter's tags and with an
+    // endpoint's JSON (at a scale of 1.05). Sized to a room of that count, the step is made whole (a
+    // result's tags are priced a little high: 2 tokens a call at most); a token less, it is cut.
+    const samples = await ingestSamples();
+    const store = await sampleStore();
+    const cases = [
+      { label: "errors", ids: [OUTAGE], asked: pin("errors", OUTAGE) },
+      { label: "lines, in two reads", ids: [OUTAGE], asked: linesPin(OUTAGE, 330, 378) as RecipePin },
+      { label: "tail", ids: [OUTAGE], asked: pin("tail", OUTAGE) },
+      { label: "outline", ids: [HANDBOOK], asked: pin("outline", HANDBOOK) },
+    ];
+    const models: Array<[string, ModelCapabilities & { contextTokens: number }]> = [
+      ["WebLLM", WEBLLM_CAPS],
+      ["endpoint", ENDPOINT_CAPS],
+    ];
+    for (const [name, caps] of models) {
+      const scale = caps.tokenScale ?? 1;
+      for (const { label, ids, asked } of cases) {
+        const where = `${name}, ${label}`;
+        const documents = samples.filter((doc) => ids.includes(doc.meta.id)).map((doc) => doc.meta);
+        const plan = planDocuments(documents, WIDE);
+        const limits = {
+          resultCharacters: WIDE.toolResultCharacters,
+          lineReads: lineReadsFor(WIDE),
+          ...(await prepared(asked, documents, store, WIDE)),
+        };
+        const sized = (tokens: number): ToolCall[] => recipeFirstCalls(asked, documents, plan, { ...limits, room: roomOf(tokens, scale, caps) });
+        const calls = sized(1_000_000);
+        expect(calls, where).toHaveLength(label.startsWith("lines") ? 2 : label === "errors" ? 4 : 1);
+        const scripted = scriptedModel([{ text: "Done." }], { capabilities: { ...caps, contextTokens: 8_192 } });
+        const result = await askWithHarness({
+          store,
+          model: scripted.model,
+          documentIds: ids,
+          messages: [{ role: "user", text: "Go on." }],
+          budget: GIVEN_BUDGET,
+          maxTurns: 2,
+          plugins: [pinnedCallsPlugin(calls)],
+        });
+        expect(result.events.some((event) => event.type === "masking_applied"), where).toBe(false);
+        expect(sentWhole(result, scripted.requests[0]?.request), where).toBe(true);
+        const snapshot = result.budgetSnapshots[0];
+        if (!snapshot) throw new Error("no snapshot");
+        expect(snapshot.tokenScale, where).toBe(scale);
+        const counted = snapshot.activeToolsTokens;
+        expect(counted, where).toBeGreaterThan(0);
+        expect(sized(counted + 2 * calls.length), where).toEqual(calls);
+        expect(sized(counted - 1), where).not.toEqual(calls);
+      }
+    }
+  });
+
+  it("counts the conversation's tool rounds and its messages' parts as the harness does", async () => {
+    // An earlier question with a tool round of two calls, and a message in two parts: what they add to
+    // the harness's count of a request is what they take from the room, but for a result's tags (2
+    // tokens a call at most) and the token scale's rounding. The text alone, exactly at a scale of 1.
+    const store = await sampleStore();
+    const documents = [await metaOf(OUTAGE)];
+    const tools = createDocumentTools({ store, documentIds: [OUTAGE], budget: BUDGET });
+    const search: ToolCall = { name: TOOL_NAMES.search, args: { document_id: OUTAGE, query: "quorum" } };
+    const read: ToolCall = { name: TOOL_NAMES.read, args: { document_id: OUTAGE, start_line: 367, end_line: 369 } };
+    const earlier: ChatMessage[] = [
+      { role: "user", parts: [{ text: "What broke the database?" }, { text: "Look at the outage log." }] },
+      {
+        role: "tools",
+        calls: [
+          { ...search, result: await tools.execute(search.name, search.args) },
+          { ...read, result: await tools.execute(read.name, read.args) },
+        ],
+      },
+      { role: "assistant", text: "The primary lost quorum at 02:18 (prod-outage.log L368)." },
+    ];
+    const question: ChatMessage = { role: "user", text: "And what came after it?" };
+    const models: Array<[string, ModelCapabilities & { contextTokens: number }]> = [
+      ["WebLLM", WEBLLM_CAPS],
+      ["endpoint", ENDPOINT_CAPS],
+    ];
+    for (const [name, caps] of models) {
+      const sent = async (messages: ChatMessage[]): Promise<number> => {
+        const scripted = scriptedModel([{ text: "Done." }], { capabilities: caps });
+        const result = await askWithHarness({
+          store,
+          model: scripted.model,
+          documentIds: [OUTAGE],
+          messages,
+          budget: GIVEN_BUDGET,
+          maxTurns: 2,
+          plugins: [pinnedCallsPlugin([])],
+        });
+        expect(result.events.some((event) => event.type === "masking_applied"), name).toBe(false);
+        return result.budgetSnapshots[0]?.totalSentTokens ?? Number.NaN;
+      };
+      const room = (messages: ChatMessage[]): number =>
+        recipeRoom({ documents, budget: BUDGET, request: { messages, wholeReads: false, ...modelRequest(caps) }, answer: false }).tokens;
+      const rounding = caps.tokenScale === undefined ? 0 : 1;
+      const text = earlier.filter((message) => message.role !== "tools");
+      const textAdds = (await sent([...text, question])) - (await sent([question]));
+      const textCounted = room([question]) - room([...text, question]);
+      expect(Math.abs(textCounted - textAdds), name).toBeLessThanOrEqual(rounding);
+      const adds = (await sent([...earlier, question])) - (await sent([question]));
+      expect(adds, name).toBeGreaterThan(100);
+      const counted = room([question]) - room([...earlier, question]);
+      expect(counted, name).toBeGreaterThanOrEqual(adds - rounding);
+      expect(counted, name).toBeLessThanOrEqual(adds + rounding + (caps.toolResultText ? 2 * 2 : 0));
     }
   });
 
@@ -1453,9 +1695,11 @@ describe("sized to the room the model's first request has left", () => {
         const adds = (await sent(true, answer)) - (await sent(false, answer));
         // The rules go with every request, the tools with every request whose tool list holds them.
         expect(adds, where).toBeGreaterThan(name === "WebLLM" && answer ? 40 : 140);
-        // Counted as the harness counts it, but for the rounding of each part.
+        // Counted as the harness counts it, but for rounding: the room counts the rules in a system
+        // text without the default prompt in front (it counts that as a high estimate), so its count
+        // of them may round a token apart from the harness's, and the token scale another.
         const counted = room(answer) - room(answer, parts);
-        expect(counted, where).toBeGreaterThanOrEqual(adds - 1);
+        expect(counted, where).toBeGreaterThanOrEqual(adds - 2);
         expect(counted, where).toBeLessThanOrEqual(adds + 2);
       }
     }
@@ -1498,7 +1742,7 @@ describe("files with long lines and large tables", () => {
     }).join("\n");
   }
 
-  /** `text` asked with `pin` as the state hook asks it, in a window of `contextTokens` (scale 1.05 at 4K, as WebLLM). */
+  /** `text` asked with `pin` as the state hook asks it, in a window of `contextTokens` (at 4K, a WebLLM model's: no token scale). */
   async function askLong(
     doc: StoredDocument,
     pinned: RecipePin,
@@ -1521,7 +1765,7 @@ describe("files with long lines and large tables", () => {
       ...(await prepared(pinned, [doc.meta], store, budget)),
       request: { messages, extraTools: [], ...modelRequest(caps) },
     });
-    if (!run) return { run, masked: false, results: [] as ReadResult[], used: 0 };
+    if (!run) return { run, masked: false, whole: true, results: [] as ReadResult[], used: 0 };
     const scripted = scriptedModel([{ text: "Done." }], { capabilities: caps });
     const result = await askWithHarness({
       store,
@@ -1536,7 +1780,9 @@ describe("files with long lines and large tables", () => {
     return {
       run,
       masked: result.events.some((event) => event.type === "masking_applied"),
-      results: round?.role === "tools" ? round.answers.map((answer) => answer.result as ReadResult) : [],
+      /** Every result as its tool gave it: none halved by the harness's guard (see {@link sentWhole}). */
+      whole: sentWhole(result, scripted.requests[0]?.request),
+      results: (round?.role === "tools" ? round.answers.map((answer) => answer.result) : []) as ReadResult[],
       /** What the model's first request takes of the window: all the harness counts as sent, the tool list too. */
       used: result.budgetSnapshots[0]?.totalSentTokens ?? Infinity,
     };
@@ -1552,10 +1798,11 @@ describe("files with long lines and large tables", () => {
           ["lines", linesPin(doc.meta.id, 100, 110), 100],
         ] as const) {
           const where = `${label} ${width} ${contextTokens}`;
-          const { run, masked, results } = await askLong(doc, asked as RecipePin, contextTokens);
+          const { run, masked, whole, results } = await askLong(doc, asked as RecipePin, contextTokens);
           // One result holds fewer than MIN_READ_LINES of these lines: the read holds what it can.
           expect(run, where).not.toBeNull();
           expect(masked, where).toBe(false);
+          expect(whole, where).toBe(true);
           expect(results.length, where).toBe(run?.calls.length);
           for (const result of results) expect(result.error, where).toBeUndefined();
           const [from, to] = String(results[0]?.lines ?? "0-0").split("-").map(Number);
@@ -1568,7 +1815,8 @@ describe("files with long lines and large tables", () => {
   });
 
   it("reads to the end of a log that ends in a very long line, also when its lines are longer than a whole result", async () => {
-    const lines = Array.from({ length: 60 }, (_, n) => `2026-11-18T10:00:${String(n % 60).padStart(2, "0")}Z INFO request ${n} ok`);
+    // Large enough to be a card in every window below (over 5,000 tokens).
+    const lines = Array.from({ length: 100 }, (_, n) => `2026-11-18T10:00:${String(n % 60).padStart(2, "0")}Z INFO request ${n} ok`);
     const trace = Array.from({ length: 160 }, (_, n) => `at com.example.Service.method${n}(Service.java:${100 + n})`).join(" ");
     lines.push(`2026-11-18T10:01:00Z ERROR unhandled exception ${trace}`);
     const doc = await ingestDocument({ id: "long-last", name: "service.log", text: lines.join("\n") });
@@ -1584,9 +1832,10 @@ describe("files with long lines and large tables", () => {
     for (const given of [GIVEN_BUDGET, small]) {
       for (const contextTokens of [4_096, 8_192, 32_768]) {
         const where = `${given.toolResultCharacters} ${contextTokens}`;
-        const { run, masked, results } = await askLong(doc, pin("tail", doc.meta.id), contextTokens, given);
+        const { run, masked, whole, results } = await askLong(doc, pin("tail", doc.meta.id), contextTokens, given);
         expect(run, where).not.toBeNull();
         expect(masked, where).toBe(false);
+        expect(whole, where).toBe(true);
         expect(results[0]?.error, where).toBeUndefined();
         expect(String(results[0]?.lines ?? "").endsWith(`-${last}`), where).toBe(true);
       }
@@ -1614,11 +1863,13 @@ describe("files with long lines and large tables", () => {
         const history: ChatMessage[] = words > 0 ? [{ role: "user", text: "Earlier" }, { role: "assistant", text: "word ".repeat(words) }] : [];
         for (const asked of [linesPin(doc.meta.id, 3_011, 3_020) as RecipePin, pin("tail", doc.meta.id)]) {
           const where = `${openai ? "openai" : "webllm"} ${words} ${asked.recipeId}`;
-          const { run, masked, used } = await askLong(doc, asked, 4_096, small, { history, openai });
+          const { run, masked, whole, used } = await askLong(doc, asked, 4_096, small, { history, openai });
           if (!run) continue;
           made++;
+          // Never masked, and never halved by the harness's guard to fit (which it does without an event).
           expect(masked, where).toBe(false);
-          expect(used, where).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
+          expect(whole, where).toBe(true);
+          expect(used, where).toBeLessThanOrEqual(harnessRequest(4_096));
         }
       }
     }
@@ -1682,16 +1933,30 @@ describe("files with long lines and large tables", () => {
       ...Array.from({ length: 3_000 }, () => "2026-11-18 INFO request handled successfully for customer account settings page"),
       ...Array.from({ length: 20 }, (_, n) => dump(n)),
     ].join("\n");
-    const doc = await ingestDocument({ id: "dense-blind", name: "metrics.log", text });
+    const dense = await ingestDocument({ id: "dense-blind", name: "metrics.log", text });
+    // Lines as dense as text gets for the estimator ("aA1" over and over, about 1.13 tokens a
+    // character). The lines pin reads them, where the read's price, a whole result at
+    // MOST_TOKENS_PER_CHARACTER, has the least to spare; the tail pin, cut to fewer lines, reads the
+    // words before them. (The price itself is checked against the estimator's densest text above.)
+    const densest = await ingestDocument({
+      id: "densest-blind",
+      name: "codes.log",
+      text: [
+        ...Array.from({ length: 3_000 }, () => "2026-11-18 INFO request handled successfully for customer account settings page"),
+        ...Array.from({ length: 20 }, () => "aA1".repeat(600)),
+      ].join("\n"),
+    });
     const store = new MemoryDocumentStore();
-    await store.put(doc);
-    let made = 0;
-    for (const contextTokens of [4_096, 8_192]) {
+    await store.put(dense);
+    await store.put(densest);
+    const made = new Map<string, number>();
+    const cases = [dense, densest].flatMap((doc) => [4_096, 8_192].map((contextTokens) => [doc, contextTokens] as const));
+    for (const [doc, contextTokens] of cases) {
       const budget = resolveBudget(GIVEN_BUDGET, { contextTokens });
       for (let words = 0; words <= 2_400; words += 200) {
         const history: ChatMessage[] = words > 0 ? [{ role: "user", text: "Earlier" }, { role: "assistant", text: "word ".repeat(words) }] : [];
         for (const asked of [linesPin(doc.meta.id, 3_011, 3_020) as RecipePin, pin("tail", doc.meta.id)]) {
-          const where = `${contextTokens} ${words} ${asked.recipeId}`;
+          const where = `${doc.meta.name} ${contextTokens} ${words} ${asked.recipeId}`;
           const messages: ChatMessage[] = [...history, { role: "user", text: "What happened?" }];
           const run = recipeRun({
             pin: asked,
@@ -1704,7 +1969,7 @@ describe("files with long lines and large tables", () => {
             request: { messages, extraTools: [] },
           });
           if (!run) continue;
-          made++;
+          made.set(`${doc.meta.id} ${contextTokens}`, (made.get(`${doc.meta.id} ${contextTokens}`) ?? 0) + 1);
           const scripted = scriptedModel([{ text: "Done." }], { capabilities: { contextTokens, supportsTools: true } });
           const result = await askWithHarness({
             store,
@@ -1715,13 +1980,20 @@ describe("files with long lines and large tables", () => {
             maxTurns: run.maxTurns,
             plugins: [run.plugin],
           });
+          // Never masked, and never halved by the harness's guard to fit (which it does without an event).
           expect(result.events.some((event) => event.type === "masking_applied"), where).toBe(false);
-          // All the harness counts as sent, the declarations too.
-          expect(result.budgetSnapshots[0]?.totalSentTokens ?? Infinity, where).toBeLessThanOrEqual(contextTokens - (contextTokens === 4_096 ? 512 : 1_024));
+          expect(sentWhole(result, scripted.requests[0]?.request), where).toBe(true);
+          // All the harness counts as sent, the declarations too, within its largest request.
+          expect(result.budgetSnapshots[0]?.totalSentTokens ?? Infinity, where).toBeLessThanOrEqual(harnessRequest(contextTokens));
         }
       }
     }
-    expect(made).toBeGreaterThan(0);
+    // In 8K the read is made, priced as a whole result. In 4K a whole result of these dense lines never
+    // fits the room: no step is made, and the question runs as a plain one.
+    for (const doc of [dense, densest]) {
+      expect(made.get(`${doc.meta.id} 8192`) ?? 0, doc.meta.name).toBeGreaterThan(0);
+      expect(made.get(`${doc.meta.id} 4096`) ?? 0, doc.meta.name).toBe(0);
+    }
   });
 
   it("refuses a lines pin when the room, not the result, holds fewer than MIN_READ_LINES", async () => {

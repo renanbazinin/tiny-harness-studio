@@ -156,7 +156,7 @@ Step 3 (tool calls any model can make) was dropped on 2026-12-15. The other step
 - It thinks far less than the 2B (a median of about 140 thought tokens a chat, against about 860), so with thinking on it is also faster.
 - With thinking on it missed csv-sum and log-chip-errors. In csv-sum it sent the table tool a filter with `operator` instead of `op`, twice, and gave up without the sum (see step 2).
 - With thinking off, its misses are the ones step 2 targets: answers from the card's preview (log-fatal, handbook), a count over the wrong column (csv-count), and the citation example "(filename L123)" copied into answers (csv-chip-totals, xls-tax).
-- Open: the request size is estimated, and since this step the estimate runs high on Qwen 3.5, a median of 1.2 times WebLLM's count (before, about 0.75). The reply's room in a nearly full window shrinks with it: the 4B's summary of outage.log was cut at about 650 tokens where about 910 were free, with thinking on and off. Exact counts (step 5), or a scale learned once per model instead of once per chat, would give that room back.
+- Fixed after this step (keyhole-harness PR 5): the request size was estimated high on Qwen 3.5, a median of 1.2 times WebLLM's count (before this step, about 0.75), so the reply's room in a nearly full window shrank: the 4B's summary of outage.log was cut at about 650 tokens where about 910 were free, with thinking on and off. The estimate now counts a request as it is sent (weights checked against four tokenizers, the chat format's markers, tool rounds as the adapter writes them): 5% to 16% over WebLLM's count on the captured 4B requests. WebLLM now reports its whole count, so the scale the harness learns from it holds, and the Studio carries that scale from one question to the next in the same chat with the same model (not to another chat, whose language may count quite differently). Still open: rerunning the 4B live with it.
 - Open: after a thinking stop, the stopped request's tokens are left out of the usage totals.
 
 ## Step 2. Evidence first: skills the harness runs
@@ -277,7 +277,7 @@ Evidence keeps line ranges, not text (`files/types.ts:147-157`), so the check ca
 - "Never reply in Chinese" (`core/language.ts:16-23`)
 - the search-decision prompt placed in the user turn because of one model (`web/plugin.ts:70-76`)
 - the hand-written featured, default and lightest choices in `PRESET_SPECS` (`adapters/webllm.ts:111-437`)
-- the fixed token-count factor of 1.05 for every model (`adapters/webllm.ts:1375`); measure it with `tokenize` instead
+- the fixed token-count factor of 1.05 for every model: removed (keyhole-harness PR 5). The adapter gives none, and the harness learns a scale from each model's usage reports.
 - the OpenAI provider presets' fixed model names and context sizes (`adapters/openai.ts:67-116`); read them from the server instead
 
 **Listing.** The picker lists a model only once it has an acceptance score, and it shows that score.
@@ -307,7 +307,7 @@ Evidence keeps line ranges, not text (`files/types.ts:147-157`), so the check ca
 - The harness's event list is closed, and the Studio silently drops events it doesn't know (Studio `src/state/run.ts:368-369`). Each new event must ship in both repositories together.
 - The Studio copies harness prompt text and sizes in a few places, and those copies must come from values the harness reports instead:
   - the card patterns in Studio `src/state/evidence.ts:215-222`
-  - the size constants in Studio `src/state/recipes.ts`. Step 1 replaced the tool-list estimate with the adapter's own count. The answer room, the default system prompt and the final-answer note are still copies.
+  - the size constants in Studio `src/state/recipes.ts`. Step 1 replaced the tool-list estimate with the adapter's own count; a tool round is now counted as the adapter writes it (`toolCallText`, `toolResultText`), and an inline file from its text, as the harness sends it. The answer room, the request limit (with the 8% the harness keeps for its estimate's error), the chat format's token counts, the default system prompt and the final-answer note are still copies.
 - Three test files are duplicated in both repositories: small-model-resilience, tools-and-search and harness-core. Keep one copy of each.
 
 ## How we will know it works

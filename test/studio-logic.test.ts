@@ -66,6 +66,7 @@ import {
   sanitizeCustomTools,
   serializeLoadGuard,
   supportAfterLoadError,
+  tokenScaleKey,
   toastTone,
   UploadError,
   uploadErrorCode,
@@ -268,6 +269,21 @@ describe("OpenAI-compatible config", () => {
     expect(openAiEndpointKey({ baseUrl: "http://x/v1", apiKey: "a" })).not.toBe(
       openAiEndpointKey({ baseUrl: "http://x/v1", apiKey: "b" }),
     );
+  });
+
+  it("keeps a learned token scale apart by backend, server, model and chat", () => {
+    const key = tokenScaleKey("openai", "http://x/v1", "m", "c-1");
+    expect(tokenScaleKey("openai", "http://x/v1", "m", "c-1")).toBe(key);
+    const others = [
+      tokenScaleKey("webgpu", "http://x/v1", "m", "c-1"),
+      tokenScaleKey("openai", "http://y/v1", "m", "c-1"),
+      tokenScaleKey("openai", null, "m", "c-1"),
+      tokenScaleKey("openai", "http://x/v1", "n", "c-1"),
+      tokenScaleKey("openai", "http://x/v1", "m", "c-2"),
+      // No two ways of splitting the same text meet.
+      tokenScaleKey("openai", "http://x/v1\nm", "c-1", ""),
+    ];
+    expect(new Set([key, ...others]).size).toBe(others.length + 1);
   });
 
   it("commits trimmed fields and defaults the model to the first listed", () => {

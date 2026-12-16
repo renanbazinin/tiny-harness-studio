@@ -11,13 +11,15 @@
  * The state hook is mounted with react-dom/client into a minimal fake DOM (the probe component
  * renders nothing), so its effects run. The adapters module is mocked: the WebGPU check, and a fake
  * in-browser engine whose load waits for a gate, with the capabilities the real WebLLM adapter gives
- * the model (its window, token scale and tool list). `askWithHarness` is wrapped to record its options.
+ * the model (its window, its tool list and how it writes a tool round). `askWithHarness` is wrapped
+ * to record its options.
  * Node has no IndexedDB: the document store keeps the files in memory.
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   estimateTokens,
+  IndexedDbDocumentStore,
   ingestDocument,
   type AskOptions,
   type AskResult,
@@ -38,8 +40,12 @@ const lab = vi.hoisted(() => {
     results: [] as AskResult[],
     /** Every request the fake engine got, in order. */
     requests: [] as ModelRequest[],
+    /** The files every `recipeRun` call got, in order: with their text, or only their details. */
+    recipeFiles: [] as Array<ReadonlyArray<{ meta: { id: string }; text: string } | { id: string }>>,
     /** Give the next fake engine a generateText (the WebLLM adapter has one), which asks for a search. */
     generates: false,
+    /** The fake engine's replies count their requests, at this many times the estimate of their JSON (0: no count). */
+    countFactor: 0,
     /** Prompts of every generateText call, in order. */
     generated: [] as string[],
     /** Opens the fake engine's load (null: it finishes at once). */
@@ -56,7 +62,7 @@ const lab = vi.hoisted(() => {
   /** An engine that is never called: the real adapter is made only for its capabilities. */
   const idleEngine = { chat: { completions: { create: () => Promise.reject(new Error("not called")) } } };
 
-  /** `capabilities`: the real WebLLM adapter's for the model (every preset has a 4K window, scale 1.05). */
+  /** `capabilities`: the real WebLLM adapter's for the model (every preset has a 4K window, no token scale). */
   function createFakeEngine(modelId: string, capabilities: ModelCapabilities) {
     let loaded = false;
     return {
@@ -77,7 +83,9 @@ const lab = vi.hoisted(() => {
         state.requests.push(request);
         const text = "From the evidence above.";
         hooks?.onText?.(text);
-        return { text, calls: [], finishReason: "stop" };
+        const usage =
+          state.countFactor > 0 ? { usage: { inputTokens: Math.round(state.countFactor * estimateTokens(JSON.stringify(request))) } } : {};
+        return { text, calls: [], finishReason: "stop", ...usage };
       },
       ...(state.generates
         ? {
@@ -107,6 +115,16 @@ vi.mock("keyhole-harness", async (importOriginal) => {
   };
 });
 
+vi.mock("../src/state/recipes", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/state/recipes")>();
+  return {
+    ...actual,
+    recipeRun: (input: Parameters<typeof actual.recipeRun>[0]) => {
+      lab.state.recipeFiles.push(input.documents);
+      return actual.recipeRun(input);
+    },
+  };
+});
 vi.mock("../src/adapters", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/adapters")>();
   return {
@@ -120,7 +138,14 @@ vi.mock("../src/adapters", async (importOriginal) => {
 });
 
 const PRESET = "gemma3-1b-it-q4f16_1-MLC";
+/** Another in-browser model, to load after the first. */
+const OTHER_PRESET = "gemma-2-2b-it-q4f16_1-MLC";
 const SLOW = 20_000;
+/**
+ * The largest request the harness sends as it is in a 4K window (keyhole-harness `createHarness`): the
+ * window less the answer's 512, less 8% for its estimate being under the request's count.
+ */
+const HARNESS_REQUEST_4K = Math.floor((4096 - 512) / 1.08);
 
 // ---------------------------------------------------------------------------
 // Fake DOM: just enough of window and document for the hook
@@ -241,12 +266,15 @@ afterEach(async () => {
   lab.state.asks = [];
   lab.state.results = [];
   lab.state.requests = [];
+  lab.state.recipeFiles = [];
   lab.state.generates = false;
+  lab.state.countFactor = 0;
   lab.state.generated = [];
   root?.unmount();
   root = null;
   await sleep(20);
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 async function firstCallsOf(options: AskOptions | undefined): Promise<ToolCall[] | null> {
@@ -256,7 +284,11 @@ async function firstCallsOf(options: AskOptions | undefined): Promise<ToolCall[]
   return hooks.firstCalls?.() ?? [];
 }
 
-/** The model's only request holds the `count` pinned results whole: nothing masked, the answer's share free. */
+/**
+ * The model's only request holds the `count` pinned results whole: each as its tool gave it, nothing
+ * masked, the answer's share free. (A request over its limit has its long results halved by the
+ * harness's guard before any is masked, with no event: only the results show it.)
+ */
 function expectWhole(result: AskResult | undefined, request: ModelRequest | undefined, count: number): void {
   expect(result?.events.some((event) => event.type === "masking_applied")).toBe(false);
   const round = request?.messages.find((message) => message.role === "tools");
@@ -266,8 +298,96 @@ function expectWhole(result: AskResult | undefined, request: ModelRequest | unde
     expect(answer.result.dropped).toBeUndefined();
     expect(answer.result.error).toBeUndefined();
   }
-  expect(result?.budgetSnapshots[0]?.totalSentTokens).toBeLessThanOrEqual(4096 - 512);
+  expect(round.answers.map((answer) => answer.result)).toEqual(ownResults(result));
+  expect(result?.budgetSnapshots[0]?.totalSentTokens).toBeLessThanOrEqual(HARNESS_REQUEST_4K);
 }
+
+/** The results of turn 1's calls as their tools gave them (the harness's record of each step). */
+function ownResults(result: AskResult | undefined): unknown[] {
+  return (result?.steps ?? []).filter((step) => step.turn === 1).map((step) => step.result);
+}
+
+describe("the token scale a model's replies teach the harness", () => {
+  it("is where the chat's next question with the model starts", async () => {
+    const studio = await mountStudio();
+    // The replies count their requests at about twice the harness's estimate.
+    lab.state.countFactor = 2;
+    await expect(studio().handleLoadWebLlm(PRESET)).resolves.toBe("ready");
+    // The first question starts from the adapter's scale (WebLLM gives none: 1), and the reply's count
+    // of its request moves it, by 30% of the way.
+    expect(studio().handleSend("What is a token?")).toBe("sent");
+    await waitUntil(() => expect(lab.state.results).toHaveLength(1));
+    expect(lab.state.asks[0]?.tokenScale).toBeUndefined();
+    const learned = lab.state.results[0]?.tokenScale ?? 1;
+    expect(learned).toBeGreaterThan(1.2);
+    await waitUntil(() => expect(studio().isRunning).toBe(false));
+
+    // The chat's next question with the same model starts there: a pinned one, whose first step is
+    // priced at the same scale.
+    const sample = buildSampleFiles().find((file) => file.id === "sample-prod-outage");
+    if (!sample) throw new Error("no sample log");
+    const id = await studio().handlePasteDocument("app.log", sample.text);
+    await waitUntil(() => expect(studio().chatDocumentIds).toEqual([id]));
+    expect(studio().handleSend("Summarize the errors in app.log", { recipeId: "errors", documentId: id })).toBe("sent");
+    await waitUntil(() => expect(lab.state.results).toHaveLength(2));
+    expect(lab.state.asks[1]?.tokenScale).toBe(learned);
+    expect(lab.state.results[1]?.budgetSnapshots[0]?.tokenScale).toBe(learned);
+    expect(lab.state.results[1]?.tokenScale).not.toBe(learned);
+    // Its first step reaches the model whole: the room for it was counted at that scale too.
+    const calls = (await firstCallsOf(lab.state.asks[1])) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    expectWhole(lab.state.results[1], lab.state.requests[1], calls.length);
+  }, SLOW);
+
+  it("is not kept for the scripted demo, whose replies' counts are made up", async () => {
+    const studio = await mountStudio();
+    studio().setBackendTab("demo");
+    await waitUntil(() => expect(studio().backendTab).toBe("demo"));
+    for (const [index, text] of ["What is a token?", "And a word?"].entries()) {
+      expect(studio().handleSend(text)).toBe("sent");
+      await waitUntil(() => expect(lab.state.results).toHaveLength(index + 1));
+      await waitUntil(() => expect(studio().isRunning).toBe(false));
+    }
+    // The demo's reply reports a count far from the estimate, which the harness learns from...
+    expect(lab.state.results[0]?.tokenScale).not.toBe(1);
+    // ...but the chat's next question does not start from it.
+    expect(lab.state.asks[1]?.tokenScale).toBeUndefined();
+  }, SLOW);
+
+  it("stays with its chat and its model: another chat, or another model, starts from the adapter's", async () => {
+    const studio = await mountStudio();
+    lab.state.countFactor = 2;
+    await expect(studio().handleLoadWebLlm(PRESET)).resolves.toBe("ready");
+    const ask = async (text: string, index: number): Promise<void> => {
+      expect(studio().handleSend(text)).toBe("sent");
+      await waitUntil(() => expect(lab.state.results).toHaveLength(index + 1));
+      await waitUntil(() => expect(studio().isRunning).toBe(false));
+    };
+    await ask("What is a token?", 0);
+    const first = studio().activeConversationId;
+    if (!first) throw new Error("no chat");
+    const learned = lab.state.results[0]?.tokenScale ?? 1;
+    expect(learned).toBeGreaterThan(1.2);
+
+    // A new chat may be in another language, which counts quite differently: it starts afresh.
+    studio().newConversation();
+    await waitUntil(() => expect(studio().activeConversationId).toBeNull());
+    await ask("What is a word?", 1);
+    expect(studio().activeConversationId).not.toBe(first);
+    expect(lab.state.asks[1]?.tokenScale).toBeUndefined();
+
+    // Back in the first chat, its next question starts from what that chat taught.
+    studio().selectConversation(first);
+    await waitUntil(() => expect(studio().activeConversationId).toBe(first));
+    await ask("And a sentence?", 2);
+    expect(lab.state.asks[2]?.tokenScale).toBe(learned);
+
+    // Another model in that chat starts from its own adapter's.
+    await expect(studio().handleLoadWebLlm(OTHER_PRESET)).resolves.toBe("ready");
+    await ask("And a paragraph?", 3);
+    expect(lab.state.asks[3]?.tokenScale).toBeUndefined();
+  }, SLOW);
+});
 
 describe("a recipe question queued while the model loads", () => {
   it("is sent with its pin once the model is ready, so code still makes its first step", async () => {
@@ -325,6 +445,11 @@ describe("Ask about this on a finding, with the four samples in the in-browser m
     await waitUntil(() => expect(lab.state.results).toHaveLength(1));
     await waitUntil(() => expect(studio().isRunning).toBe(false));
 
+    // The room was counted with the files as the harness loads them: the note, sent inline, with its
+    // text from the store, so it is counted as it is sent; the cards with their details.
+    const files = lab.state.recipeFiles[0] ?? [];
+    expect(files.map((file) => ("meta" in file ? file.meta.id : file.id)).sort()).toEqual([...studio().chatDocumentIds].sort());
+    expect(files.flatMap((file) => ("meta" in file && file.text.length > 0 ? [file.meta.id] : []))).toEqual(["sample-tiny-note"]);
     // The pinned read, made by code as turn 1, from the finding's first line.
     const calls = await firstCallsOf(lab.state.asks[0]);
     expect(calls).toHaveLength(1);
@@ -338,7 +463,50 @@ describe("Ask about this on a finding, with the four samples in the in-browser m
     expect(round.answers).toHaveLength(1);
     expect(round.answers[0]?.result.dropped).toBeUndefined();
     expect(String(round.answers[0]?.result.content)).toContain(`${question.pin.startLine}| `);
-    expect(result?.budgetSnapshots[0]?.totalSentTokens).toBeLessThanOrEqual(4096 - 512);
+    expect(round.answers.map((answer) => answer.result)).toEqual(ownResults(result));
+    expect(result?.budgetSnapshots[0]?.totalSentTokens).toBeLessThanOrEqual(HARNESS_REQUEST_4K);
+  }, SLOW);
+
+  it("counts no file the store no longer has (one another tab deleted), as the harness sends none", async () => {
+    const studio = await mountStudio();
+    await studio().handleLoadSamples();
+    await waitUntil(() => expect(studio().chatDocumentIds).toHaveLength(4));
+    await expect(studio().handleLoadWebLlm(PRESET)).resolves.toBe("ready");
+    // The note, sent inline, is gone from the store, though this tab still lists it with the chat.
+    const gone = "sample-tiny-note";
+    expect(studio().chatDocumentIds).toContain(gone);
+    const read = IndexedDbDocumentStore.prototype.get;
+    const readMeta = IndexedDbDocumentStore.prototype.getMeta;
+    vi.spyOn(IndexedDbDocumentStore.prototype, "get").mockImplementation(async function (this: IndexedDbDocumentStore, id: string) {
+      return id === gone ? undefined : read.call(this, id);
+    });
+    vi.spyOn(IndexedDbDocumentStore.prototype, "getMeta").mockImplementation(async function (this: IndexedDbDocumentStore, id: string) {
+      return id === gone ? undefined : readMeta.call(this, id);
+    });
+
+    const spec = buildSampleFiles().find((file) => file.id === "sample-prod-outage");
+    if (!spec) throw new Error("no sample log");
+    const log = await ingestDocument({ id: spec.id, name: spec.name, mimeType: spec.mimeType, text: spec.text });
+    const finding = (await buildFileReport(log)).findings.find((item) => item.line === 368);
+    if (!finding) throw new Error("no finding at line 368");
+    const question = findingQuestion(finding, log.meta.id, log.meta.name, "en");
+    if (!question?.pin) throw new Error("no pin");
+    expect(studio().handleSend(question.text, question.pin)).toBe("sent");
+    await waitUntil(() => expect(lab.state.results).toHaveLength(1));
+    await waitUntil(() => expect(studio().isRunning).toBe(false));
+
+    // The room was counted with the three files the harness loaded, not the note.
+    const files = lab.state.recipeFiles[0] ?? [];
+    expect(files.map((file) => ("meta" in file ? file.meta.id : file.id)).sort()).toEqual(
+      studio().chatDocumentIds.filter((id) => id !== gone).sort(),
+    );
+    expect(lab.state.asks[0]?.documentIds).toContain(gone);
+    // ...and the request holds nothing of it.
+    expect(JSON.stringify(lab.state.requests[0])).not.toContain("tiny-note");
+    const [result] = lab.state.results;
+    const round = lab.state.requests[0]?.messages.find((message) => message.role === "tools");
+    if (round?.role !== "tools") throw new Error("no tool round in the request");
+    expect(round.answers.map((answer) => answer.result)).toEqual(ownResults(result));
   }, SLOW);
 });
 
@@ -352,7 +520,12 @@ describe("a recipe question with web access on, in the in-browser model's 4K win
     const studio = await mountStudio();
     const sample = buildSampleFiles().find((file) => file.id === "sample-prod-outage");
     if (!sample) throw new Error("no sample log");
+    // A pasted file's id ends in 8 random characters (keyhole-harness `ingestDocument`), which the system
+    // text, the file's card and every call carry: a token or so either way. About one id in 600 fits the
+    // third read (aaaaaaaa does). Fixed here.
+    vi.spyOn(crypto, "randomUUID").mockReturnValue("4f1a9c2e-5b7d-4e08-9a31-c6d2f0b8e417");
     const id = await studio().handlePasteDocument("app.log", sample.text);
+    expect(id).toBe("app.log-4f1a9c2e");
     await waitUntil(() => expect(studio().chatDocumentIds).toEqual([id]));
     studio().setConfig((config) => ({ ...config, webAccess: "keyless" }));
     await waitUntil(() => expect(studio().config.webAccess).toBe("keyless"));
@@ -373,14 +546,17 @@ describe("a recipe question with web access on, in the in-browser model's 4K win
     // But turn 1 is the recipe's: no model call to decide on a search, no search.
     expect(lab.state.generated).toEqual([]);
     expect(fetched).toEqual([]);
+    // The search and the examples of its top two groups, the FATAL root cause among them. The third
+    // group's example does not fit next to the web rules in the room the Studio leaves, with its
+    // margin and its high estimates: the harness alone would have sent it whole.
     const [result] = lab.state.results;
     expect(result?.steps.map((step) => [step.turn, step.name])).toEqual([
       [1, "search_document"],
       [1, "read_document"],
       [1, "read_document"],
-      [1, "read_document"],
     ]);
-    expectWhole(result, request, 4);
+    expectWhole(result, request, 3);
+    expect(JSON.stringify(request?.messages)).toContain("lost quorum");
   }, SLOW);
 });
 

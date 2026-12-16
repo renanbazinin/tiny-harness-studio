@@ -21,7 +21,11 @@ import type { ChatUiMessage } from "./types";
 /** Share of the context window that chat history may use when no `budgetFraction` is given. */
 export const HISTORY_BUDGET_FRACTION = 0.35;
 
-/** Per-message framing tokens, the same allowance the harness uses when it counts history. */
+/**
+ * Per-message framing tokens: a rough allowance for the history's share, a token under the harness's
+ * count (5 for each message's markers, then 4 for the reply's opening, times its token scale). Where
+ * the count must be the harness's, src/state/recipes.ts counts the request as it does.
+ */
 export const HISTORY_MESSAGE_OVERHEAD_TOKENS = 4;
 
 /**

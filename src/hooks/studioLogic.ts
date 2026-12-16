@@ -221,6 +221,18 @@ export function openAiEndpointKey(config: Pick<OpenAiUiConfig, "baseUrl" | "apiK
   return `${normalizeBaseUrl(config.baseUrl)}\n${config.apiKey.trim()}`;
 }
 
+/**
+ * Where a learned token scale is kept between questions: the model's backend, its server's URL for an
+ * OpenAI-compatible one (`normalizeBaseUrl`), its id, and the chat. The same model behind another
+ * server is kept apart: the server's chat template is part of what the scale learns. So is each chat:
+ * the scale learns the chat's text too, its language most of all (Russian counts about half the
+ * harness's estimate on some tokenizers, German a third more), so a scale learned in one chat would
+ * put another chat's first request off by far more than the harness's guard allows for.
+ */
+export function tokenScaleKey(backend: string, serverUrl: string | null, modelId: string, conversationId: string): string {
+  return JSON.stringify([backend, serverUrl, modelId, conversationId]);
+}
+
 /** The config to commit after a successful connect: trimmed fields, the model defaulting to the first listed one. */
 export function committedOpenAiConfig(config: OpenAiUiConfig, models: readonly string[]): OpenAiUiConfig {
   const model = config.model.trim() || models[0] || "";
