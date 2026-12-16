@@ -70,6 +70,7 @@ import {
   type ModelCapabilities,
   type Plugin,
   type QuestionContext,
+  type StoredDocument,
   type ToolCall,
   type ToolDeclaration,
   type ToolResult,
@@ -159,12 +160,16 @@ export type RecipeLimits = {
 /** What the first step (its calls and their results) may take in the model's first request. */
 export type RecipeRoom = {
   /**
-   * Tokens as the harness counts a tool round: `estimateTokens` of each call and of each result's
-   * JSON, plus 8 for each, times `scale`, rounded up one by one.
+   * Tokens as the harness counts a tool round (see {@link stepTokens}): each call and each result as
+   * the adapter writes them, with their messages' markers, else their JSON and 8 tokens apiece; times
+   * `scale`, rounded up one by one.
    */
   tokens: number;
-  /** The model's token scale (`ModelCapabilities.tokenScale`); 1 when it has none. */
+  /** The token scale the question starts from (`RecipeRequest.tokenScale`); 1 when there is none. */
   scale: number;
+  /** `RecipeRequest.toolCallText` and `toolResultText`: how the model's adapter writes a tool round. */
+  toolCallText?: ModelCapabilities["toolCallText"];
+  toolResultText?: ModelCapabilities["toolResultText"];
 };
 
 /**
@@ -185,7 +190,8 @@ export type RecipeRequest = {
    * and a declaration. Not given: true (counted).
    */
   wholeReads?: boolean;
-  /** The model's `capabilities.tokenScale`: the harness multiplies its estimates by it. */
+  /** The token scale the question starts from (`AskOptions.tokenScale`, else the model's
+   *  `capabilities.tokenScale`): the harness multiplies its estimates by it. */
   tokenScale?: number;
   /**
    * The model's `capabilities.toolListText`: what the adapter adds to a request for its tools, for the
@@ -196,6 +202,14 @@ export type RecipeRequest = {
    * else of the adapter's own).
    */
   toolListText?: ModelCapabilities["toolListText"];
+  /**
+   * The model's `capabilities.toolCallText` and `toolResultText`: the text its adapter sends for a
+   * tool call and for a call's result, which the harness counts as sent (the WebLLM adapter's
+   * `<tool_call>` and `<tool_response>` lines). Not given: a call's name and arguments, and a
+   * result's JSON, with 8 tokens apiece, as the harness counts them then.
+   */
+  toolCallText?: ModelCapabilities["toolCallText"];
+  toolResultText?: ModelCapabilities["toolResultText"];
   /**
    * What the question's other plugins add to the request (web access, src/lib/webAccess.ts): its
    * rules and its tools, as {@link pluginParts} gets them. Their own first calls are not counted: a
@@ -277,19 +291,34 @@ const ANSWER_TOKENS = 512;
 const SAFETY_TOKENS = 64;
 /**
  * The harness's default system prompt, used when the question gives none (`askWithHarness` does not
- * export it): 49 tokens by `estimateTokens`, 53 with the blank line before the next part. A high estimate.
+ * export it): 47 tokens by `estimateTokens`, 49 with the blank line before the next part. A high estimate.
  */
 const DEFAULT_SYSTEM_TOKENS = 64;
 /**
- * The note the harness adds before the answer turn ("Stop calling tools. …", not exported): 38 tokens
- * by `estimateTokens`, 42 with the 4 of its message part. The harness counts it as history, with the
+ * The note the harness adds before the answer turn ("Stop calling tools. …", not exported): 37 tokens
+ * by `estimateTokens`, 42 with the 5 of its message. The harness counts it as history, with the
  * conversation, and so does the room. A high estimate.
  */
 const ANSWER_NOTE_TOKENS = 48;
 /**
+ * What the chat format adds for each message, its role's markers, as the harness counts it (keyhole-harness
+ * `estimateMessageTokens`; the system text has them too); a second part of a message adds a token, for the
+ * blank line before it.
+ */
+const MESSAGE_TOKENS = 5;
+/** What the harness counts in every request for the opening of the reply (keyhole-harness `REPLY_TOKENS`). */
+const REPLY_TOKENS = 4;
+/**
+ * How far under its count the harness takes its estimate of a request to be, as a share of the estimate
+ * (keyhole-harness `ESTIMATE_ERROR_SHARE`): its pre-send guard keeps that room as well as the answer's
+ * (see {@link harnessRequestTokens}).
+ */
+const HARNESS_ESTIMATE_ERROR_SHARE = 0.08;
+/**
  * Most tokens per character `estimateTokens` gives a tool result's JSON: a letter after a digit is
- * 1.1, a capital after a lower-case letter 1.3, a digit 1.05, so "aA1" over and over is 1.15, the most a
- * search of the estimator found (a line break, 2, is written `\\n` in JSON); a little more, for rounding.
+ * 1.05, a capital after a lower-case letter 1.3, a digit 1.05, so "aA1" over and over is 1.13, the most
+ * a search of the estimator found (a line break, 1.2, is written `\\n` in JSON); a little more, for
+ * rounding.
  * The price of text not known before the call: the file's own density does not bound it (a metrics
  * dump at the end of a log of words, a table padded with spaces whose cells are dense).
  * test/recipes.test.ts checks it against the estimator.
@@ -364,14 +393,30 @@ function mergeRanges(ranges: ReadonlyArray<[number, number]>): Array<[number, nu
 }
 
 /**
- * Tokens a call and its result take in the request, as the harness counts a tool round (see
- * {@link RecipeRoom}); `resultTokens` is `estimateTokens` of the result's JSON.
+ * Tokens a call and its result take in the request, as the harness counts a tool round;
+ * `resultTokens` is `estimateTokens` of the result's JSON. With the adapter's text for a round
+ * (`room.toolCallText`, `room.toolResultText`): that text, the result's tags priced around its JSON
+ * ({@link resultTagTokens}), and the markers of the round's messages (5 tokens) for the round's first
+ * call and result (`first`), a line (1) for a later one. Without it: the call's name and arguments
+ * and the result's JSON, with 8 tokens apiece. Times the room's scale, each rounded up.
  */
-function stepTokens(call: ToolCall, resultTokens: number, scale: number): number {
-  return (
-    Math.ceil((estimateTokens(`${call.name}${JSON.stringify(call.args)}`) + 8) * scale) +
-    Math.ceil((resultTokens + 8) * scale)
-  );
+function stepTokens(call: ToolCall, resultTokens: number, room: RecipeRoom | undefined, first = true): number {
+  const scale = room?.scale ?? 1;
+  const markers = first ? MESSAGE_TOKENS : 1;
+  const callTokens = room?.toolCallText
+    ? estimateTokens(room.toolCallText(call)) + markers
+    : estimateTokens(`${call.name}${JSON.stringify(call.args)}`) + 8;
+  const resultPart = room?.toolResultText ? resultTokens + resultTagTokens(call, room.toolResultText) + markers : resultTokens + 8;
+  return Math.ceil(callTokens * scale) + Math.ceil(resultPart * scale);
+}
+
+/**
+ * What `write` adds to a result's JSON: its text around an empty result, less that result, and a token
+ * for where the tags meet the JSON. A high estimate (test/recipes.test.ts checks it against the WebLLM
+ * adapter's tags).
+ */
+function resultTagTokens(call: ToolCall, write: NonNullable<RecipeRoom["toolResultText"]>): number {
+  return Math.max(0, estimateTokens(write(call, {})) - estimateTokens("{}")) + 1;
 }
 
 /** Tokens of `characters` of a result whose text is not known before the call: at most (see {@link MOST_TOKENS_PER_CHARACTER}). */
@@ -548,10 +593,9 @@ function errorSearchResultTokens(meta: DocumentMeta, groups: number, limits: Rec
 }
 
 function errorCalls(meta: DocumentMeta, _pin: RecipePin, limits: RecipeLimits): ToolCall[] {
-  const scale = limits.room?.scale ?? 1;
   let tokens = roomTokens(limits);
   const search = (groups: number): ToolCall => errorSearch(meta, groups);
-  const searchTokens = (groups: number): number => stepTokens(search(groups), errorSearchResultTokens(meta, groups, limits), scale);
+  const searchTokens = (groups: number): number => stepTokens(search(groups), errorSearchResultTokens(meta, groups, limits), limits.room);
   // As many groups as the room holds: the search's exact counts are worth making with one group.
   let groups = ERROR_GROUPS;
   if (Number.isFinite(tokens)) {
@@ -566,7 +610,8 @@ function errorCalls(meta: DocumentMeta, _pin: RecipePin, limits: RecipeLimits): 
   const reads = (count: number) => mergeRanges(ranges.slice(0, count)).map(([from, to]) => read(meta, from, to));
   const cost = (calls: ToolCall[]) =>
     calls.reduce(
-      (sum, call) => sum + stepTokens(call, readTokens(meta, call.args.start_line as number, call.args.end_line as number, limits), scale),
+      (sum, call) =>
+        sum + stepTokens(call, readTokens(meta, call.args.start_line as number, call.args.end_line as number, limits), limits.room, false),
       0,
     );
   let examples = ranges.length;
@@ -688,10 +733,9 @@ function totalsCalls(meta: DocumentMeta, _pin: RecipePin, limits: RecipeLimits):
   // In a small room, the totals of the whole table without the groups.
   const columns = meta.csvProfile?.columns ?? [];
   const sum = sumColumn(columns);
-  const scale = limits.room?.scale ?? 1;
   for (const made of totalsVariants(meta)) {
     const group = made.args.group_by ? groupColumn(columns) : undefined;
-    if (stepTokens(made, measuredTokens(made, limits) ?? totalsTokens(meta, sum, group, limits), scale) <= tokens) return [made];
+    if (stepTokens(made, measuredTokens(made, limits) ?? totalsTokens(meta, sum, group, limits), limits.room) <= tokens) return [made];
   }
   return [];
 }
@@ -709,7 +753,7 @@ function outlineCalls(meta: DocumentMeta, _pin: RecipePin, limits: RecipeLimits)
   const call = outlineCall(meta);
   const tokens = roomTokens(limits);
   const result = measuredTokens(call, limits) ?? unknownTokens(limits.resultCharacters);
-  if (Number.isFinite(tokens) && stepTokens(call, result, limits.room?.scale ?? 1) > tokens) return [];
+  if (Number.isFinite(tokens) && stepTokens(call, result, limits.room) > tokens) return [];
   return [call];
 }
 
@@ -743,7 +787,8 @@ function readResultJson(meta: Pick<DocumentMeta, "name" | "lines">, from: number
 /**
  * The most of `texts` (from the start, or from the end) one read holds: its result within
  * `limits.resultCharacters` (the tool cuts a first line longer than that), and the read with its
- * result within `tokens`. 0 when not even one line fits the tokens.
+ * result within `tokens`. 0 when not even one line fits the tokens. `first`: the read is the round's
+ * first call (see {@link stepTokens}).
  */
 function linesThatFit(
   meta: DocumentMeta,
@@ -752,17 +797,22 @@ function linesThatFit(
   limits: RecipeLimits,
   end: "start" | "end",
   tokens: number = roomTokens(limits),
+  first = true,
 ): number {
   const room = limits.resultCharacters - READ_MARGIN;
-  const scale = limits.room?.scale ?? 1;
   let kept = 0;
   for (let count = 1; count <= texts.length; count++) {
     const part = end === "start" ? texts.slice(0, count) : texts.slice(texts.length - count);
-    const first = end === "start" ? from : from + texts.length - count;
-    const json = readResultJson(meta, first, part);
+    const start = end === "start" ? from : from + texts.length - count;
+    const json = readResultJson(meta, start, part);
     if (count > 1 && json.length > room) break;
     // A first line longer than a whole result is cut by the tool: priced at what the tool keeps.
-    if (Number.isFinite(tokens) && stepTokens(read(meta, first, first + count - 1), resultTokens(meta, first, part, limits), scale) > tokens) break;
+    if (
+      Number.isFinite(tokens) &&
+      stepTokens(read(meta, start, start + count - 1), resultTokens(meta, start, part, limits), limits.room, first) > tokens
+    ) {
+      break;
+    }
     kept = count;
   }
   return kept;
@@ -796,10 +846,9 @@ function linesResultsHold(meta: DocumentMeta, from: number, texts: readonly stri
 function unknownLinesThatFit(meta: DocumentMeta, [from, to]: [number, number], end: "start" | "end", limits: RecipeLimits, tokens: number): number {
   const count = to - from + 1;
   if (!Number.isFinite(tokens)) return count;
-  const scale = limits.room?.scale ?? 1;
   for (let kept = count; kept >= 1; kept--) {
     const first = end === "start" ? from : to - kept + 1;
-    if (stepTokens(read(meta, first, first + kept - 1), unknownReadTokens(limits), scale) <= tokens) return kept;
+    if (stepTokens(read(meta, first, first + kept - 1), unknownReadTokens(limits), limits.room) <= tokens) return kept;
   }
   return 0;
 }
@@ -856,7 +905,6 @@ function linesCalls(meta: DocumentMeta, pin: RecipePin, limits: RecipeLimits): T
   const range = pinnedRange(meta, pin);
   if (!range) return [];
   const available = range[1] - range[0] + 1;
-  const scale = limits.room?.scale ?? 1;
   let tokens = roomTokens(limits);
   const known = knownLines(meta, range, limits);
   if (!known) {
@@ -873,11 +921,12 @@ function linesCalls(meta: DocumentMeta, pin: RecipePin, limits: RecipeLimits): T
   while (from <= range[1] && calls.length < most) {
     const rest = known.slice(from - range[0]);
     const cutByTool = calls.length === most - 1 && !Number.isFinite(tokens);
-    const count = cutByTool ? rest.length : linesThatFit(meta, from, rest, limits, "start", tokens);
+    const first = calls.length === 0;
+    const count = cutByTool ? rest.length : linesThatFit(meta, from, rest, limits, "start", tokens, first);
     if (count === 0) break;
     const call = read(meta, from, from + count - 1);
     calls.push(call);
-    if (Number.isFinite(tokens)) tokens -= stepTokens(call, resultTokens(meta, from, rest.slice(0, count), limits), scale);
+    if (Number.isFinite(tokens)) tokens -= stepTokens(call, resultTokens(meta, from, rest.slice(0, count), limits), limits.room, first);
     from += count;
   }
   return from - range[0] >= least ? calls : [];
@@ -1072,14 +1121,13 @@ export type RecipeRun = {
  * Tokens a pinned question keeps free for its answer: the configured reserve
  * (`Budget.reservedTokens`), but no more than {@link ANSWER_TOKENS} or an eighth of the window,
  * whichever is more. The reserve fitted to a 4K window is half of it, and the cards of a few files
- * already reach into that half (the harness plans only inline text against it). Never less than the
- * room the harness keeps for the answer before every request, whatever the reserve
- * ({@link harnessAnswerRoom}): a reserve set lower would let the first step into that room, and the
- * harness would cut it before the model read it.
+ * already reach into that half (the harness plans only inline text against it). A reserve set lower
+ * than the room the harness keeps for the answer ({@link harnessAnswerRoom}) cannot let the first step
+ * into that room: the request is held to the harness's own limit too ({@link harnessRequestTokens}),
+ * which is under it.
  */
 function answerTokens(budget: Pick<Budget, "contextTokens" | "reservedTokens">): number {
-  const share = Math.min(budget.reservedTokens, Math.max(ANSWER_TOKENS, Math.floor(budget.contextTokens / 8)));
-  return Math.max(harnessAnswerRoom(budget.contextTokens), share);
+  return Math.min(budget.reservedTokens, Math.max(ANSWER_TOKENS, Math.floor(budget.contextTokens / 8)));
 }
 
 /**
@@ -1089,6 +1137,16 @@ function answerTokens(budget: Pick<Budget, "contextTokens" | "reservedTokens">):
  */
 function harnessAnswerRoom(contextTokens: number): number {
   return Math.min(Math.floor(contextTokens / 4), 2_048, Math.max(512, Math.floor(contextTokens / 8)));
+}
+
+/**
+ * The largest request the harness sends as it is (keyhole-harness `createHarness`, not exported): the
+ * window less the answer's room ({@link harnessAnswerRoom}), less room for its estimate being under the
+ * request's count ({@link HARNESS_ESTIMATE_ERROR_SHARE} of it). In 4,096 tokens, 3,318. A larger request
+ * has its tool rounds cut or masked.
+ */
+function harnessRequestTokens(contextTokens: number): number {
+  return Math.floor((contextTokens - harnessAnswerRoom(contextTokens)) / (1 + HARNESS_ESTIMATE_ERROR_SHARE));
 }
 
 /** The text of the last user message of `messages`, as the harness reads it; "" when there is none. */
@@ -1102,66 +1160,98 @@ function latestUserText(messages: readonly ChatMessage[]): string {
 }
 
 /**
- * Tokens of `messages` as the harness counts them: text with 4 for each part, tool rounds call by call.
- * `more`: what the harness counts as history with the text, before the token scale (its note before the
- * answer, the part the plugins' blocks go in): the text is scaled and rounded up as one, as it does.
+ * Tokens of `messages` as the harness counts them: a text message with its markers (5) and a token for
+ * each blank line between its parts, a tool round call by call (see {@link stepTokens}). `more`: what
+ * the harness counts as history with the text, before the token scale (the reply's opening, its note
+ * before the answer, the part the plugins' blocks go in): the text is scaled and rounded up as one, as
+ * it does.
  */
-function conversationTokens(messages: readonly ChatMessage[], scale: number, more = 0): number {
+function conversationTokens(messages: readonly ChatMessage[], room: RecipeRoom, more = 0): number {
   let text = more;
   let rounds = 0;
   for (const message of messages) {
     if (message.role === "tools") {
-      for (const { result, ...call } of message.calls) rounds += stepTokens(call, estimateTokens(JSON.stringify(result)), scale);
+      message.calls.forEach(({ result, ...call }, index) => {
+        rounds += stepTokens(call, estimateTokens(JSON.stringify(result)), room, index === 0);
+      });
     } else if ("parts" in message) {
-      for (const part of message.parts) text += estimateTokens(part.text) + 4;
+      text += MESSAGE_TOKENS + Math.max(0, message.parts.length - 1);
+      for (const part of message.parts) text += estimateTokens(part.text);
     } else {
-      text += estimateTokens(message.text) + 4;
+      text += MESSAGE_TOKENS + estimateTokens(message.text);
     }
   }
-  return Math.ceil(text * scale) + rounds;
+  return Math.ceil(text * room.scale) + rounds;
+}
+
+/** A file's details, whether it is given with its text or without. */
+function metaOf(document: StoredDocument | DocumentMeta): DocumentMeta {
+  return "meta" in document ? document.meta : document;
+}
+
+/**
+ * A high estimate of an inline file's numbered text, for a file given without its text: `numberedSize`,
+ * half a token more a line, and 4 to spare. `numberedSize` allows 1.1 tokens a digit and 1.5 a line for
+ * the line numbers, where the estimate adds up to 1.05 a digit and 1.85 a line: the "N| " in front of a
+ * line indented by 16, 32, ... spaces adds a token to its run of spaces.
+ */
+function inlineTextTokens(meta: DocumentMeta): number {
+  return numberedSize(meta).tokens + Math.ceil(Math.max(0, meta.lines) / 2) + 4;
 }
 
 /**
  * The room a pin's first step has in the model's first request, in the harness's count (see
  * {@link RecipeRoom}): the window (`budget.contextTokens`, the model's limit included) less
- * - the answer's share ({@link answerTokens}) and a margin,
+ * - the answer's share ({@link answerTokens}), or what the harness keeps free before it sends a request
+ *   as it is ({@link harnessRequestTokens}) when that is more, and a margin,
  * - the system prompt (the given one or the harness's default), the language rule for the question
  *   and the tool guide, as `renderToolGuide` writes it for the plan,
- * - the cards as the plan renders them, and the inline files' frames and numbered text (by
- *   `numberedSize`, an estimate at or above the harness's),
+ * - the cards as the plan renders them, and the inline files as the harness sends them (a file given
+ *   without its text: its frame, and its numbered text by {@link inlineTextTokens}, a high estimate),
  * - what the other plugins add (`request.plugins`): their rules, and their text before the first
  *   user message,
  * - the history, as the harness counts it: the conversation and the question (`request.messages`),
- *   the note the harness adds before the answer when `answer`, and the part in front of the first
- *   user message that the files' and the plugins' text goes in (4 tokens, and 4 for each blank line
- *   between them),
+ *   the opening of the reply, the note the harness adds before the answer when `answer`, and the part
+ *   in front of the first user message that the files' and the plugins' text goes in (a token for the
+ *   blank line after it, and 3 for each blank line between them),
  * - the tool list: every tool the request declares, in the harness's order (the file tools, the extra
  *   tools, the other plugins' tools), as the adapter writes it for the request (`request.toolListText`,
  *   with the answer turn's tool choice when `answer`; any line of the adapter's own about tools is in
  *   it), else as JSON.
- * The parts the harness counts itself are counted as it does (`estimateTokens`, times the token
- * scale, rounded up part by part), so a first step within the room is not masked before the model
- * reads it; the rest are high estimates: the default system prompt ({@link DEFAULT_SYSTEM_TOKENS}),
- * the note before the answer ({@link ANSWER_NOTE_TOKENS}), the inline files, and a margin
- * ({@link SAFETY_TOKENS}). Never below 0.
+ * The parts the harness counts itself are counted as it does (`estimateTokens`, the chat format's
+ * markers, times the token scale, rounded up part by part), so a first step within the room is not
+ * masked before the model reads it; the rest are high estimates: the default system prompt
+ * ({@link DEFAULT_SYSTEM_TOKENS}), the note before the answer ({@link ANSWER_NOTE_TOKENS}), an inline
+ * file given without its text, a tool result's tags ({@link resultTagTokens}), and a margin
+ * ({@link SAFETY_TOKENS}). Never
+ * below 0. The room carries the scale and the adapter's text for a tool round, for the calls.
  */
 export function recipeRoom(input: {
-  /** The question's files. */
-  documents: readonly DocumentMeta[];
+  /** The question's files: the inline ones with their text (as the store holds them), to count them as
+   *  sent; any other without (a card needs only the file's details). */
+  documents: readonly (StoredDocument | DocumentMeta)[];
   /** The budget `askWithHarness` resolves (model limits included). */
   budget: Budget;
-  /** `planDocuments(documents, budget)`, when already made. */
+  /** `planDocuments(documents, budget)`, when already made (with the same files). */
   plan?: DocumentPlan;
   /** Not given: no conversation, the default system prompt, no extra tools, a token scale of 1. */
   request?: RecipeRequest;
   /** true: the model's first request is the answer turn's (the recipe question has two turns). */
   answer: boolean;
 }): RecipeRoom {
-  const { budget, documents, request } = input;
+  const { budget, request } = input;
+  const documents = input.documents.map(metaOf);
   const given = request?.tokenScale;
   const scale = typeof given === "number" && Number.isFinite(given) && given > 0 ? given : 1;
   const scaled = (tokens: number): number => Math.ceil(tokens * scale);
-  const plan = input.plan ?? planDocuments(documents, budget);
+  // How the harness counts a tool round for this model: the scale, and the adapter's text for it.
+  const counting: RecipeRoom = {
+    tokens: 0,
+    scale,
+    ...(request?.toolCallText ? { toolCallText: request.toolCallText } : {}),
+    ...(request?.toolResultText ? { toolResultText: request.toolResultText } : {}),
+  };
+  const plan = input.plan ?? planDocuments(input.documents, budget);
   const messages = request?.messages ?? [];
   const extraTools = request?.extraTools ?? [];
   const hasTables = documents.some((meta) => TABLE_FORMATS.has(meta.format));
@@ -1175,21 +1265,26 @@ export function recipeRoom(input: {
   const systemText = [custom, detectLanguageDirective(latestUserText(messages)), guide, ...(plugins?.system ?? [])]
     .filter(Boolean)
     .join("\n\n");
-  const system = scaled(estimateTokens(systemText) + (custom ? 0 : DEFAULT_SYSTEM_TOKENS));
+  const system = scaled(estimateTokens(systemText) + MESSAGE_TOKENS + (custom ? 0 : DEFAULT_SYSTEM_TOKENS));
 
   // The harness counts the inline files and the cards as two blocks, each joined with blank lines,
-  // and every other plugin's block on its own.
+  // and every other plugin's block on its own. An inline file given with its text is in the plan as
+  // the harness sends it; one given without is only its frame there, and its numbered text is counted
+  // by a high estimate.
   const cards = plan.searchable.map((meta) => plan.cards[meta.id] ?? "").filter(Boolean).join("\n\n");
-  const inline = plan.inline.reduce(
-    (sum, meta) => sum + estimateTokens(plan.cards[meta.id] ?? "") + numberedSize(meta).tokens + 4,
-    0,
-  );
+  const withText = new Set(input.documents.flatMap((doc) => ("meta" in doc ? [doc.meta.id] : [])));
+  const inlineCards = plan.inline.map((meta) => plan.cards[meta.id] ?? "").filter(Boolean).join("\n\n");
+  const inline =
+    (inlineCards ? estimateTokens(inlineCards) : 0) +
+    plan.inline.reduce((sum, meta) => (withText.has(meta.id) ? sum : sum + inlineTextTokens(meta)), 0);
   const files = (cards ? scaled(estimateTokens(cards)) : 0) + (inline > 0 ? scaled(inline) : 0);
   const pluginBlocks = (plugins?.blocks ?? []).filter(Boolean);
   const blocks = pluginBlocks.reduce((sum, text) => sum + scaled(estimateTokens(text)), 0);
   // All these blocks go in one part in front of the first user message, joined with blank lines. The
-  // harness counts that part's 4 tokens and the blank lines (4 each, at most) as history.
-  const blocksPart = 4 * ((inline > 0 ? 1 : 0) + (cards ? 1 : 0) + pluginBlocks.length);
+  // harness counts as history the token of the blank line after that part, and what each blank line
+  // between the blocks adds to the part's text: 2.4 tokens, 3 rounded up (a high estimate).
+  const blockCount = (inline > 0 ? 1 : 0) + (cards ? 1 : 0) + pluginBlocks.length;
+  const blocksPart = blockCount > 0 ? 1 + 3 * (blockCount - 1) : 0;
 
   // The file tools are declared for any question with a pinned step (see the module comment). The
   // tool list goes with every request, as the adapter writes it for the request's tool choice (the
@@ -1207,11 +1302,13 @@ export function recipeRoom(input: {
   ];
   const write = request?.toolListText;
   const tools = scaled(estimateTokens(write ? write(declarations, input.answer ? "none" : "auto") : JSON.stringify(declarations)));
-  // The conversation, with the note before the answer and the blocks' part: history, rounded as one.
-  const history = conversationTokens(messages, scale, blocksPart + (input.answer ? ANSWER_NOTE_TOKENS : 0));
+  // The conversation, with the reply's opening, the note before the answer and the blocks' part:
+  // history, rounded as one.
+  const history = conversationTokens(messages, counting, blocksPart + REPLY_TOKENS + (input.answer ? ANSWER_NOTE_TOKENS : 0));
 
-  const left = budget.contextTokens - answerTokens(budget) - SAFETY_TOKENS - system - files - blocks - history - tools;
-  return { tokens: Math.max(0, Math.floor(left)), scale };
+  const largest = Math.min(budget.contextTokens - answerTokens(budget), harnessRequestTokens(budget.contextTokens));
+  const left = largest - SAFETY_TOKENS - system - files - blocks - history - tools;
+  return { ...counting, tokens: Math.max(0, Math.floor(left)) };
 }
 
 /**
@@ -1286,8 +1383,9 @@ export async function pluginParts(
  */
 export function recipeRun(input: {
   pin: RecipePin | undefined;
-  /** The question's files (the chat's attached files). */
-  documents: readonly DocumentMeta[];
+  /** The question's files (the chat's attached files): the inline ones with their text, as the store
+   *  holds them, to count them as sent (see {@link recipeRoom}); without it, by a high estimate. */
+  documents: readonly (StoredDocument | DocumentMeta)[];
   budget: Budget;
   /** The configured limits. */
   maxTurns: number;
@@ -1301,7 +1399,8 @@ export function recipeRun(input: {
 }): RecipeRun | null {
   const pin = sanitizeRecipePin(input.pin);
   const recipe = pin ? recipeById(pin.recipeId) : undefined;
-  if (!pin || !recipe || input.documents.length === 0) return null;
+  const documents = input.documents.map(metaOf);
+  if (!pin || !recipe || documents.length === 0) return null;
   const plan = planDocuments(input.documents, input.budget);
   const perTurn = Number.isFinite(input.callsPerTurn) ? Math.max(1, Math.trunc(input.callsPerTurn)) : Infinity;
   const limits: RecipeLimits = {
@@ -1311,7 +1410,7 @@ export function recipeRun(input: {
     ...(input.results ? { results: input.results } : {}),
   };
   const callsFor = (room: RecipeRoom | undefined): ToolCall[] =>
-    recipeFirstCalls(pin, input.documents, plan, room ? { ...limits, room } : limits).slice(0, perTurn);
+    recipeFirstCalls(pin, documents, plan, room ? { ...limits, room } : limits).slice(0, perTurn);
   const roomFor = (answer: boolean): RecipeRoom =>
     recipeRoom({ documents: input.documents, budget: input.budget, plan, ...(input.request ? { request: input.request } : {}), answer });
   const turns = recipeMaxTurns(recipe, input.maxTurns);

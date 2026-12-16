@@ -183,6 +183,7 @@ import {
   serializeLoadGuard,
   supportAfterLoadError,
   toastTone,
+  tokenScaleKey,
   UploadError,
   uploadErrorCode,
   uploadIngestInput,
@@ -772,6 +773,15 @@ export function useStudioState() {
   const [snapshots, setSnapshots] = useState<TurnBudgetSnapshot[]>([]);
   const [coverage, setCoverage] = useState<CoverageMap>({});
   const [lastResult, setLastResult] = useState<AskResult | null>(null);
+  /**
+   * The token scale of each chat's model after its last answered question there, by `tokenScaleKey`.
+   * The chat's next question with that model starts from it, so what the replies' counts of their
+   * requests taught the harness is kept. Not carried to another chat: the scale learns the chat's
+   * text too (its language most of all), and a chat in another language would start off by far more
+   * than the harness's guard allows for. None for the scripted demo, whose replies' counts are made
+   * up. For this page's life only.
+   */
+  const tokenScalesRef = useRef<Map<string, number>>(new Map());
   const [jumpTarget, setJumpTarget] = useState<LineJumpTarget | null>(null);
 
   const [toasts, setToasts] = useState<StudioToast[]>([]);
@@ -1258,6 +1268,13 @@ export function useStudioState() {
       settle = () => resolve();
     });
     const endpointKey = backend === "openai" ? openAiEndpointKey(openAiConfigRef.current) : null;
+    const scaleKey = tokenScaleKey(
+      backend,
+      backend === "openai" ? normalizeBaseUrl(openAiConfigRef.current.baseUrl) : null,
+      adapter.id,
+      convId,
+    );
+    const learnedScale = tokenScalesRef.current.get(scaleKey);
 
     let finished = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -1343,16 +1360,43 @@ export function useStudioState() {
         // before the model reads it; a first step that does not fit is not made, and the question
         // runs as a plain one. The tool list is counted as the adapter writes it, as the harness
         // counts it (`capabilities.toolListText`: the WebLLM adapter's answer request lists no tools,
-        // only its note against tool calls), and web access by the rules and tools its plugin gives.
+        // only its note against tool calls), a tool round as the adapter writes it
+        // (`capabilities.toolCallText`, `toolResultText`), and web access by the rules and tools its
+        // plugin gives. At the token scale the harness starts from.
         // Web access makes no search of its own in turn 1 next to the first step. The scripted demo
         // answers from its script and gets no pin.
         let pinned: ReturnType<typeof recipeRun> = null;
         if (plan.pin && backend !== "demo" && !cfg.bypassHarness) {
-          const pinDocuments = documentIds.flatMap((id) => documentsRef.current.find((d) => d.id === id) ?? []);
+          // The question's files as the harness will load them: each one's details as the store holds
+          // them (a file another tab attached to the chat is counted too, and a file deleted since is
+          // left out, as the harness leaves it out), and the text of those the request holds inline, so
+          // the room counts them as they are sent. A read that fails falls back to this tab's details of
+          // the file, an inline one counted by a high estimate from its size.
+          const pinDocuments = (
+            await Promise.all(
+              [...new Set(documentIds)].map((id) =>
+                store.getMeta(id).then(
+                  (meta) => meta ?? null,
+                  () => documentsRef.current.find((d) => d.id === id) ?? null,
+                ),
+              ),
+            )
+          ).flatMap((meta) => meta ?? []);
           const pinBudget = resolveBudget(budget, {
             contextTokens: model.capabilities.contextTokens,
             maxRequestBytes: model.capabilities.maxRequestBytes,
           });
+          const inlineIds = new Set(planDocuments(pinDocuments, pinBudget).inline.map((meta) => meta.id));
+          const pinFiles = await Promise.all(
+            pinDocuments.map((meta) =>
+              inlineIds.has(meta.id)
+                ? store.get(meta.id).then(
+                    (doc): StoredDocument | DocumentMeta => doc ?? meta,
+                    () => meta,
+                  )
+                : meta,
+            ),
+          );
           // The lines the recipe reads, and the results of its other calls. Without them (the file
           // just deleted, storage failing), a call is priced by a high estimate from the file's size,
           // which cuts more of the first step than needed.
@@ -1386,10 +1430,13 @@ export function useStudioState() {
                 signal: controller.signal,
               })
             : undefined;
-          const toolListText = model.capabilities.toolListText;
+          const { toolListText, toolCallText, toolResultText } = model.capabilities;
+          // The scale the harness starts from: the model's learned one, else its adapter's. (The harness
+          // keeps a given scale within bounds that a learned one never leaves.)
+          const tokenScale = learnedScale ?? model.capabilities.tokenScale;
           pinned = recipeRun({
             pin: plan.pin,
-            documents: pinDocuments,
+            documents: pinFiles,
             budget: pinBudget,
             maxTurns: cfg.maxTurns,
             callsPerTurn: cfg.callsPerTurn,
@@ -1400,8 +1447,10 @@ export function useStudioState() {
               ...(system ? { system } : {}),
               extraTools,
               wholeReads: cfg.wholeDocumentAnalysis !== false && typeof model.generateText === "function",
-              ...(model.capabilities.tokenScale !== undefined ? { tokenScale: model.capabilities.tokenScale } : {}),
+              ...(tokenScale !== undefined ? { tokenScale } : {}),
               ...(toolListText ? { toolListText } : {}),
+              ...(toolCallText ? { toolCallText } : {}),
+              ...(toolResultText ? { toolResultText } : {}),
               ...(webParts ? { plugins: webParts } : {}),
             },
           });
@@ -1424,6 +1473,7 @@ export function useStudioState() {
           extraTools: extraTools.length > 0 ? extraTools : undefined,
           ...(plugins.length > 0 ? { plugins } : {}),
           bypassHarness: cfg.bypassHarness,
+          ...(learnedScale !== undefined ? { tokenScale: learnedScale } : {}),
           signal: controller.signal,
           onEvent: (ev) => {
             if (finished) return;
@@ -1461,6 +1511,10 @@ export function useStudioState() {
         if (result) {
           setLastResult(withoutEvents(result));
           setCoverage(result.coverage);
+          // The demo's replies report made-up counts of their requests: nothing to keep from them.
+          if (backend !== "demo" && Number.isFinite(result.tokenScale) && result.tokenScale > 0) {
+            tokenScalesRef.current.set(scaleKey, result.tokenScale);
+          }
         }
         if (backend === "webgpu" && final.errorCode === "gpu-lost") releaseLostEngine(adapter, final.error);
         // The reply needed code a newer deploy removed: the whole page is out of date (banner).
