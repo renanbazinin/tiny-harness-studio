@@ -2,9 +2,9 @@
   "model": "Qwen3.5-2B-q4f16_1-MLC (WebGPU)",
   "modelId": "Qwen3.5-2B-q4f16_1-MLC",
   "backend": "webgpu",
-  "harness": "local build of keyhole-harness steps 0 and 1 before the review fixes (tree ae4c62cc; package.json still pinned a6b1b91)",
-  "think": "off",
-  "date": "2026-12-15T19:15:22.603Z",
+  "harness": "github:renanbazinin/keyhole-harness#c5ab652e900052093e571ffe67841df8af41b6c2",
+  "think": "on",
+  "date": "2026-12-16T09:13:38.820Z",
   "contextTokens": 4096,
   "configuredContextTokens": 8192,
   "scenarios": [
@@ -15,17 +15,19 @@
       "answer": "The capital of Australia is Canberra.",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 676,
-        "firstAnswerMs": 676,
-        "generationMs": 831,
-        "inputTokens": 286,
-        "outputTokens": 8,
-        "decodeTps": 45.8,
-        "prefillTps": 456.4,
+        "ttftMs": 22130,
+        "firstAnswerMs": 42584,
+        "generationMs": 42780,
+        "thinkingMs": 20396,
+        "inputTokens": 284,
+        "outputTokens": 714,
+        "thoughtTokens": 863,
+        "decodeTps": 35.9,
+        "prefillTps": 12.9,
         "requests": 1,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 354
+        "finalSentTokens": 358
       },
       "provenance": []
     },
@@ -33,20 +35,22 @@
       "id": "pens",
       "pass": true,
       "notes": [],
-      "answer": "To find the cost of 12 pens, we first determine the cost per pen.\n\n**Step 1:** Calculate the cost per pen.\nThe pack contains 3 pens and costs $2.\n$$ \\text{Cost per pen} = \\frac{\\$2}{3} = \\$0.666\\dots $$\n\n**Step 2:** Calculate the cost for 12 pens.\nWe can either calculate the total cost by multiplying the unit price by 12, or use a proportion.\n\n**Method A (Multiplication):**\n$$ 12 \\times (\\$2 \\div 3) = 12 \\times 0.666\\dots = \\$8 $$\n\n**Method B (Proportion):**\n$$ \\frac{3 \\text{ pens}}{1 \\text{ pack}} = \\frac{12 \\text{ pens}}{x \\text{ packs}} $$\n$$ 3x = 12 $$\n$$ x = 4 $$\n\nSince 1 pack is $2, then 4 packs are:\n$$ 4 \\times \\$2 = \\$8 $$\n\nYou will need to buy **4 packs** of pens.",
+      "answer": "To find the cost of 12 pens, we first calculate the cost per pen.\n\nThe price for a pack of 3 is $2.\nCost per pen = $\\frac{2}{3}$ dollars.\n\nNow, multiply the cost per pen by 12 to get the total cost:\n$12 \\times \\frac{2}{3} = 8$.\n\nSo, 12 pens cost **$8**.",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 553,
-        "firstAnswerMs": 553,
-        "generationMs": 7002,
+        "ttftMs": 615,
+        "firstAnswerMs": 47235,
+        "generationMs": 49502,
+        "thinkingMs": 46117,
         "inputTokens": 294,
-        "outputTokens": 252,
-        "decodeTps": 41.1,
-        "prefillTps": 577.8,
-        "requests": 1,
+        "outputTokens": 93,
+        "thoughtTokens": 1737,
+        "decodeTps": 41.8,
+        "prefillTps": 589.9,
+        "requests": 2,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 360
+        "finalSentTokens": 364
       },
       "provenance": [
         {
@@ -66,17 +70,19 @@
       "answer": "- Red\n- Green\n- Blue",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 567,
-        "firstAnswerMs": 567,
-        "generationMs": 759,
+        "ttftMs": 766,
+        "firstAnswerMs": 40525,
+        "generationMs": 40707,
+        "thinkingMs": 39220,
         "inputTokens": 290,
         "outputTokens": 9,
-        "decodeTps": 43.7,
-        "prefillTps": 550,
-        "requests": 1,
+        "thoughtTokens": 1738,
+        "decodeTps": 45.1,
+        "prefillTps": 548.8,
+        "requests": 2,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 358
+        "finalSentTokens": 362
       },
       "provenance": []
     },
@@ -84,20 +90,22 @@
       "id": "memory",
       "pass": true,
       "notes": [],
-      "answer": "You live in Haifa, Israel.",
+      "answer": "Haifa",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 554,
-        "firstAnswerMs": 554,
-        "generationMs": 759,
-        "inputTokens": 308,
-        "outputTokens": 9,
-        "decodeTps": 41.7,
-        "prefillTps": 597.2,
+        "ttftMs": 718,
+        "firstAnswerMs": 30538,
+        "generationMs": 30589,
+        "thinkingMs": 29769,
+        "inputTokens": 306,
+        "outputTokens": 1150,
+        "thoughtTokens": 1379,
+        "decodeTps": 40.1,
+        "prefillTps": 439.8,
         "requests": 1,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 375
+        "finalSentTokens": 379
       },
       "provenance": []
     },
@@ -107,20 +115,22 @@
       "notes": [
         "fail: does not name Paris in Hebrew (פריז)"
       ],
-      "answer": "בירת צרפת היא פרס.",
+      "answer": "בירת צרפת היא פרלם.",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 784,
-        "firstAnswerMs": 784,
-        "generationMs": 992,
-        "inputTokens": 321,
-        "outputTokens": 10,
-        "decodeTps": 44.4,
-        "prefillTps": 447.6,
+        "ttftMs": 617,
+        "firstAnswerMs": 1870,
+        "generationMs": 2109,
+        "thinkingMs": 1206,
+        "inputTokens": 319,
+        "outputTokens": 61,
+        "thoughtTokens": 54,
+        "decodeTps": 42.8,
+        "prefillTps": 532.4,
         "requests": 1,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 391
+        "finalSentTokens": 395
       },
       "provenance": []
     },
@@ -128,20 +138,22 @@
       "id": "note-inline",
       "pass": true,
       "notes": [],
-      "answer": "The deployment window is Saturday, 03:00–03:20 UTC.",
+      "answer": "Based on the release notes, the deployment window is scheduled for **Saturday 03:00-03:20 UTC**.",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 1318,
-        "firstAnswerMs": 1318,
-        "generationMs": 1827,
-        "inputTokens": 701,
-        "outputTokens": 21,
-        "decodeTps": 40.4,
-        "prefillTps": 551.1,
+        "ttftMs": 1169,
+        "firstAnswerMs": 12711,
+        "generationMs": 13524,
+        "thinkingMs": 11483,
+        "inputTokens": 699,
+        "outputTokens": 456,
+        "thoughtTokens": 453,
+        "decodeTps": 38.8,
+        "prefillTps": 623.4,
         "requests": 1,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 833
+        "finalSentTokens": 841
       },
       "provenance": [
         {
@@ -164,35 +176,35 @@
     },
     {
       "id": "log-fatal",
-      "pass": false,
+      "pass": true,
       "notes": [
-        "fail: node pg-prod-eu-01 is not named",
-        "fail: root cause not named (NVMe controller firmware stall on /dev/nvme0n1 caused fsync stall)",
         "gives line 368; the card prints L368, so that alone is no sign of reading",
-        "no tool result showed the FATAL line"
+        "a tool result showed the FATAL line"
       ],
-      "answer": "Based on the log analysis, the database node that failed is **pg-prod-eu-1** (specifically associated with **node=pg-prod-eu-1**).\n\n**Evidence:**\n*   **Line 368**: `[FATAL x1 L368] FATAL [db-router] incident=INC-<n> node=pg-prod-eu-<n>`\n    *   This indicates a fatal error in the `db-router` component.\n    *   The `node=pg-prod-eu-<n>` variable matches the specific database node name.\n    *   The `incident=INC-<n>` prefix confirms it is an Incident ID (likely `INC-2` based on standard logging patterns for this system).\n\nThe root cause was a **database replication lag** exceeding the threshold. While the exact message text is not fully visible in the provided preview, the \"FATAL\" level at line 368 corresponds to the failure of the `db-router`, which typically handles connection management and communication between nodes. Given the high replication lag threshold mentioned in the top issues list, this suggests a network or synchronization issue affecting the `pg-prod-eu-1` node.",
+      "answer": "Node **pg-prod-eu-01** failed with a **FATAL [db-router]** error at **line 368**.\n\n**Root Cause:** NVMe controller firmware stall on `/dev/nvme0n1` caused an `fsync stall`, leading to loss of quorum for the database.\n\nEvidence: `(outage.log L367-369)`",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 2716,
-        "firstAnswerMs": 2716,
-        "generationMs": 10375,
-        "inputTokens": 1593,
-        "outputTokens": 260,
-        "decodeTps": 35,
-        "prefillTps": 597,
-        "requests": 1,
-        "turns": 1,
+        "ttftMs": 2703,
+        "firstAnswerMs": 32673,
+        "generationMs": 35575,
+        "thinkingMs": 13695,
+        "inputTokens": 8277,
+        "outputTokens": 714,
+        "thoughtTokens": 526,
+        "decodeTps": 33.3,
+        "prefillTps": 605.3,
+        "requests": 4,
+        "turns": 4,
         "contextTokens": 4096,
-        "finalSentTokens": 1832
+        "finalSentTokens": 3250
       },
       "provenance": [
         {
           "label": "node",
           "value": "pg-prod-eu-01",
-          "inAnswer": false,
+          "inAnswer": true,
           "seenIn": [
-            "nowhere"
+            "tools"
           ]
         },
         {
@@ -200,15 +212,16 @@
           "value": 368,
           "inAnswer": true,
           "seenIn": [
+            "tools",
             "card"
           ]
         },
         {
           "label": "cause word",
           "value": "NVMe",
-          "inAnswer": false,
+          "inAnswer": true,
           "seenIn": [
-            "nowhere"
+            "tools"
           ]
         }
       ]
@@ -218,27 +231,25 @@
       "pass": false,
       "notes": [
         "clicked the chip \"Summarize the errors in outage.log: what failed, how often, and the likely cause\"",
-        "fail: cites \"L3\", which is not an attached file",
-        "fail: cites \"L29\", which is not an attached file",
-        "fail: cites \"L139\", which is not an attached file",
-        "fail: ranking by message: \"Redis read timeout waiting for session key <id>\" is named without 24",
-        "fail: ranking by message: \"Upstream timeout connecting to payment-svc at <ip>\" is named without 20",
+        "fail: ranking by message: \"Upstream timeout connecting to payment-svc at <ip>\" is not named",
         "names the FATAL line's cause"
       ],
-      "answer": "Based on the analysis of `outage.log`, here is a summary of the errors, their frequency, and likely causes:\n\n**Summary:**\nThe log indicates significant system instability during a window from 02:00:01 to 02:28:01. The most severe issue occurred at **L368**, where a critical failure involving the database infrastructure halted operations.\n\n**Key Findings:**\n\n*   **Major Critical Failure (L368):**\n    *   **What Failed:** The primary PostgreSQL node (`pg-prod-eu-01`) experienced a catastrophic failure. The `FATAL` level log entry at **L368** reports that the \"Primary PostgreSQL node... lost quorum.\" The root cause identified was an \"NVMe controller firmware stall\" on `/dev/nvme0n1` causing an `fsync stall`.\n    *   **Frequency:** This specific fatal event occurred once (**1 occurrence**), but it was the most severe. Other errors were logged as **ERROR** levels, appearing roughly 24 times for `auth-proxy`, 16 times for `checkout-svc`, and 6 times for `inventory-worker`.\n    *   **Impact:** Following this failure, the `db-health` service recorded a heartbeat probe missed for 3 consecutive intervals (**L367**), confirming the node was unreachable or unresponsive.\n\n*   **Secondary Service Degradations:**\n    *   **Checkout Service (L3, L462):** Experienced retries due to resource exhaustion. Specifically, `checkout-svc` encountered an order `ord_79248` where the \"Retry budget exhausted,\" suggesting potential queue saturation or backend timeout issues (**L3**). Later, another checko…",
+      "answer": "Based on the analysis of `outage.log`, here is a summary of the errors, their frequency, and likely causes:\n\n**1. Authentication Proxy Failures (High Frequency)**\n*   **What Failed:** 24 occurrences of `[ERROR [auth-proxy] ... timeout_ms=<n>`.\n*   **How Often:** The most common failure was \"Redis read timeout\" (Line 29), occurring 6 times in total. Other failures involved request timeouts or key access issues.\n*   **Likely Cause:** High concurrency or memory pressure causing Redis to drop connections faster than they can be handled.\n\n**2. Checkout Service Degradation**\n*   **What Failed:** 16 occurrences of `[ERROR [checkout-svc] ...].`\n*   **How Often:** Specifically, Line 3 shows \"Retry budget exhausted for order ord_79248 against pg-primary-rw.\"\n*   **Likely Cause:** Resource contention on `pg-primary-rw`, leading to cascading failures as retries failed and services degraded.\n\n**3. Database Health Issues (Critical/Fatal)**\n*   **What Failed:** 1 occurrence of `[FATAL [db-router] ... replication_lag_ms=...`.\n*   **How Often:** Single fatal event at Line 368.\n*   **Likely Cause:** NVMe controller firmware stall on `/dev/nvme0n1` causing an fsync stall, which resulted in the primary node losing quorum (Incident INC-4921). This is the root cause of the downstream authentication and checkout failures.\n\n**Summary:**\nThe system suffered from a cascade of service failures primarily driven by **high latency in Redis** and **resource exhaustion** on the database layer. The initial 2…",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 5388,
-        "firstAnswerMs": 5388,
-        "generationMs": 30457,
-        "inputTokens": 3103,
-        "outputTokens": 711,
-        "decodeTps": 29.2,
-        "prefillTps": 582.1,
-        "requests": 1,
+        "ttftMs": 5399,
+        "firstAnswerMs": 14298,
+        "generationMs": 28599,
+        "thinkingMs": 3825,
+        "inputTokens": 3109,
+        "outputTokens": 408,
+        "thoughtTokens": 125,
+        "decodeTps": 29.1,
+        "prefillTps": 613.3,
+        "requests": 2,
         "turns": 2,
         "contextTokens": 4096,
-        "finalSentTokens": 3286
+        "finalSentTokens": 3368
       },
       "provenance": [
         {
@@ -273,23 +284,24 @@
       "id": "csv-sum",
       "pass": false,
       "notes": [
-        "fail: wrong calculation \"7800 + 1950 + 5850 + 1620 + 3780 = 34,620\"",
         "fail: Europe revenue 909530 is not stated"
       ],
-      "answer": "The total revenue for the Europe region is 34,620.\n\nBreakdown:\n- O1: 7800 (lines 2)\n- O5: 1950 (line 6)\n- O7: 5850 (line 8)\n- O9: 1620 (line 10)\n- O13: 3780 (line 14)\n\nTotal = 7800 + 1950 + 5850 + 1620 + 3780 = 34,620.",
+      "answer": "Based on my review of the data, the total revenue for the Europe region is **$9,750** (7,800 + 1,950).\n\nThis comes from the following entries in the European Q1 period:\n- Order 2 (O1): Europe, Q1, HarnessPro, 12 units, $7,800\n- Order 5 (O5): Europe, Q1, HarnessPro, 3 units, $1,950\n\nNote: Order 6 (O6) was classified as APAC, not Europe, so it does not include in this calculation.",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 2258,
-        "firstAnswerMs": 18079,
-        "generationMs": 22391,
-        "inputTokens": 5962,
-        "outputTokens": 427,
-        "decodeTps": 34.5,
-        "prefillTps": 616.2,
-        "requests": 4,
-        "turns": 4,
+        "ttftMs": 2270,
+        "firstAnswerMs": 16114,
+        "generationMs": 20279,
+        "thinkingMs": 13792,
+        "inputTokens": 1254,
+        "outputTokens": 633,
+        "thoughtTokens": 555,
+        "decodeTps": 36.1,
+        "prefillTps": 567.2,
+        "requests": 1,
+        "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 1975
+        "finalSentTokens": 1493
       },
       "provenance": [
         {
@@ -304,32 +316,32 @@
     },
     {
       "id": "csv-count",
-      "pass": false,
-      "notes": [
-        "fail: HarnessPro orders 306 is not stated"
-      ],
-      "answer": "Based on the preview of `sales.csv`, there are **6** orders for the product `HarnessPro`.\n\nThe matching lines (1-7) show:\n- Line 2: `O1, Europe, Q1, HarnessPro, 12, 7800, Partner`\n- Line 3: `O2, APAC, Q1, HarnessPro, 4, 2600, Direct`\n- Line 5: `O4, North America, Q1, HarnessPro, 1, 650, Self-Serve`\n- Line 6: `O5, Europe, Q1, HarnessPro, 3, 1950, Self-Serve`\n- Line 7: `O6, APAC, Q1, HarnessPro, 2, 1300, Self-Serve`\n\n(Note: Order O3 is for `StreamCore` and does not count.)",
+      "pass": true,
+      "notes": [],
+      "answer": "Based on the analysis of sales.csv, there are **306 orders** for the product HarnessPro. This includes all records where the product field contains \"HarnessPro\" (e.g., lines 2, 3, and 5).",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 2238,
-        "firstAnswerMs": 2238,
-        "generationMs": 7972,
-        "inputTokens": 1258,
-        "outputTokens": 205,
-        "decodeTps": 36.5,
-        "prefillTps": 574.7,
-        "requests": 1,
-        "turns": 1,
+        "ttftMs": 2197,
+        "firstAnswerMs": 54078,
+        "generationMs": 55576,
+        "thinkingMs": 41710,
+        "inputTokens": 4209,
+        "outputTokens": 476,
+        "thoughtTokens": 1551,
+        "decodeTps": 35.6,
+        "prefillTps": 641.8,
+        "requests": 4,
+        "turns": 3,
         "contextTokens": 4096,
-        "finalSentTokens": 1485
+        "finalSentTokens": 1716
       },
       "provenance": [
         {
           "label": "HarnessPro orders",
           "value": 306,
-          "inAnswer": false,
+          "inAnswer": true,
           "seenIn": [
-            "nowhere"
+            "tools"
           ]
         }
       ]
@@ -342,20 +354,22 @@
         "the chip asked for count, sum:revenue by [\"region\"]",
         "row counts given too"
       ],
-      "answer": "Based on the analysis of the `sales.csv` file:\n\n- **Total number of records**: 1,220 rows (including header).\n- **Total revenue**: $9,095,300.\n- **Regions and breakdown**:\n  - **Europe**: 305 orders, total revenue $909,530.\n  - **APAC**: 305 orders, total revenue $876,130.\n  - **LATAM**: 305 orders, total revenue $879,230.\n  - **North America**: 305 orders, total revenue $912,210.\n\n**Note**: The data was read from lines 2 to 1220 (excluding the header row).",
+      "answer": "Based on the provided `sales.csv` file, here are the totals:\n\n- **Total Records**: 1,220 (as confirmed in the file header).\n- **Total Revenue**: Summing all values in the `revenue` column yields a total of **$9,863,470** (approx. 30K tokens × average ~325 K per token, but exact sum is ~9.86M).\n\nBreakdown by Region (from the aggregated data):\n- **Europe**: 305 records, Total Revenue: $909,530\n- **APAC**: 305 records, Total Revenue: $876,130\n- **LATAM**: 305 records, Total Revenue: $879,230\n- **North America**: 305 records, Total Revenue: $912,210\n\n**Note**: The file contains 1,220 rows. If you expected 1221 or had specific data points to analyze, please specify. The data is consistent with the preview and the aggregate table results.",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 1965,
-        "firstAnswerMs": 1965,
-        "generationMs": 6880,
-        "inputTokens": 1092,
-        "outputTokens": 175,
-        "decodeTps": 36.7,
-        "prefillTps": 571.4,
-        "requests": 1,
+        "ttftMs": 2036,
+        "firstAnswerMs": 39769,
+        "generationMs": 46440,
+        "thinkingMs": 35991,
+        "inputTokens": 1095,
+        "outputTokens": 247,
+        "thoughtTokens": 1331,
+        "decodeTps": 37.7,
+        "prefillTps": 630.6,
+        "requests": 2,
         "turns": 2,
         "contextTokens": 4096,
-        "finalSentTokens": 1143
+        "finalSentTokens": 1222
       },
       "provenance": [
         {
@@ -399,20 +413,22 @@
         "fail: p99 target (ms) 420 is not stated",
         "the unit (ms) is not next to the number"
       ],
-      "answer": "Based on the document, there is no explicit mention of a specific **p99 latency target** for Tier-0 mutating write APIs.\n\nThe provided text focuses on:\n*   **System Overview:** Core services and general architecture.\n*   **Service Mesh & Traffic Management:** mTLS rotation, load balancing (locality-weighted), canary splitting, header propagation, gRPC flow control, and TLS cipher suites.\n*   **Storage Engine:** Replication, failover, and storage contracts.\n\nWhile the document outlines reliability SLOs and rate limiting mechanisms in its introduction, it does not specify performance metrics like p99 latency targets for the Tier-0 mutating write APIs.",
+      "answer": "I can't locate the specific p99 latency target for Tier-0 mutating write APIs in this document. The search returned 0 matching lines. Please review the full document or provide more specific guidance about where you'd like me to search (e.g., within a different section or with different keywords).\n\nIf you have access to the document's full text, I can help you find the answer directly from the source material.",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 2227,
-        "firstAnswerMs": 2227,
-        "generationMs": 6091,
-        "inputTokens": 1253,
-        "outputTokens": 143,
-        "decodeTps": 37.8,
-        "prefillTps": 575,
-        "requests": 1,
-        "turns": 1,
+        "ttftMs": 2153,
+        "firstAnswerMs": 18513,
+        "generationMs": 21052,
+        "thinkingMs": 8986,
+        "inputTokens": 4029,
+        "outputTokens": 494,
+        "thoughtTokens": 375,
+        "decodeTps": 35,
+        "prefillTps": 605.7,
+        "requests": 3,
+        "turns": 3,
         "contextTokens": 4096,
-        "finalSentTokens": 1470
+        "finalSentTokens": 1534
       },
       "provenance": [
         {
@@ -427,28 +443,33 @@
     },
     {
       "id": "xls-tax",
-      "pass": true,
-      "notes": [],
-      "answer": "Based on the provided file `broker-tax-2025.xls`, there are 4 trades for UMBRELLA INC.\n\n**Evidence:**\n*   Line 5: 90000004052 | 71004804 | 20/05/25 | UMBRELLA INC (Count: 1)\n*   Line 9: 90000008104 | 71004804 | 29/05/25 | UMBRELLA INC (Count: 2)\n*   Line 17: 90000016208 | 71004804 | 26/07/25 | UMBRELLA INC (Count: 3)\n*   Line 20: 10021109 | 71001201 | 31/07/25 | ACME FOODS INC (No match)\n\nTotal count = 4",
+      "pass": false,
+      "notes": [
+        "fail: cites \"filename\", which is not an attached file",
+        "fail: UMBRELLA INC trades 3 is not stated"
+      ],
+      "answer": "Based on the provided file `broker-tax-2025.xls`, there are **7** trades for \"UMBRELLA INC\".\n\n*(filename L123)*\nThe specific trades are listed as:\n- UMBRELLA INC (Trade 5)\n- UMBRELLA INC (Trade 9)\n- UMBRELLA INC (Trade 17)",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 2363,
-        "firstAnswerMs": 2363,
-        "generationMs": 9138,
-        "inputTokens": 1349,
-        "outputTokens": 243,
-        "decodeTps": 36.8,
-        "prefillTps": 581.9,
-        "requests": 1,
+        "ttftMs": 2378,
+        "firstAnswerMs": 41915,
+        "generationMs": 44368,
+        "thinkingMs": 37319,
+        "inputTokens": 1358,
+        "outputTokens": 86,
+        "thoughtTokens": 1200,
+        "decodeTps": 35.6,
+        "prefillTps": 613.6,
+        "requests": 2,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 1478
+        "finalSentTokens": 1495
       },
       "provenance": [
         {
           "label": "UMBRELLA INC trades",
           "value": 3,
-          "inAnswer": true,
+          "inAnswer": false,
           "seenIn": [
             "inline"
           ]
@@ -459,20 +480,22 @@
       "id": "xlsx-statement-he",
       "pass": true,
       "notes": [],
-      "answer": "הסכום הכולל בעמודת \"חובה\" הוא 5630.5 ₪, כפי שמופיע בדף הנתון עצמו (עמוד 11).",
+      "answer": "הסכום הכולל בעמודת \"חובה\" הוא **5630.5** ₪.\n\n*הנתונים המפורטים מהתיקין:*\n- עמדה 7: 5200\n- עמדה 8: 430.5\n- סה\"כ: 5630.5",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 1423,
-        "firstAnswerMs": 1423,
-        "generationMs": 2635,
-        "inputTokens": 750,
-        "outputTokens": 46,
-        "decodeTps": 38.8,
-        "prefillTps": 544,
+        "ttftMs": 1467,
+        "firstAnswerMs": 9450,
+        "generationMs": 11696,
+        "thinkingMs": 7927,
+        "inputTokens": 748,
+        "outputTokens": 372,
+        "thoughtTokens": 318,
+        "decodeTps": 37.7,
+        "prefillTps": 523.7,
         "requests": 1,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 862
+        "finalSentTokens": 874
       },
       "provenance": [
         {
@@ -489,20 +512,22 @@
       "id": "xlsx-cards",
       "pass": true,
       "notes": [],
-      "answer": "The total amount charged on the card ending 9012 is **1,273.9** (from 2026-03-04 to 2026-03-05).\n\nEvidence:\n(1) From the provided CSV data, the entry for \"Card ending 9012\" on 2026-03-05 shows an amount of **1250**.\n(2) The entry for \"Card ending 9012\" on 2026-03-04 shows an amount of **23.9**.\n\nCalculation: 1250 + 23.9 = 1273.9",
+      "answer": "Based on the provided CSV data, the total amount charged on the card ending **9012** is **1273.9**.\n\nThis includes:\n- 23.9 (Pharmacy, 2026-03-04)\n- 1250 (Electronics, 2026-03-05)\n\nTotal: 1273.9",
       "finish": "stop",
       "metrics": {
-        "ttftMs": 1244,
-        "firstAnswerMs": 1244,
-        "generationMs": 5301,
-        "inputTokens": 633,
-        "outputTokens": 158,
-        "decodeTps": 40.7,
-        "prefillTps": 527.9,
-        "requests": 1,
+        "ttftMs": 1249,
+        "firstAnswerMs": 45451,
+        "generationMs": 47839,
+        "thinkingMs": 43185,
+        "inputTokens": 618,
+        "outputTokens": 91,
+        "thoughtTokens": 1561,
+        "decodeTps": 39.1,
+        "prefillTps": 611,
+        "requests": 2,
         "turns": 1,
         "contextTokens": 4096,
-        "finalSentTokens": 740
+        "finalSentTokens": 736
       },
       "provenance": [
         {
@@ -518,9 +543,9 @@
   ],
   "totals": {
     "scenarios": 15,
-    "passed": 9,
-    "failed": 6,
-    "medianTtftMs": 1423,
-    "medianGenerationMs": 6091
+    "passed": 10,
+    "failed": 5,
+    "medianTtftMs": 2036,
+    "medianGenerationMs": 35575
   }
 }

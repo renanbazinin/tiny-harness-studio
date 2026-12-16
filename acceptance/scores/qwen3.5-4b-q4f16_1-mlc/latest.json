@@ -1,0 +1,548 @@
+{
+  "model": "Qwen3.5-4B-q4f16_1-MLC (WebGPU)",
+  "modelId": "Qwen3.5-4B-q4f16_1-MLC",
+  "backend": "webgpu",
+  "harness": "github:renanbazinin/keyhole-harness#c5ab652e900052093e571ffe67841df8af41b6c2",
+  "think": "on",
+  "date": "2026-12-16T15:29:51.890Z",
+  "contextTokens": 4096,
+  "configuredContextTokens": 8192,
+  "scenarios": [
+    {
+      "id": "capital",
+      "pass": true,
+      "notes": [],
+      "answer": "Canberra is the capital of Australia.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1231,
+        "firstAnswerMs": 3003,
+        "generationMs": 3269,
+        "thinkingMs": 1706,
+        "inputTokens": 284,
+        "outputTokens": 60,
+        "thoughtTokens": 59,
+        "decodeTps": 29.5,
+        "prefillTps": 239.3,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 358
+      },
+      "provenance": []
+    },
+    {
+      "id": "pens",
+      "pass": false,
+      "notes": [
+        "fail: wrong calculation \"$2\n- 12 ÷ 3 = 4\""
+      ],
+      "answer": "12 pens cost $8.\n\nHere's the breakdown:\n- Each pack contains 3 pens\n- A pack costs $2\n- 12 ÷ 3 = 4 packs\n- 4 × $2 = $8",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1031,
+        "firstAnswerMs": 4468,
+        "generationMs": 6257,
+        "thinkingMs": 3368,
+        "inputTokens": 292,
+        "outputTokens": 152,
+        "thoughtTokens": 113,
+        "decodeTps": 29.3,
+        "prefillTps": 302,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 364
+      },
+      "provenance": [
+        {
+          "label": "total in dollars",
+          "value": 8,
+          "inAnswer": true,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bullets",
+      "pass": true,
+      "notes": [],
+      "answer": "- Red\n- Green\n- Blue",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 960,
+        "firstAnswerMs": 4263,
+        "generationMs": 4538,
+        "thinkingMs": 3228,
+        "inputTokens": 288,
+        "outputTokens": 103,
+        "thoughtTokens": 113,
+        "decodeTps": 28.9,
+        "prefillTps": 313.1,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 362
+      },
+      "provenance": []
+    },
+    {
+      "id": "memory",
+      "pass": true,
+      "notes": [],
+      "answer": "You live in Haifa.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1031,
+        "firstAnswerMs": 2282,
+        "generationMs": 2503,
+        "thinkingMs": 1182,
+        "inputTokens": 306,
+        "outputTokens": 44,
+        "thoughtTokens": 39,
+        "decodeTps": 29.7,
+        "prefillTps": 311.5,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 379
+      },
+      "provenance": []
+    },
+    {
+      "id": "hebrew",
+      "pass": true,
+      "notes": [],
+      "answer": "בירת צרפת היא פריז.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1164,
+        "firstAnswerMs": 2754,
+        "generationMs": 3099,
+        "thinkingMs": 1526,
+        "inputTokens": 319,
+        "outputTokens": 56,
+        "thoughtTokens": 51,
+        "decodeTps": 28.9,
+        "prefillTps": 282.9,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 395
+      },
+      "provenance": []
+    },
+    {
+      "id": "note-inline",
+      "pass": true,
+      "notes": [],
+      "answer": "Based on the attached release note, the deployment window is **Saturday 03:00-03:20 UTC** with zero downtime and a client-side static bundle.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2404,
+        "firstAnswerMs": 5869,
+        "generationMs": 7237,
+        "thinkingMs": 3396,
+        "inputTokens": 696,
+        "outputTokens": 135,
+        "thoughtTokens": 113,
+        "decodeTps": 28.2,
+        "prefillTps": 297.9,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 840
+      },
+      "provenance": [
+        {
+          "label": "day",
+          "value": "Saturday",
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        },
+        {
+          "label": "start time",
+          "value": "03:00",
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-fatal",
+      "pass": true,
+      "notes": [
+        "gives line 368; the card prints L368, so that alone is no sign of reading",
+        "a tool result showed the FATAL line"
+      ],
+      "answer": "**Database Node Failed:** `pg-prod-eu-01` (Primary PostgreSQL node)\n\n**Root Cause:** NVMe controller firmware stall on `/dev/nvme0n1`, which caused a filesystem sync stall and led to the primary losing quorum.\n\n**Line Number:** (outage.log L368)",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 5378,
+        "firstAnswerMs": 55034,
+        "generationMs": 58246,
+        "thinkingMs": 18129,
+        "inputTokens": 6423,
+        "outputTokens": 395,
+        "thoughtTokens": 464,
+        "decodeTps": 24.1,
+        "prefillTps": 303.6,
+        "requests": 4,
+        "turns": 3,
+        "contextTokens": 4096,
+        "finalSentTokens": 3272
+      },
+      "provenance": [
+        {
+          "label": "node",
+          "value": "pg-prod-eu-01",
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "FATAL line",
+          "value": 368,
+          "inAnswer": false,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        },
+        {
+          "label": "cause word",
+          "value": "NVMe",
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-chip-errors",
+      "pass": false,
+      "notes": [
+        "clicked the chip \"Summarize the errors in outage.log: what failed, how often, and the likely cause\"",
+        "fail: cut at the token limit (finish \"length\")",
+        "fail: cites \"filename\", which is not an attached file",
+        "fail: ranking by message: \"Upstream timeout connecting to payment-svc at <ip>\" is named without 20",
+        "names the FATAL line's cause"
+      ],
+      "answer": "Based on the log analysis, here is the summary of errors in `outage.log`:\n\n**1. What Failed (Services & Components)**\nThe outage was primarily driven by cascading failures starting from the database layer and propagating to application services.\n*   **Database Layer:** The primary PostgreSQL node (`pg-prod-eu-01`) lost quorum due to an NVMe controller firmware stall causing a filesystem sync stall. This triggered a FATAL alert at 02:18:23Z. (filename L368)\n*   **Auth Service (`auth-proxy`):** Experienced 24 timeout errors waiting for Redis session keys, indicating severe latency or unavailability of the cache layer. (filename L29)\n*   **Checkout Service (`checkout-svc`):** Suffered 16 retry exhaustion errors when attempting to pay orders against the primary read-write PostgreSQL node, failing after 3 attempts. (filename L3)\n*   **Inventory Worker:** Recorded 6 upstream timeout errors connecting to the inventory service. (filename L139)\n*   **Other Services:** Additional timeouts were observed in the ledger-sync, checkout-service (upstream), api-gateway, and db-health checks, all stemming from the same upstream degradation. (filename L103, L67, L331, L220)\n\n**2. How Often (Frequency & Duration)**\n*   **Total Errors:** There were 61 ERRORs and 1 FATAL error logged across the 2-minute span (02:00:01Z to 02:28:01Z).\n*   **Concentration:** The majority of errors occurred between **02:01:29Z and 02:18:23Z**, clustering around the moment the database health check failed. Specificall…",
+      "finish": "length",
+      "metrics": {
+        "ttftMs": 10557,
+        "firstAnswerMs": 25491,
+        "generationMs": 56395,
+        "thinkingMs": 4636,
+        "inputTokens": 3109,
+        "outputTokens": 641,
+        "thoughtTokens": 127,
+        "decodeTps": 21,
+        "prefillTps": 302,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 3369
+      },
+      "provenance": [
+        {
+          "label": "count of \"Redis read timeout waiting for session key <id>\"",
+          "value": 24,
+          "inAnswer": true,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        },
+        {
+          "label": "count of \"Upstream timeout connecting to payment-svc at <ip>\"",
+          "value": 20,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        },
+        {
+          "label": "count of \"Retry budget exhausted for order <id> against pg-primary-rw\"",
+          "value": 16,
+          "inAnswer": true,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-sum",
+      "pass": false,
+      "notes": [
+        "fail: cites \"lines\", which is not an attached file",
+        "fail: Europe revenue 909530 is not stated"
+      ],
+      "answer": "Based on my analysis of the sales.csv file:\n\n**Total Revenue for Europe Region: Unable to Calculate**\n\nFrom the available evidence:\n- The search found **305 lines** containing \"Europe\" in the region column (lines L2, L6, L10, L14, etc.)\n- From the first 10 lines (L1-L10), visible Europe orders include:\n  - O1: 7,800 (L2)\n  - O5: 1,950 (L6)  \n  - O9: 1,620 (L10)\n\n**Limitation:** The available tools could not perform an exact sum calculation across all 305 Europe entries. The sandbox JS execution failed (Node.js not available), and the aggregate_table filter operation had syntax issues.\n\nTo get the precise total revenue for Europe, you would need either:\n1. An aggregation query that sums revenue where region='Europe'\n2. Or manual review of all 305 matching lines to add up individual revenue values\n\n**Conclusion:** Cannot provide the exact total revenue for Europe based on the available tool capabilities.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 4314,
+        "firstAnswerMs": 143107,
+        "generationMs": 154096,
+        "thinkingMs": 68031,
+        "inputTokens": 17329,
+        "outputTokens": 2287,
+        "thoughtTokens": 1921,
+        "decodeTps": 23.6,
+        "prefillTps": 309.2,
+        "requests": 9,
+        "turns": 8,
+        "contextTokens": 4096,
+        "finalSentTokens": 1801
+      },
+      "provenance": [
+        {
+          "label": "Europe revenue",
+          "value": 909530,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-count",
+      "pass": true,
+      "notes": [],
+      "answer": "There are **306 orders** for the product HarnessPro.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 4202,
+        "firstAnswerMs": 56942,
+        "generationMs": 57618,
+        "thinkingMs": 19433,
+        "inputTokens": 8748,
+        "outputTokens": 715,
+        "thoughtTokens": 561,
+        "decodeTps": 24.5,
+        "prefillTps": 310.3,
+        "requests": 5,
+        "turns": 5,
+        "contextTokens": 4096,
+        "finalSentTokens": 3058
+      },
+      "provenance": [
+        {
+          "label": "HarnessPro orders",
+          "value": 306,
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-chip-totals",
+      "pass": true,
+      "notes": [
+        "clicked the chip \"Show the totals in sales.csv\"",
+        "the chip asked for count, sum:revenue by [\"region\"]",
+        "row counts given too"
+      ],
+      "answer": "Based on the aggregated data from sales.csv:\n\n**Revenue by Region:**\n| Region | Orders | Total Revenue |\n|--------|--------|---------------|\n| Europe | 305 | $909,530 |\n| APAC | 305 | $876,130 |\n| LATAM | 305 | $879,230 |\n| North America | 305 | $912,210 |\n\n**Grand Totals:**\n- **Total Orders:** 1,220 orders\n- **Total Revenue:** $3,577,100\n\nThese figures were calculated from the full 1,220 rows of data in sales.csv (lines 2-1220), with the header at line 1. The totals represent the sum of revenue across all orders grouped by region, spanning all quarters and products in the dataset.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 3717,
+        "firstAnswerMs": 12335,
+        "generationMs": 20396,
+        "thinkingMs": 8546,
+        "inputTokens": 1093,
+        "outputTokens": 430,
+        "thoughtTokens": 241,
+        "decodeTps": 26.1,
+        "prefillTps": 301.2,
+        "requests": 1,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 1222
+      },
+      "provenance": [
+        {
+          "label": "sum:revenue of Europe",
+          "value": 909530,
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of APAC",
+          "value": 876130,
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of LATAM",
+          "value": 879230,
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of North America",
+          "value": 912210,
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handbook",
+      "pass": true,
+      "notes": [],
+      "answer": "Based on the handbook:\n\n**Tier-0 Mutating Write APIs:** p99 <= **420ms**\n\nThis is part of the Service Level Objectives (SLOs) table:\n| Tier / Operation | Monthly Availability SLO | Latency Target (p99) | Error Budget (30d) |\n|---|---|---|---|\n| Tier-0 Core Read APIs | 99.95% | p99 <= 180ms | 21.6 minutes |\n| **Tier-0 Mutating Write APIs** | **99.95%** | **p99 <= 420ms** | **21.6 minutes** |\n\n(4.1 Service Level Objectives (SLOs) L278-L297)",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 4078,
+        "firstAnswerMs": 20590,
+        "generationMs": 28321,
+        "thinkingMs": 6973,
+        "inputTokens": 3289,
+        "outputTokens": 427,
+        "thoughtTokens": 192,
+        "decodeTps": 24.3,
+        "prefillTps": 314.2,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 2205
+      },
+      "provenance": [
+        {
+          "label": "p99 target (ms)",
+          "value": 420,
+          "inAnswer": true,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xls-tax",
+      "pass": true,
+      "notes": [],
+      "answer": "There are **3 trades** of UMBRELLA INC in this file:\n\n1. Trade #5 on 20/05/25 (exchange code: 71004804)\n2. Trade #9 on 29/05/25 (exchange code: 71004804)\n3. Trade #17 on 26/07/25 (exchange code: 71004804)",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 4549,
+        "firstAnswerMs": 10164,
+        "generationMs": 14623,
+        "thinkingMs": 5521,
+        "inputTokens": 1352,
+        "outputTokens": 248,
+        "thoughtTokens": 141,
+        "decodeTps": 24.9,
+        "prefillTps": 299.2,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1494
+      },
+      "provenance": [
+        {
+          "label": "UMBRELLA INC trades",
+          "value": 3,
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-statement-he",
+      "pass": true,
+      "notes": [],
+      "answer": "סך הכל בעמודת חובה הוא **5630.5** (כמו שמופיע בשורה 10 של הנתונים).\n\nהפרטים המעורבים הם:\n- שכר דירה: 5200\n- סופר: 430.5\n\nסה\"כ: 5200 + 430.5 = **5630.5**",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2589,
+        "firstAnswerMs": 10177,
+        "generationMs": 13864,
+        "thinkingMs": 7519,
+        "inputTokens": 751,
+        "outputTokens": 302,
+        "thoughtTokens": 215,
+        "decodeTps": 27.2,
+        "prefillTps": 293.5,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 874
+      },
+      "provenance": [
+        {
+          "label": "debit total",
+          "value": 5630.5,
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-cards",
+      "pass": true,
+      "notes": [],
+      "answer": "Based on the attached file, the total amount charged on Card ending 9012 is **1,273.9**.\n\nThis is calculated by summing the two transactions for that card:\n- Pharmacy: 23.9 (L1)\n- Electronics: 1250 (L1)",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2197,
+        "firstAnswerMs": 52459,
+        "generationMs": 54977,
+        "thinkingMs": 20972,
+        "inputTokens": 4050,
+        "outputTokens": 1144,
+        "thoughtTokens": 652,
+        "decodeTps": 27.3,
+        "prefillTps": 323.6,
+        "requests": 5,
+        "turns": 4,
+        "contextTokens": 4096,
+        "finalSentTokens": 970
+      },
+      "provenance": [
+        {
+          "label": "card 9012 total",
+          "value": 1273.9,
+          "inAnswer": true,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "scenarios": 15,
+    "passed": 12,
+    "failed": 3,
+    "medianTtftMs": 2589,
+    "medianGenerationMs": 14623
+  }
+}

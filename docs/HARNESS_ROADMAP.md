@@ -1,6 +1,6 @@
 # Roadmap: a harness that works with any model
 
-Status on 2026-12-16: steps 0 and 1 are built and tested, in review, not merged yet. The harness part is [keyhole-harness PR 4](https://github.com/renanbazinin/keyhole-harness/pull/4). Steps 2, 4 and 5 are proposals.
+Status on 2026-12-16: steps 0 and 1 are built, tested and merged. The harness part is [keyhole-harness PR 4](https://github.com/renanbazinin/keyhole-harness/pull/4), and the Studio pins its merge commit. Steps 2, 4 and 5 are proposals.
 
 It is based on two sources:
 - 15 test chats per model, run in the Studio on 2026-12-15 and graded by code
@@ -19,7 +19,7 @@ Every step changes keyhole-harness. Under the "Studio first" rule in [ROADMAP.md
 | Gemma 2 2B | 6 of 15 | It made no tool call of its own; both of its calls were made by chips. Every number it gave on a typed file question was invented: 7,800 (the revenue on the preview's second line) instead of 909,530, 8 orders instead of 306, 4 trades instead of 3. It answered a Hebrew question in English. |
 | Gemma 3 1B (first 5 chats, no files yet) | 3 of 5 | Wrong arithmetic. It answered a Hebrew question in English. |
 
-Gemma 4 E2B and Qwen 3.5 4B are not measured yet.
+Gemma 4 E2B is not measured yet. Qwen 3.5 4B was first measured after step 1 (see its results).
 
 Two findings shape the plan:
 - **Every failed file question was one code call away from the right answer.** With the harness's own tools on the same files, `aggregate_table` filtered to Europe gives 909,530, and an exact search for "HarnessPro" counts 306 lines.
@@ -88,7 +88,7 @@ Step 3 (tool calls any model can make) was dropped on 2026-12-15. The other step
 - The fakes and the lint run in CI.
 - The acceptance test reproduces today's scores.
 
-**Built on 2026-12-15** (not merged yet).
+**Built on 2026-12-15, merged on 2026-12-16.**
 - Fake models made from behaviors (`src/testing/fake-model.ts`): the switches in the table above, plus "opens thinking" and "ignores thinking off". Seven named fakes reproduce the live failures: `careful` (the control), `previewReader`, `endlessThinker`, `looper`, `closeQuoter`, `brokenCaller` and `cutOff`. `test/fake-matrix.test.ts` runs them through the loop.
 - The prompt lint (`test/prompt-lint.test.ts`) checks every text the harness and both adapters send. Today's violations are listed as known, each with the step that removes it. The test fails on a new violation, and on a known one that is gone.
 - The goldens keep prompt texts in one shared store (`test/helpers/golden-store.ts`), so a prompt change no longer rewrites every golden.
@@ -121,7 +121,7 @@ Step 3 (tool calls any model can make) was dropped on 2026-12-15. The other step
 - The fakes that think forever or loop always end with an answer.
 - On Qwen 3.5 2B, no test chat ends without an answer.
 
-**Built on 2026-12-15** (not merged yet).
+**Built on 2026-12-15, merged on 2026-12-16.**
 - Every request asks for an output room: the window, less the request as sent (the tool list included, as the adapter writes it), less a margin of 2% of the window (at least 32 tokens).
 - Thinking gets half of that room (`thinkingShare`, 0.5), and never the answer's share. Below 128 tokens the request asks for no thinking.
 - Thinking is counted as it streams, and the harness detects loops (`core/repetition.ts`). On an adapter that can switch thinking off, a stop at the budget or on a loop is followed by the answer step: the same request, with thinking off. WebLLM can for the models it sends `enable_thinking` to (Qwen 3, Qwen 3.5, SmolLM3). The OpenAI-compatible adapter cannot, so there only loops are stopped. An answer that loops is cut after its first copy.
@@ -129,19 +129,35 @@ Step 3 (tool calls any model can make) was dropped on 2026-12-15. The other step
 - In the Studio: notices for a thinking stop and for a cut answer, in four languages; Nerd Mode badges and counters for both; the meter shows the tool list and the room for the reply.
 - Not as designed: thinking is still told apart from the answer by the real `</think>` in the stream, not by the tokenizer's think tokens. C07's "Answer now" button is not built.
 
-**Results** on Qwen 3.5 2B, 15 chats, with an early build of this step:
+**Results** on Qwen 3.5 2B, 15 chats:
 
 | Run | Passed | No answer | Median generation time |
 |---|---|---|---|
 | Before, thinking on (2 runs) | 3 and 4 | 7 and 7 | 54 s and 60 s |
-| After, thinking on | 8 | 0 | 32 s |
+| Early build, thinking on | 8 | 0 | 32 s |
+| Final build, thinking on | 10 (9 right) | 0 | 36 s |
 | Before, thinking off | 8 | 0 | 5 s |
-| After, thinking off | 9 | 0 | 6 s |
+| Early build, thinking off | 9 | 0 | 6 s |
 
 - No test chat ended without an answer, so this step's goal is met on Qwen 3.5 2B.
-- 7 of the 15 chats spent the whole thinking budget. The answer step answered all 7, but 4 of those answers were wrong: the answer step does not see the thought it replaces. Open: give the answer step what the stopped thought found.
-- On these chats the 2B gains nothing from thinking (8 on, 9 off).
-- A run on the final build is still to come. The one made on 2026-12-15 is not counted: another app was using the GPU, generation took five times as long, and 4 chats hit the runner's 5-minute limit.
+- On the early build, 7 of the 15 chats spent the whole thinking budget. The answer step answered all 7, but 4 of those answers were wrong: the answer step does not see the thought it replaces. Open: give the answer step what the stopped thought found.
+- One of the final build's 10 passes is a grader miss: the reply gave the four region totals right, then a grand total of 9,863,470 instead of 3,577,100, and the totals chip's check reads only the four.
+- On these chats thinking buys the 2B little: 9 right with it, 9 without, at six times the time.
+- A run made on 2026-12-15 is not counted: another app was using the GPU, generation took five times as long, and 4 chats hit the runner's 5-minute limit.
+
+**Results** on Qwen 3.5 4B, the same 15 chats, final build. It ran in Chrome: the Claude app's browser pane can't cache its 318 MB weight file (see step 5).
+
+| Run | Passed | Cut at the limit | Median generation time |
+|---|---|---|---|
+| Thinking off | 9 | 1 | 6 s |
+| Thinking on | 13 (12 on the card) | 1 | 15 s |
+
+- With thinking on, the 4B is the best model measured so far. Its card says 12 because the grader read a list item's dash as a minus ("$2", a line break, then "- 12 ÷ 3 = 4"). The grader now reads a calculation within one line.
+- It thinks far less than the 2B (a median of about 140 thought tokens a chat, against about 860), so with thinking on it is also faster.
+- With thinking on it missed csv-sum and log-chip-errors. In csv-sum it sent the table tool a filter with `operator` instead of `op`, twice, and gave up without the sum (see step 2).
+- With thinking off, its misses are the ones step 2 targets: answers from the card's preview (log-fatal, handbook), a count over the wrong column (csv-count), and the citation example "(filename L123)" copied into answers (csv-chip-totals, xls-tax).
+- Open: the request size is estimated, and since this step the estimate runs high on Qwen 3.5, a median of 1.2 times WebLLM's count (before, about 0.75). The reply's room in a nearly full window shrinks with it: the 4B's summary of outage.log was cut at about 650 tokens where about 910 were free, with thinking on and off. Exact counts (step 5), or a scale learned once per model instead of once per chat, would give that room back.
+- Open: after a thinking stop, the stopped request's tokens are left out of the usage totals.
 
 ## Step 2. Evidence first: skills the harness runs
 
@@ -156,6 +172,7 @@ Step 3 (tool calls any model can make) was dropped on 2026-12-15. The other step
 - Log cards replace every digit and quoted message (`files/analyze.ts:200-213`) and cut lines at 95 characters (`files/plan.ts:136-140`). So `pg-prod-eu-01` becomes `pg-prod-eu-<n>`.
 - The tool guide says math needs no tool (`files/plan.ts:219-221`), while the sandbox's own description says to use it for math (`sandbox/sandbox.ts:269`).
 - Markdown tables get no column profile when the file is loaded (`files/ingest.ts:150`), so their columns are unknown until a tool runs. Laid-out Excel files become Markdown tables.
+- A tool error doesn't always say what was wrong. Given the filter `{"column": "region", "operator": "=", "value": "Europe"}`, `aggregate_table` answers "Filter op must be one of =, !=, …" (`files/tools.ts:426`): the key is `op`, and `=` is in the list. Qwen 3.5 4B sent it twice and answered without the sum.
 
 **Code to build on.**
 - `searchTerms` (`files/search.ts:332-353`) turns a question into search words, with English and Hebrew stopwords and Hebrew prefix stripping.
@@ -208,7 +225,7 @@ Give the number and say what was counted or added up. Use only numbers from the 
 | Finished | The runtime stopped normally, and the answer isn't empty once the thinking is removed. | No-answer replies, and replies cut off at the token limit |
 | The computed value is stated | If a skill computed the value the question asks for, such as a sum or a count, the answer must state it. | "7800" when the computed sum is 909,530; "4 trades" when the count is 3 |
 | Other numbers come from the evidence | Each number in the answer is read out and normalized for separators, currency signs, trailing zeros, and K or M. It must appear in tool results, computed facts, lines that were read or sent whole, or the question. Card previews and samples don't count; they are for orientation. A number from a calculation that passes the next check also counts. This check runs when the question is about an attached file. | Numbers taken from the preview, and invented numbers |
-| Written calculations are right | Each "a × b = c", "a ÷ b = c", "a + b = c" and "a − b = c" in the answer is recomputed. | "12 ÷ 3 = 2 packs" (it is 4) |
+| Written calculations are right | Each "a × b = c", "a ÷ b = c", "a + b = c" and "a − b = c" in the answer is recomputed, within one line: a list item's dash is not a minus. | "12 ÷ 3 = 2 packs" (it is 4) |
 | Same language | Most of the answer's letters must be in the question's script: Hebrew, Arabic, Cyrillic or Latin. `core/language.ts` already detects the script. Today it only adds a rule to the prompt and never checks the reply. | "Paris" and "paris" for "מהי בירת צרפת?" |
 | Nothing leaked | The answer has no control tags (`<think>`, `</think>`, `<tool_call>`, `<\|…\|>`) and no mask placeholders (`<n>`, `<hex>`, `<ip>`). It has no run of 6 or more words copied from the harness's own instructions; the question and the file don't count. | ", then write a direct, helpful final answer.", "(filename L123)", `node=pg-prod-eu-<n>` |
 
@@ -265,7 +282,7 @@ Evidence keeps line ranges, not text (`files/types.ts:147-157`), so the check ca
 
 **Listing.** The picker lists a model only once it has an acceptance score, and it shows that score.
 
-**Storage.** WebLLM uses one cache backend and never falls back (`cacheBackend`: `cache` by default, `opfs` or `indexeddb`). The Claude app's browser pane caps a single cache entry at about 256 MiB, so Gemma 2 2B's 295 MB file fails there.
+**Storage.** WebLLM uses one cache backend and never falls back (`cacheBackend`: `cache` by default, `opfs` or `indexeddb`). The Claude app's browser pane caps a single cache entry at about 256 MiB, so Gemma 2 2B's 295 MB file and Qwen 3.5 4B's 318 MB file fail there. Chrome took a 400 MB entry.
 - On a storage error, switch backends with `setAppConfig` and reload.
 - Remember the backend for each model.
 - Pass the same config to `hasModelInCache` and `deleteModelAllInfoInCache`; today none is passed (`adapters/webllm.ts:564`).

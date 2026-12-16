@@ -11,6 +11,11 @@ fixes its graders.
    it under `import.meta.env.DEV`, so a production build never holds it.
 2. Load the model to test (in the browser or on a server) and set thinking on or off. Keep the
    interface in English: the runner finds the recipe chips by their English text.
+
+   Use Chrome or another full browser. The Claude app's browser pane can't cache a file of 256
+   MiB or more, so a model with one (Qwen 3.5 4B, Gemma 2 2B) fails to load there. Keep the tab in
+   front: in a background tab the browser slows the runner's timers, so the run takes longer. The
+   card's times come from the replies' own metrics, so they are not affected.
 3. In the browser console:
 
    ```js
