@@ -478,6 +478,32 @@ describe("thinking panel reasoning", () => {
   });
 });
 
+describe("notices of the harness's stops", () => {
+  it("words a stopped thinking by the params saved with it, in every language", () => {
+    const at = MOCK_NOW - 5_000;
+    // As a saved chat gives them back: plain JSON.
+    const saved = JSON.parse(
+      JSON.stringify([
+        { kind: "notice", id: "n1", turn: 1, tone: "warn", text: "English fallback.", at, code: "thinking-stopped", params: { reason: "loop", answerStep: 0 } },
+        { kind: "notice", id: "n2", turn: 2, tone: "warn", text: "English fallback.", at, code: "answer-loop-stopped" },
+      ]),
+    ) as ActivityStep[];
+    for (const locale of ["en", "ru", "he", "ar"] as const) {
+      const t = createTranslator(locale);
+      const text = textOf(renderMessage({ message: reply({ activity: saved }) }, locale));
+      expect(text, locale).toContain(t("notices.thinking-stopped.loop.stopped"));
+      expect(text, locale).toContain(t("notices.answer-loop-stopped"));
+      expect(text, locale).not.toContain("English fallback.");
+    }
+    expect(textOf(renderMessage({ message: reply({ activity: saved }) }))).toContain(
+      "Thinking started repeating itself, so it was stopped.",
+    );
+    // Saved without the params this version reads: the plain message.
+    const plain = [{ kind: "notice", id: "n3", turn: 1, tone: "warn", text: "English fallback.", at, code: "thinking-stopped", params: { reason: "other" } }] as ActivityStep[];
+    expect(textOf(renderMessage({ message: reply({ activity: plain }) }))).toContain("Thinking was stopped.");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Metrics and pure helpers
 // ---------------------------------------------------------------------------

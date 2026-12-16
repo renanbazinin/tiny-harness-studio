@@ -72,7 +72,15 @@ import {
   type ConversationStorageChange,
 } from "../state/conversations";
 import { buildHistory, splitForEdit, splitForRegenerate } from "../state/history";
-import { recipeLineRanges, recipeProbeCalls, recipeRun, withoutFirstSearch, type RecipeLines, type RecipeResult } from "../state/recipes";
+import {
+  pluginParts,
+  recipeLineRanges,
+  recipeProbeCalls,
+  recipeRun,
+  withoutFirstSearch,
+  type RecipeLines,
+  type RecipeResult,
+} from "../state/recipes";
 import {
   advanceLoadProgress,
   completeLoadProgress,
@@ -1333,8 +1341,10 @@ export function useStudioState() {
         // the room the request leaves next to everything else this call sends (the conversation, the
         // system prompt, the extra tools, web access), so the harness never masks the first step
         // before the model reads it; a first step that does not fit is not made, and the question
-        // runs as a plain one. The WebLLM adapter sends no tool list with the answer request. Web
-        // access makes no search of its own in turn 1 next to the first step. The scripted demo
+        // runs as a plain one. The tool list is counted as the adapter writes it, as the harness
+        // counts it (`capabilities.toolListText`: the WebLLM adapter's answer request lists no tools,
+        // only its note against tool calls), and web access by the rules and tools its plugin gives.
+        // Web access makes no search of its own in turn 1 next to the first step. The scripted demo
         // answers from its script and gets no pin.
         let pinned: ReturnType<typeof recipeRun> = null;
         if (plan.pin && backend !== "demo" && !cfg.bypassHarness) {
@@ -1366,6 +1376,17 @@ export function useStudioState() {
               if (result && typeof result.error !== "string") results.push({ call, result });
             }
           }
+          // Web access's rules and tools, as its plugin gives them to the question (started here
+          // without its search and without a model call).
+          const webParts = webPlugin
+            ? await pluginParts([webPlugin], {
+                model,
+                contextTokens: pinBudget.contextTokens,
+                userText: plan.prompt,
+                signal: controller.signal,
+              })
+            : undefined;
+          const toolListText = model.capabilities.toolListText;
           pinned = recipeRun({
             pin: plan.pin,
             documents: pinDocuments,
@@ -1380,8 +1401,8 @@ export function useStudioState() {
               extraTools,
               wholeReads: cfg.wholeDocumentAnalysis !== false && typeof model.generateText === "function",
               ...(model.capabilities.tokenScale !== undefined ? { tokenScale: model.capabilities.tokenScale } : {}),
-              answerDeclaresTools: backend !== "webgpu",
-              webAccess: webPlugin !== null,
+              ...(toolListText ? { toolListText } : {}),
+              ...(webParts ? { plugins: webParts } : {}),
             },
           });
         }

@@ -165,10 +165,16 @@ export function ExecutionTimeline({ events, steps, activeCalls, isRunning, bypas
   let overflows = 0;
   let maskPasses = 0;
   let maskedTokens = 0;
+  // The harness's stops: thinking it stopped (out of room, or in a loop), and answers it cut where
+  // they started repeating themselves.
+  let thinkingStops = 0;
+  let answerCuts = 0;
   for (const e of safeEvents) {
     if (!isEvent(e)) continue;
     if (e.type === "nudge_retry") nudges += 1;
     else if (e.type === "overflow_recovery") overflows += 1;
+    else if (e.type === "thinking_stopped") thinkingStops += 1;
+    else if (e.type === "answer_stopped") answerCuts += 1;
     else if (e.type === "masking_applied") {
       maskPasses += 1;
       maskedTokens += Number.isFinite(e.tokensFreed) ? e.tokensFreed : 0;
@@ -213,7 +219,7 @@ export function ExecutionTimeline({ events, steps, activeCalls, isRunning, bypas
             );
           })}
         </ol>
-        {maskPasses > 0 || nudges > 0 || overflows > 0 ? (
+        {maskPasses > 0 || nudges > 0 || overflows > 0 || thinkingStops > 0 || answerCuts > 0 ? (
           <div className="nerd-badges">
             {maskPasses > 0 ? (
               <>
@@ -222,6 +228,10 @@ export function ExecutionTimeline({ events, steps, activeCalls, isRunning, bypas
               </>
             ) : null}
             {nudges > 0 ? <span className="badge badge-amber">{t("nerd.flow.nudges", { count: nudges })}</span> : null}
+            {thinkingStops > 0 ? (
+              <span className="badge badge-amber">{t("nerd.flow.thinkingStops", { count: thinkingStops })}</span>
+            ) : null}
+            {answerCuts > 0 ? <span className="badge badge-amber">{t("nerd.flow.answerCuts", { count: answerCuts })}</span> : null}
             {overflows > 0 ? <span className="badge badge-rose">{t("nerd.flow.overflows", { count: overflows })}</span> : null}
           </div>
         ) : null}

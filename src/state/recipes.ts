@@ -67,8 +67,11 @@ import {
   type DocumentPlan,
   type ExtraToolDefinition,
   type ModelAdapter,
+  type ModelCapabilities,
   type Plugin,
+  type QuestionContext,
   type ToolCall,
+  type ToolDeclaration,
   type ToolResult,
 } from "keyhole-harness";
 import type { MessageKey } from "../i18n/translate";
@@ -166,8 +169,8 @@ export type RecipeRoom = {
 
 /**
  * What the question's request holds besides the first step, as the caller gives it to
- * `askWithHarness`. {@link recipeRoom} counts the rest (the files, the tool guide, the declarations)
- * from the plan.
+ * `askWithHarness`, and how the model's adapter writes its tool list. {@link recipeRoom} counts the
+ * rest (the files, the tool guide, the file tools' declarations) from the plan.
  */
 export type RecipeRequest = {
   /** `AskOptions.messages`: the conversation sent before the question, and the question. */
@@ -185,17 +188,30 @@ export type RecipeRequest = {
   /** The model's `capabilities.tokenScale`: the harness multiplies its estimates by it. */
   tokenScale?: number;
   /**
-   * Whether the adapter sends the tool declarations with the answer request (the last turn's, which
-   * the harness sends with `toolChoice: "none"`). The WebLLM adapter leaves them out of its prompt;
-   * an OpenAI-compatible endpoint gets them. Not given: true (counted).
+   * The model's `capabilities.toolListText`: what the adapter adds to a request for its tools, for the
+   * tools phase (`toolChoice: "auto"`) and for the answer (`"none"`), which the harness counts as sent.
+   * The WebLLM adapter writes a short list for the tools phase, and for the answer no list, only its
+   * note against tool calls (each after a blank line). Not given: the declarations as JSON, with every
+   * request, as the harness counts them then (an OpenAI-compatible endpoint gets them so, and nothing
+   * else of the adapter's own).
    */
-  answerDeclaresTools?: boolean;
+  toolListText?: ModelCapabilities["toolListText"];
   /**
-   * Whether web access (src/lib/webAccess.ts) is on: its rules go into the system prompt and its tools
-   * are declared. Its own search in turn 1 is not counted: a pinned question runs it with
-   * {@link withoutFirstSearch}.
+   * What the question's other plugins add to the request (web access, src/lib/webAccess.ts): its
+   * rules and its tools, as {@link pluginParts} gets them. Their own first calls are not counted: a
+   * pinned question runs web access with {@link withoutFirstSearch}.
    */
-  webAccess?: boolean;
+  plugins?: RecipePluginParts;
+};
+
+/** What a question's plugins add to its request besides the files: see {@link pluginParts}. */
+export type RecipePluginParts = {
+  /** Their tool declarations, in plugin order: the tool list holds them after the extra tools. */
+  declarations: readonly ToolDeclaration[];
+  /** Their system text, in plugin order: after the tool guide. */
+  system: readonly string[];
+  /** Their text in front of the first user message, block by block. */
+  blocks: readonly string[];
 };
 
 /**
@@ -261,19 +277,15 @@ const ANSWER_TOKENS = 512;
 const SAFETY_TOKENS = 64;
 /**
  * The harness's default system prompt, used when the question gives none (`askWithHarness` does not
- * export it): 49 tokens by `estimateTokens`, with the line break before the next part. A high estimate.
+ * export it): 49 tokens by `estimateTokens`, 53 with the blank line before the next part. A high estimate.
  */
 const DEFAULT_SYSTEM_TOKENS = 64;
 /**
  * The note the harness adds before the answer turn ("Stop calling tools. …", not exported): 38 tokens
- * by `estimateTokens`. A high estimate. The harness's own count leaves it out; the model reads it.
+ * by `estimateTokens`, 42 with the 4 of its message part. The harness counts it as history, with the
+ * conversation, and so does the room. A high estimate.
  */
 const ANSWER_NOTE_TOKENS = 48;
-/**
- * What an adapter adds to a request on its own: the WebLLM adapter's line against tool calls on the
- * answer turn (22 tokens) and its guidance for a thinking model (29). A high estimate.
- */
-const ADAPTER_TOKENS = 64;
 /**
  * Most tokens per character `estimateTokens` gives a tool result's JSON: a letter after a digit is
  * 1.1, a capital after a lower-case letter 1.3, a digit 1.05, so "aA1" over and over is 1.15, the most a
@@ -285,17 +297,6 @@ const ADAPTER_TOKENS = 64;
 export const MOST_TOKENS_PER_CHARACTER = 1.16;
 /** Characters of a group's key in a grouped search: the harness cuts a longer one. */
 const GROUP_KEY_CHARACTERS = 120;
-/**
- * What web access (src/lib/webAccess.ts) adds to the system prompt: the rule with today's date and the
- * rule on untrusted results (81 tokens by `estimateTokens`, with the blank lines between them; the
- * date's words vary). test/recipes.test.ts measures it. A high estimate.
- */
-const WEB_SYSTEM_TOKENS = 100;
-/**
- * What web access adds to the tool declarations: web_search and web_fetch (199 tokens by
- * `estimateTokens`). test/recipes.test.ts measures it. A high estimate.
- */
-const WEB_DECLARATION_TOKENS = 220;
 /** A column with this many distinct values (or fewer, at least 2) groups the totals. */
 const MAX_GROUPS = 24;
 
@@ -1059,8 +1060,8 @@ export type RecipeRun = {
   recipe: Recipe;
   calls: ToolCall[];
   /**
-   * For `AskOptions.maxTurns` (see {@link recipeMaxTurns}); 2 when the first step fits only a request
-   * without the tool declarations (see {@link recipeRun}).
+   * For `AskOptions.maxTurns` (see {@link recipeMaxTurns}); 2 when the first step fits only the answer
+   * request, whose tool list is shorter (see {@link recipeRun}).
    */
   maxTurns: number;
   /** Goes into `AskOptions.plugins`, after the other plugins. */
@@ -1071,10 +1072,23 @@ export type RecipeRun = {
  * Tokens a pinned question keeps free for its answer: the configured reserve
  * (`Budget.reservedTokens`), but no more than {@link ANSWER_TOKENS} or an eighth of the window,
  * whichever is more. The reserve fitted to a 4K window is half of it, and the cards of a few files
- * already reach into that half (the harness plans only inline text against it).
+ * already reach into that half (the harness plans only inline text against it). Never less than the
+ * room the harness keeps for the answer before every request, whatever the reserve
+ * ({@link harnessAnswerRoom}): a reserve set lower would let the first step into that room, and the
+ * harness would cut it before the model read it.
  */
 function answerTokens(budget: Pick<Budget, "contextTokens" | "reservedTokens">): number {
-  return Math.max(0, Math.min(budget.reservedTokens, Math.max(ANSWER_TOKENS, Math.floor(budget.contextTokens / 8))));
+  const share = Math.min(budget.reservedTokens, Math.max(ANSWER_TOKENS, Math.floor(budget.contextTokens / 8)));
+  return Math.max(harnessAnswerRoom(budget.contextTokens), share);
+}
+
+/**
+ * The room the harness keeps free for the answer before every request (keyhole-harness
+ * `createHarness`, not exported): an eighth of the window, at least 512 tokens and at most 2,048, and
+ * never more than a quarter of it. A request that leaves it less has its tool rounds cut or masked.
+ */
+function harnessAnswerRoom(contextTokens: number): number {
+  return Math.min(Math.floor(contextTokens / 4), 2_048, Math.max(512, Math.floor(contextTokens / 8)));
 }
 
 /** The text of the last user message of `messages`, as the harness reads it; "" when there is none. */
@@ -1087,9 +1101,13 @@ function latestUserText(messages: readonly ChatMessage[]): string {
   return "";
 }
 
-/** Tokens of `messages` as the harness counts them: text with 4 for each part, tool rounds call by call. */
-function conversationTokens(messages: readonly ChatMessage[], scale: number): number {
-  let text = 0;
+/**
+ * Tokens of `messages` as the harness counts them: text with 4 for each part, tool rounds call by call.
+ * `more`: what the harness counts as history with the text, before the token scale (its note before the
+ * answer, the part the plugins' blocks go in): the text is scaled and rounded up as one, as it does.
+ */
+function conversationTokens(messages: readonly ChatMessage[], scale: number, more = 0): number {
+  let text = more;
   let rounds = 0;
   for (const message of messages) {
     if (message.role === "tools") {
@@ -1111,14 +1129,21 @@ function conversationTokens(messages: readonly ChatMessage[], scale: number): nu
  *   and the tool guide, as `renderToolGuide` writes it for the plan,
  * - the cards as the plan renders them, and the inline files' frames and numbered text (by
  *   `numberedSize`, an estimate at or above the harness's),
- * - the conversation and the question (`request.messages`),
- * - the tool declarations, unless `answer` (the request is the answer turn's) and the adapter leaves
- *   them out of it (`request.answerDeclaresTools: false`),
- * - what web access adds to the system prompt and to the declarations (`request.webAccess`),
- * - the notes the harness and the adapter add.
+ * - what the other plugins add (`request.plugins`): their rules, and their text before the first
+ *   user message,
+ * - the history, as the harness counts it: the conversation and the question (`request.messages`),
+ *   the note the harness adds before the answer when `answer`, and the part in front of the first
+ *   user message that the files' and the plugins' text goes in (4 tokens, and 4 for each blank line
+ *   between them),
+ * - the tool list: every tool the request declares, in the harness's order (the file tools, the extra
+ *   tools, the other plugins' tools), as the adapter writes it for the request (`request.toolListText`,
+ *   with the answer turn's tool choice when `answer`; any line of the adapter's own about tools is in
+ *   it), else as JSON.
  * The parts the harness counts itself are counted as it does (`estimateTokens`, times the token
  * scale, rounded up part by part), so a first step within the room is not masked before the model
- * reads it; the rest are high estimates. Never below 0.
+ * reads it; the rest are high estimates: the default system prompt ({@link DEFAULT_SYSTEM_TOKENS}),
+ * the note before the answer ({@link ANSWER_NOTE_TOKENS}), the inline files, and a margin
+ * ({@link SAFETY_TOKENS}). Never below 0.
  */
 export function recipeRoom(input: {
   /** The question's files. */
@@ -1144,19 +1169,33 @@ export function recipeRoom(input: {
 
   const custom = request?.system?.trim() ?? "";
   const guide = renderToolGuide(plan.searchable, { hasTables, hasWholeRead: wholeReads, extraTools });
-  const systemText = [custom, detectLanguageDirective(latestUserText(messages)), guide].filter(Boolean).join("\n\n");
-  const web = request?.webAccess === true;
-  const system = scaled(estimateTokens(systemText) + (custom ? 0 : DEFAULT_SYSTEM_TOKENS) + (web ? WEB_SYSTEM_TOKENS : 0));
+  const plugins = request?.plugins;
+  // The harness joins the system prompt, the language rule and the plugins' system text (the files'
+  // tool guide first) with blank lines.
+  const systemText = [custom, detectLanguageDirective(latestUserText(messages)), guide, ...(plugins?.system ?? [])]
+    .filter(Boolean)
+    .join("\n\n");
+  const system = scaled(estimateTokens(systemText) + (custom ? 0 : DEFAULT_SYSTEM_TOKENS));
 
-  // The harness counts the inline files and the cards as two blocks, each joined with blank lines.
+  // The harness counts the inline files and the cards as two blocks, each joined with blank lines,
+  // and every other plugin's block on its own.
   const cards = plan.searchable.map((meta) => plan.cards[meta.id] ?? "").filter(Boolean).join("\n\n");
   const inline = plan.inline.reduce(
     (sum, meta) => sum + estimateTokens(plan.cards[meta.id] ?? "") + numberedSize(meta).tokens + 4,
     0,
   );
   const files = (cards ? scaled(estimateTokens(cards)) : 0) + (inline > 0 ? scaled(inline) : 0);
+  const pluginBlocks = (plugins?.blocks ?? []).filter(Boolean);
+  const blocks = pluginBlocks.reduce((sum, text) => sum + scaled(estimateTokens(text)), 0);
+  // All these blocks go in one part in front of the first user message, joined with blank lines. The
+  // harness counts that part's 4 tokens and the blank lines (4 each, at most) as history.
+  const blocksPart = 4 * ((inline > 0 ? 1 : 0) + (cards ? 1 : 0) + pluginBlocks.length);
 
-  // The file tools are declared for any question with a pinned step (see the module comment).
+  // The file tools are declared for any question with a pinned step (see the module comment). The
+  // tool list goes with every request, as the adapter writes it for the request's tool choice (the
+  // answer's is "none"), else as JSON: as the harness counts it (`ModelCapabilities.toolListText`).
+  // The adapter's own lines about tools are part of that text (the WebLLM adapter's blank line before
+  // its list, its note against tool calls in an answer request): not counted again.
   const declarations = [
     BUILTIN_DECLARATIONS.search,
     BUILTIN_DECLARATIONS.read,
@@ -1164,22 +1203,14 @@ export function recipeRoom(input: {
     ...(hasTables ? [BUILTIN_DECLARATIONS.aggregate] : []),
     ...(wholeReads ? [BUILTIN_DECLARATIONS.analyze] : []),
     ...extraTools.map((tool) => tool.declaration),
+    ...(plugins?.declarations ?? []),
   ];
-  const tools =
-    input.answer && request?.answerDeclaresTools === false
-      ? 0
-      : scaled(estimateTokens(JSON.stringify(declarations)) + (web ? WEB_DECLARATION_TOKENS : 0));
-  const notes = scaled(ADAPTER_TOKENS + (input.answer ? ANSWER_NOTE_TOKENS : 0));
+  const write = request?.toolListText;
+  const tools = scaled(estimateTokens(write ? write(declarations, input.answer ? "none" : "auto") : JSON.stringify(declarations)));
+  // The conversation, with the note before the answer and the blocks' part: history, rounded as one.
+  const history = conversationTokens(messages, scale, blocksPart + (input.answer ? ANSWER_NOTE_TOKENS : 0));
 
-  const left =
-    budget.contextTokens -
-    answerTokens(budget) -
-    SAFETY_TOKENS -
-    system -
-    files -
-    conversationTokens(messages, scale) -
-    tools -
-    notes;
+  const left = budget.contextTokens - answerTokens(budget) - SAFETY_TOKENS - system - files - blocks - history - tools;
   return { tokens: Math.max(0, Math.floor(left)), scale };
 }
 
@@ -1187,9 +1218,11 @@ export function recipeRoom(input: {
  * Web access's `plugin` (src/lib/webAccess.ts) for a pinned question: without the search it would make
  * as turn 1, which is the recipe's. Its rules and its tools stay, for a tool turn of the model's own.
  * The window could not hold both first steps: a result of the search would make the harness mask the
- * pinned round, which shares turn 1 with it (see `RecipeRequest.webAccess`). The plugin sees a model
+ * pinned round, which shares turn 1 with it (see `RecipeRequest.plugins`). The plugin sees a model
  * without `generateText`, which is how it decides on that search (it asks the model whether the message
  * needs one), so no model call is spent on a search that is not made; it calls the model for nothing else.
+ * The model it sees has the adapter's capabilities, the same object: its tool list, token scale and
+ * window are the adapter's.
  */
 export function withoutFirstSearch(plugin: Plugin): Plugin {
   return {
@@ -1210,6 +1243,32 @@ export function withoutFirstSearch(plugin: Plugin): Plugin {
 }
 
 /**
+ * What `plugins` add to a question's request besides the files (see `RecipeRequest.plugins`): their
+ * tool declarations (not the hidden tools), their system text and their text before the first user
+ * message, as they give them when the question starts. Each is started here as
+ * {@link withoutFirstSearch} runs it: no model call of its own, no first calls. So only for plugins
+ * that do nothing else when they start, as web access: the question starts them again. `question`:
+ * the question's model, window (the budget's `contextTokens`) and latest user text, as the harness
+ * gives them to its plugins.
+ */
+export async function pluginParts(
+  plugins: readonly Plugin[],
+  question: Pick<QuestionContext, "model" | "contextTokens" | "userText" | "signal">,
+): Promise<RecipePluginParts> {
+  const declarations: ToolDeclaration[] = [];
+  const system: string[] = [];
+  const blocks: string[] = [];
+  for (const plugin of plugins) {
+    const hooks = await withoutFirstSearch(plugin).start({ ...question, emit: () => undefined, addUsage: () => undefined });
+    for (const tool of hooks.tools ?? []) if (!tool.hidden) declarations.push(tool.declaration);
+    for (const block of hooks.context?.() ?? []) {
+      if (block.text) (block.placement === "system" ? system : blocks).push(block.text);
+    }
+  }
+  return { declarations, system, blocks };
+}
+
+/**
  * The recipe part of a question: null (a plain question, no extra plugin) unless `pin` is a pin
  * whose calls apply to the question's files as `budget` places them (see {@link recipeFirstCalls})
  * and fit the room the model's first request has left (see {@link recipeRoom}). Pass the budget
@@ -1219,11 +1278,11 @@ export function withoutFirstSearch(plugin: Plugin): Plugin {
  * are cut to `callsPerTurn`.
  *
  * A recipe that leaves the model a tool turn of its own (3 turns) declares the tools in its first
- * request. When its first step does not fit whole next to them, and the adapter leaves the
- * declarations out of the answer request (`request.answerDeclaresTools: false`), the answer comes on
- * turn 2 instead (`maxTurns` 2), and the first step gets the room the declarations took. A tool turn
- * of the model's own would not have helped there: the harness would mask the first step to make room
- * for the model's round.
+ * request. When its first step does not fit whole next to them, and the answer request has more
+ * room, as when the adapter lists no tools in it (`request.toolListText`: the WebLLM adapter's answer
+ * request has only its note against tool calls), the answer comes on turn 2 instead (`maxTurns` 2),
+ * and the first step gets the room the tool list took. A tool turn of the model's own would not have
+ * helped there: the harness would mask the first step to make room for the model's round.
  */
 export function recipeRun(input: {
   pin: RecipePin | undefined;
@@ -1257,11 +1316,13 @@ export function recipeRun(input: {
     recipeRoom({ documents: input.documents, budget: input.budget, plan, ...(input.request ? { request: input.request } : {}), answer });
   const turns = recipeMaxTurns(recipe, input.maxTurns);
   let maxTurns = turns;
-  let calls = callsFor(roomFor(turns <= 2));
-  // Only when the whole first step does not fit the request with the declarations, by its cost as
-  // priced above, and more of it fits the answer request.
-  if (turns > 2 && input.request?.answerDeclaresTools === false && JSON.stringify(calls) !== JSON.stringify(callsFor(undefined))) {
-    const answered = callsFor(roomFor(true));
+  const room = roomFor(turns <= 2);
+  let calls = callsFor(room);
+  // Only when the whole first step does not fit the request with the tool list, by its cost as priced
+  // above, and more of it fits the answer request, which has more room.
+  if (turns > 2 && JSON.stringify(calls) !== JSON.stringify(callsFor(undefined))) {
+    const answerRoom = roomFor(true);
+    const answered = answerRoom.tokens > room.tokens ? callsFor(answerRoom) : [];
     if (answered.length > 0 && JSON.stringify(answered) !== JSON.stringify(calls)) {
       calls = answered;
       maxTurns = 2;

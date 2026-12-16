@@ -19,6 +19,8 @@
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ingestDocument, type DocumentMeta, type MemoryDocumentStore, type StoredDocument } from "keyhole-harness";
+import { createWebLlmAdapter as createRealWebLlmAdapter } from "keyhole-harness/webllm";
+import { createWebLlmAdapter } from "../src/adapters";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
 import { buildSampleFiles, SAMPLE_FILE_IDS } from "../src/samples";
 import { CONVERSATION_STORAGE_KEY_PREFIX, createConversationStore } from "../src/state/conversations";
@@ -52,12 +54,13 @@ const lab = vi.hoisted(() => {
     return made;
   }
 
-  function createFakeEngine(modelId: string) {
+  /** `switchesThinkingOff`: as the real adapter says it, for the model's id. */
+  function createFakeEngine(modelId: string, switchesThinkingOff: boolean) {
     let loaded = false;
     return {
       id: modelId,
       name: modelId,
-      capabilities: { contextTokens: 4096, supportsTools: true, supportsStreaming: true },
+      capabilities: { contextTokens: 4096, supportsTools: true, supportsStreaming: true, switchesThinkingOff },
       async load(): Promise<void> {
         loaded = true;
       },
@@ -120,12 +123,18 @@ vi.mock("../src/adapters", async (importOriginal) => {
   return {
     ...actual,
     checkWebGpuSupport: () => Promise.resolve({ supported: true, hasShaderF16: true }),
-    createWebLlmAdapter: (options: { modelId?: string } = {}) => lab.createFakeEngine(options.modelId ?? "fake-model"),
+    // As the real adapter, it switches thinking off only for a thinking model's id.
+    createWebLlmAdapter: (options: { modelId?: string } = {}) => {
+      const modelId = options.modelId ?? "fake-model";
+      return lab.createFakeEngine(modelId, actual.isThinkingModelId(modelId));
+    },
   };
 });
 
 const FLAG_KEY = "tiny-harness.library-carryover.v1";
 const PRESET = "gemma3-1b-it-q4f16_1-MLC";
+/** A thinking model (Qwen 3.5). */
+const THINKING_PRESET = "Qwen3.5-0.8B-q4f16_1-MLC";
 const SLOW = 20_000;
 
 type LibraryFile = { id: string; name: string; mimeType?: string; text: string };
@@ -605,4 +614,16 @@ describe("the startup read of the library, landing after a newer list", () => {
     expect(app.studio().draftDocumentIds).toEqual([]);
     expect(carryoverToasts(app)).toEqual([]);
   }, SLOW);
+});
+
+describe("the fake in-browser engine", () => {
+  it("says it switches thinking off as the real adapter does: only for a thinking model's id", () => {
+    const engine = { chat: { completions: { create: () => Promise.reject(new Error("not called")) } } };
+    for (const modelId of [PRESET, THINKING_PRESET]) {
+      const real = createRealWebLlmAdapter({ modelId, engine }).capabilities.switchesThinkingOff;
+      expect(createWebLlmAdapter({ modelId }).capabilities.switchesThinkingOff, modelId).toBe(real);
+    }
+    expect(createWebLlmAdapter({ modelId: THINKING_PRESET }).capabilities.switchesThinkingOff).toBe(true);
+    expect(createWebLlmAdapter({ modelId: PRESET }).capabilities.switchesThinkingOff).toBe(false);
+  });
 });

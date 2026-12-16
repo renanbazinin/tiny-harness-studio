@@ -8,6 +8,7 @@
  * return, captured inside a server render so their hooks run ("probes").
  */
 import { isValidElement, type ReactElement, type ReactNode } from "react";
+import type { Budget, TurnBudgetSnapshot } from "keyhole-harness";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ChatPane } from "../src/components/ChatPane";
@@ -17,7 +18,9 @@ import { SettingsModal } from "../src/components/settings/SettingsModal";
 import type { PushToast } from "../src/components/shell/Toasts";
 import { nerdFileActions } from "../src/components/nerdFileActions";
 import { Sidebar } from "../src/components/Sidebar";
+import { TokenBudgetMeter } from "../src/components/TokenBudgetMeter";
 import type { StudioState } from "../src/hooks/useStudioState";
+import { createFormatters } from "../src/i18n/format";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import { localeDirection, SUPPORTED_LOCALES, type Locale } from "../src/i18n/locales";
 import { createTranslator, type MessageKey, type TranslateVars } from "../src/i18n/translate";
@@ -513,5 +516,83 @@ describe("setup column wording", () => {
     expect(he("nerd.budget.cardFiles", { count: 3 })).toContain(chip);
     const markup = html(<Sidebar studio={chatWithMessages} onToast={noToast} />, "he");
     expect(markup).toContain(`<span class="badge badge-amber">${esc(chip)}</span>`);
+  });
+});
+
+describe("context meter", () => {
+  const budget: Budget = {
+    contextTokens: 4_096,
+    maxRequestBytes: 1_000_000,
+    inlineTokens: 1_200,
+    reservedTokens: 512,
+    mapChunkTokens: 1_000,
+    maxMapChunks: 8,
+    toolResultCharacters: 3_200,
+  };
+  // A tools request: its parts, the tool list as the adapter wrote it among them, add up to what was sent.
+  const snapshot: TurnBudgetSnapshot = {
+    turn: 2,
+    contextTokens: 4_096,
+    systemTokens: 610,
+    inlineDocsTokens: 0,
+    docCardsTokens: 240,
+    historyTokens: 120,
+    activeToolsTokens: 900,
+    standInsTokens: 0,
+    toolListTokens: 373,
+    totalSentTokens: 2_243,
+    freeTokens: 1_853,
+    rawDocumentsTokens: 9_000,
+    savingsPercent: 80,
+    tokenScale: 1.05,
+    outputTokens: 1_771,
+    thinkingBudgetTokens: 1_259,
+  };
+  const meter = (snapshots: TurnBudgetSnapshot[]): string =>
+    html(<TokenBudgetMeter snapshots={snapshots} plan={null} budget={budget} lastResult={null} bypassHarness={false} />);
+  const legend = (markup: string): number[] =>
+    [...markup.matchAll(/<span class="nerd-legend__value mono">([^<]*)<\/span>/g)].map((m) => Number((m[1] ?? "").replace(/,/g, "")));
+
+  it("shows the tool list the request sent, so the parts and the free room fill the window", () => {
+    const markup = meter([snapshot]);
+    expect(markup).toContain(`<span class="nerd-legend__label">${tr("en", "nerd.budget.seg.toolList")}</span>`);
+    expect(legend(markup)).toEqual([610, 373, 0, 240, 120, 900, 0, 1_853]);
+    expect(legend(markup).reduce((sum, tokens) => sum + tokens, 0)).toBe(4_096);
+  });
+
+  it("shows the room the latest request left the model to write, and its thinking share", () => {
+    expect(meter([snapshot])).toContain(tr("en", "nerd.budget.output", { output: "1,771", thinking: "1,259" }));
+    expect(meter([{ ...snapshot, thinkingBudgetTokens: 0 }])).toContain(tr("en", "nerd.budget.outputNoThinking", { output: "1,771" }));
+    // A snapshot from before these numbers: no tool list, no line.
+    const { toolListTokens: _list, outputTokens: _output, thinkingBudgetTokens: _thinking, ...older } = snapshot;
+    const markup = meter([{ ...older, totalSentTokens: 1_870, freeTokens: 2_226 }]);
+    expect(legend(markup)).toEqual([610, 0, 0, 240, 120, 900, 0, 2_226]);
+    expect(markup).not.toContain("Room for the reply");
+    for (const locale of SUPPORTED_LOCALES) {
+      const local = html(<TokenBudgetMeter snapshots={[snapshot]} plan={null} budget={budget} lastResult={null} bypassHarness={false} />, locale);
+      expect(local, locale).not.toMatch(RAW_KEY);
+    }
+  });
+
+  it("says no thinking only when the request asked for none, and only the room when no thinking share applies", () => {
+    // No share in the snapshot: the adapter cannot switch thinking off (an OpenAI-compatible endpoint,
+    // a WebLLM model that is not a thinking one), so the loop holds thinking to no share, and the model
+    // may still think.
+    const { thinkingBudgetTokens: _thinking, ...unheld } = snapshot;
+    for (const locale of SUPPORTED_LOCALES) {
+      const fmt = createFormatters(locale);
+      const output = fmt.number(1_771);
+      // The line under the window's parts (the other muted line says there are no files).
+      const line = (s: TurnBudgetSnapshot): string => {
+        const markup = html(<TokenBudgetMeter snapshots={[s]} plan={null} budget={budget} lastResult={null} bypassHarness={false} />, locale);
+        expect(markup, locale).not.toMatch(RAW_KEY);
+        const lines = [...markup.matchAll(/<p class="nerd-muted">([^<]*)<\/p>/g)].map((m) => m[1]);
+        return lines.filter((text) => text !== tr(locale, "nerd.budget.noPlan")).join(" | ");
+      };
+      expect(line(unheld), locale).toBe(tr(locale, "nerd.budget.outputOnly", { output }));
+      expect(line({ ...snapshot, thinkingBudgetTokens: 0 }), locale).toBe(tr(locale, "nerd.budget.outputNoThinking", { output }));
+      expect(line(snapshot), locale).toBe(tr(locale, "nerd.budget.output", { output, thinking: fmt.number(1_259) }));
+      expect(tr(locale, "nerd.budget.outputOnly", { output }), locale).not.toBe(tr(locale, "nerd.budget.outputNoThinking", { output }));
+    }
   });
 });

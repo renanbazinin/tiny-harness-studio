@@ -9,7 +9,7 @@ import { memo, useEffect, useId, useMemo, useRef, useState, type FocusEvent, typ
 import { estimateTokens } from "keyhole-harness";
 import { Auto, useI18n } from "../../i18n";
 import { useCopyFeedback } from "../../lib/clipboard";
-import { reasoningTextOf } from "../../state/activity";
+import { noticeMessageKey, reasoningTextOf } from "../../state/activity";
 import type { ActivityStep, MessageMetrics } from "../../state/types";
 import { Markdown } from "../markdown/Markdown";
 import { normalizeModelMarkdown } from "../markdown/normalize";
@@ -69,7 +69,7 @@ function useNoticeText(): (step: NoticeStep) => { text: string; translated: bool
   const { t } = useI18n();
   return (step) => {
     if (step.code) {
-      const key = `notices.${step.code}`;
+      const key = noticeMessageKey(step.code, step.params);
       if (t.has(key)) return { text: t(key, step.params), translated: true };
     }
     return { text: step.text, translated: false };

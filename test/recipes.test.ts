@@ -14,6 +14,7 @@ import {
   ingestDocument,
   levelOf,
   MemoryDocumentStore,
+  numberedSize,
   planDocuments,
   resolveBudget,
   searchDocument,
@@ -22,13 +23,16 @@ import {
   type ChatMessage,
   type CsvColumnProfile,
   type DocumentMeta,
+  type ModelCapabilities,
   type ModelRequest,
+  type Plugin,
   type StoredDocument,
   type ToolCall,
 } from "keyhole-harness";
 import { createJsSandboxTool } from "keyhole-harness/sandbox";
 import { scriptedModel } from "keyhole-harness/testing";
 import { web } from "keyhole-harness/web";
+import { createWebLlmAdapter } from "keyhole-harness/webllm";
 import { findingQuestion } from "../src/components/shell/fileReportAsk";
 import { webAccessPlugin } from "../src/lib/webAccess";
 import { buildSampleFiles } from "../src/samples";
@@ -46,6 +50,7 @@ import {
   MOST_TOKENS_PER_CHARACTER,
   pinnedCallsPlugin,
   placementIn,
+  pluginParts,
   RECIPE_IDS,
   RECIPES,
   recipeById,
@@ -64,6 +69,7 @@ import {
   totalsTokens,
   withoutFirstSearch,
   type RecipeLines,
+  type RecipePluginParts,
   type RecipeRequest,
   type RecipeResult,
   type RecipeRun,
@@ -80,11 +86,55 @@ const GIVEN_BUDGET = { inlineTokens: 5_000, contextTokens: 8_192, reservedTokens
 const BUDGET = resolveBudget(GIVEN_BUDGET, { contextTokens: 4_096 });
 /** The same settings with an 8K model. */
 const WIDE = resolveBudget(GIVEN_BUDGET, { contextTokens: 8_192 });
+/** A model with a 4K window and no tool list of its own: the harness counts the declarations as JSON. */
 const MODEL_CAPS = { contextTokens: 4_096, supportsTools: true };
-/** A WebLLM model: every preset has a 4K window, and the adapter scales the harness's estimates by 1.05. */
-const WEBLLM_CAPS = { contextTokens: 4_096, supportsTools: true, tokenScale: 1.05 };
+/**
+ * A WebLLM model, as its adapter describes it: every preset has a 4K window, the adapter scales the
+ * harness's estimates by 1.05 and writes a short tool list of its own, and with the answer request
+ * no list, only its note against tool calls (`toolListText`). The engine is never called.
+ */
+const WEBLLM_CAPS: ModelCapabilities & { contextTokens: number } = {
+  ...createWebLlmAdapter({ engine: { chat: { completions: { create: () => Promise.reject(new Error("not called")) } } } })
+    .capabilities,
+  contextTokens: 4_096,
+};
+/** An OpenAI-compatible endpoint with the same window and token scale: the declarations go as JSON with every request. */
+const ENDPOINT_CAPS = { contextTokens: 4_096, supportsTools: true, supportsStreaming: true, tokenScale: 1.05 };
 /** The answer's share a pinned question keeps free in a 4K window (src/state/recipes.ts `answerTokens`). */
 const ANSWER_SHARE = 512;
+/**
+ * The room's high estimates (src/state/recipes.ts): its margin, and the harness's texts it cannot
+ * read (not exported): the default system prompt and the note before the answer.
+ */
+const ROOM_MARGIN = 64;
+const DEFAULT_SYSTEM_ESTIMATE = 64;
+const ANSWER_NOTE_ESTIMATE = 48;
+
+/** What `recipeRun` learns of the model from its capabilities, as the state hook passes it. */
+function modelRequest(caps: ModelCapabilities): Pick<RecipeRequest, "tokenScale" | "toolListText"> {
+  return {
+    ...(caps.tokenScale !== undefined ? { tokenScale: caps.tokenScale } : {}),
+    ...(caps.toolListText ? { toolListText: caps.toolListText } : {}),
+  };
+}
+
+/**
+ * The tokens of a request's tool list as the adapter with `caps` writes it, before the token scale:
+ * what the harness counts for it (none without tools).
+ */
+function toolListTokens(caps: ModelCapabilities, request: ModelRequest | undefined): number {
+  const tools = request?.tools ?? [];
+  if (tools.length === 0) return 0;
+  const write = caps.toolListText;
+  return estimateTokens(write ? write(tools, request?.toolChoice ?? "auto") : JSON.stringify(tools));
+}
+
+/** Web access as the state hook makes it, keyless, with no URL approved. */
+function webPlugin(maxResultCharacters = 3_200): Plugin {
+  const plugin = webAccessPlugin("keyless", { tavily: "", exa: "" }, async () => false, maxResultCharacters);
+  if (!plugin) throw new Error("no web plugin");
+  return plugin;
+}
 
 let samples: Promise<StoredDocument[]> | null = null;
 function ingestSamples(): Promise<StoredDocument[]> {
@@ -527,12 +577,12 @@ describe("the pinned plugin inside askWithHarness", () => {
       maxTurns: 8,
       callsPerTurn: 8,
       ...(await prepared(pin("errors", OUTAGE), docs, store)),
-      request: { messages, extraTools, tokenScale: WEBLLM_CAPS.tokenScale, wholeReads: true, answerDeclaresTools: false },
+      request: { messages, extraTools, wholeReads: true, ...modelRequest(WEBLLM_CAPS) },
     });
     if (!run) throw new Error("no recipe run");
     // The search and the lines of all three top entries, the FATAL one first in the profile: the
-    // whole step fits the answer request (it does not fit next to the declarations, so the answer
-    // comes on turn 2).
+    // whole step fits the answer request (it does not fit next to the tool list the adapter writes
+    // for a tools request, so the answer comes on turn 2).
     expect(run.calls[0]?.name).toBe(TOOL_NAMES.search);
     expect(run.calls.slice(1).map((call) => [call.args.start_line, call.args.end_line])).toEqual([
       [2, 4],
@@ -934,8 +984,8 @@ describe("sized to the room the model's first request has left", () => {
     result: AskResult | null;
     request: ModelRequest | undefined;
     requests: number;
-    /** Whether the adapter sends the declarations with the answer request too. */
-    declares: boolean;
+    /** The model's capabilities: how its adapter writes the tool list. */
+    caps: ModelCapabilities;
   };
 
   /**
@@ -943,31 +993,36 @@ describe("sized to the room the model's first request has left", () => {
    * budget `askWithHarness` resolves, the lines and results the hook gets beforehand, the sandbox tool
    * on, and the request's own messages, tools and token scale passed to `recipeRun`. `generates`: the
    * model has `generateText`, as the WebLLM and OpenAI-compatible adapters do (whole-file reads are
-   * then declared). `web`: web access on, as the hook runs it on a pinned question.
+   * then declared). `web`: web access on, as the hook runs it on a pinned question, its rules and
+   * tools counted from the plugin (`pluginParts`). `caps`: a WebLLM model's when not given. `given`:
+   * the budget settings, the default ones when not given.
    */
   async function askPinned(
     docs: readonly StoredDocument[],
     pinned: RecipePin | undefined,
     text: string,
     options: {
-      caps?: { contextTokens: number; supportsTools: boolean; tokenScale?: number };
+      caps?: ModelCapabilities & { contextTokens: number };
       history?: ChatMessage[];
       request?: Partial<RecipeRequest>;
       generates?: boolean;
       web?: boolean;
+      given?: typeof GIVEN_BUDGET;
     } = {},
   ): Promise<Asked> {
     const caps = options.caps ?? WEBLLM_CAPS;
+    const given = options.given ?? GIVEN_BUDGET;
     const store = new MemoryDocumentStore();
     for (const doc of docs) await store.put(doc);
     const documents = docs.map((doc) => doc.meta);
-    const budget = resolveBudget(GIVEN_BUDGET, { contextTokens: caps.contextTokens });
+    const budget = resolveBudget(given, { contextTokens: caps.contextTokens });
     const scripted = scriptedModel([{ text: "From the lines above." }, { text: "From the lines above." }], {
       capabilities: caps,
       ...(options.generates ? { generateText: () => "NO" } : {}),
     });
     const extraTools = [createJsSandboxTool()];
     const messages: ChatMessage[] = [...(options.history ?? []), { role: "user", text }];
+    const web = options.web ? webPlugin(budget.toolResultCharacters) : null;
     const run = recipeRun({
       pin: pinned,
       documents,
@@ -979,21 +1034,20 @@ describe("sized to the room the model's first request has left", () => {
         messages,
         extraTools,
         wholeReads: typeof scripted.model.generateText === "function",
-        ...(caps.tokenScale !== undefined ? { tokenScale: caps.tokenScale } : {}),
-        answerDeclaresTools: false,
-        ...(options.web ? { webAccess: true } : {}),
+        ...modelRequest(caps),
+        ...(web
+          ? { plugins: await pluginParts([web], { model: scripted.model, contextTokens: budget.contextTokens, userText: text }) }
+          : {}),
         ...options.request,
       },
     });
-    const declares = options.request?.answerDeclaresTools === true;
-    if (!run) return { run, result: null, request: undefined, requests: 0, declares };
-    const web = options.web ? webAccessPlugin("keyless", { tavily: "", exa: "" }, async () => false, budget.toolResultCharacters) : null;
+    if (!run) return { run, result: null, request: undefined, requests: 0, caps };
     const result = await askWithHarness({
       store,
       model: scripted.model,
       documentIds: documents.map((meta) => meta.id),
       messages,
-      budget: GIVEN_BUDGET,
+      budget: given,
       extraTools,
       maxTurns: run.maxTurns,
       keepFullRounds: 2,
@@ -1001,7 +1055,7 @@ describe("sized to the room the model's first request has left", () => {
       limits: { callsPerTurn: 8 },
       plugins: [...(web ? [withoutFirstSearch(web)] : []), run.plugin],
     });
-    return { run, result, request: scripted.requests[0]?.request, requests: scripted.requests.length, declares };
+    return { run, result, request: scripted.requests[0]?.request, requests: scripted.requests.length, caps };
   }
 
   /** The first step as the model's only request holds it: every result whole, none masked. */
@@ -1018,12 +1072,11 @@ describe("sized to the room the model's first request has left", () => {
       expect(answer.result.dropped, label).toBeUndefined();
       expect(answer.result.error, label).toBeUndefined();
     }
-    // The answer keeps its share of the window, next to the declarations when the request sends them.
-    const sent = asked.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity;
-    const scale = asked.result?.tokenScale ?? 1;
-    const sendsTools = asked.request?.toolChoice !== "none" || asked.declares;
-    const declared = sendsTools ? Math.ceil(estimateTokens(JSON.stringify(asked.request?.tools ?? [])) * scale) : 0;
-    expect(sent + declared, label).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
+    // The answer keeps its share of the window. The harness counts all the request sends, the tool
+    // list too, as the adapter writes it for the request.
+    const snapshot = asked.result?.budgetSnapshots[0];
+    expect(snapshot?.toolListTokens, label).toBe(Math.ceil(toolListTokens(asked.caps, asked.request) * (snapshot?.tokenScale ?? 1)));
+    expect(snapshot?.totalSentTokens ?? Infinity, label).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
     return round.answers.map((answer) => answer.result as ReadResult);
   }
 
@@ -1094,7 +1147,43 @@ describe("sized to the room the model's first request has left", () => {
     expect(long.run).toBeNull();
   });
 
-  it("answers on turn 2 when the first step fits only a request without the declarations, which the WebLLM adapter leaves out", async () => {
+  it("leaves free the room the harness keeps for the answer, also when the reserve is set lower", async () => {
+    // In an 8K window the harness keeps 1,024 tokens free for the answer before every request,
+    // whatever the reserve. With the reserve at 512 the first step does not reach into them: the
+    // harness would cut its results before the model read them.
+    const docs = await ingestSamples();
+    const caps = { ...WEBLLM_CAPS, contextTokens: 8_192 };
+    const asked = linesPin(OUTAGE, 300, 378);
+    const text = "What happened in lines 300–378 of prod-outage.log?";
+    const turn = "The checkout service timed out again while the ledger kept retrying. ".repeat(4);
+    const history = Array.from({ length: 20 }, (_, index): ChatMessage => ({ role: index % 2 === 0 ? "user" : "assistant", text: turn }));
+    const messages: ChatMessage[] = [...history, { role: "user", text }];
+    const documents = docs.map((doc) => doc.meta);
+    const request = { messages, extraTools: [createJsSandboxTool()], wholeReads: false, ...modelRequest(caps) };
+    const roomWith = (reservedTokens: number): number =>
+      recipeRoom({ documents, budget: resolveBudget({ ...GIVEN_BUDGET, reservedTokens }, { contextTokens: 8_192 }), request, answer: true })
+        .tokens;
+    expect(roomWith(512)).toBe(roomWith(1_024));
+    const lowered = { ...GIVEN_BUDGET, reservedTokens: 512 };
+    const asking = await askPinned(docs, asked, text, { caps, history, given: lowered });
+    expect(asking.run?.calls.length).toBeGreaterThan(0);
+    expect(asking.requests).toBe(1);
+    expect(asking.result?.events.some((event) => event.type === "masking_applied")).toBe(false);
+    // Every result as the tool gives it: none cut to fit.
+    const store = await sampleStore();
+    const tools = createDocumentTools({
+      store,
+      documentIds: documents.map((meta) => meta.id),
+      budget: resolveBudget(lowered, { contextTokens: 8_192 }),
+    });
+    const round = asking.request?.messages.find((message) => message.role === "tools");
+    const answers = round?.role === "tools" ? round.answers : [];
+    expect(answers).toHaveLength(asking.run?.calls.length ?? -1);
+    for (const answer of answers) expect(answer.result).toEqual(await tools.execute(answer.call.name, answer.call.args));
+    expect(asking.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity).toBeLessThanOrEqual(8_192 - 1_024);
+  });
+
+  it("answers on turn 2 when the first step fits only the answer request, where the WebLLM adapter lists no tools, only its note against tool calls", async () => {
     const log = (await ingestSamples()).find((doc) => doc.meta.id === OUTAGE);
     if (!log) throw new Error("no sample log");
     const question = "Summarize the errors in prod-outage.log";
@@ -1102,23 +1191,45 @@ describe("sized to the room the model's first request has left", () => {
     expect(webllm.run?.maxTurns).toBe(2);
     const answered = expectUnmasked(webllm, "WebLLM");
     expect(JSON.stringify(answered)).toContain("lost quorum");
-    // The answer request declares no tools there.
+    // The answer request: the adapter lists no tools in it, only its note against tool calls, and the
+    // harness counts that note in place of the list.
     expect(webllm.request?.toolChoice).toBe("none");
+    const declared = webllm.request?.tools ?? [];
+    expect(declared.map((tool) => tool.name)).toContain(TOOL_NAMES.search);
+    const note = WEBLLM_CAPS.toolListText?.(declared, "none") ?? "";
+    expect(note).toContain("Do not call any tools");
+    for (const tool of declared) expect(note).not.toContain(tool.name);
+    const snapshot = webllm.result?.budgetSnapshots[0];
+    expect(snapshot?.toolListTokens).toBe(Math.ceil(estimateTokens(note) * WEBLLM_CAPS.tokenScale!));
+    expect(snapshot?.toolListTokens).toBeGreaterThan(0);
+    // The whole first step fits next to that note, and not next to the list of a tools request.
+    const room = (answer: boolean): number =>
+      recipeRoom({
+        documents: [log.meta],
+        budget: BUDGET,
+        request: { messages: [{ role: "user", text: question }], extraTools: [createJsSandboxTool()], wholeReads: false, ...modelRequest(WEBLLM_CAPS) },
+        answer,
+      }).tokens;
+    expect(webllm.run?.calls).toEqual(recipeFirstCalls(pin("errors", OUTAGE), [log.meta], planDocuments([log.meta], BUDGET)));
+    expect(snapshot?.activeToolsTokens ?? Infinity).toBeLessThanOrEqual(room(true));
+    expect(snapshot?.activeToolsTokens ?? 0).toBeGreaterThan(room(false));
 
     // An OpenAI-compatible endpoint gets the declarations with every request: they are counted, and
     // the model keeps its tool turn, with less room for the first step.
-    const openAi = { request: { answerDeclaresTools: true } };
+    const openAi = { caps: ENDPOINT_CAPS };
     const endpoint = await askPinned([log], pin("errors", OUTAGE), question, openAi);
     expect(endpoint.run?.maxTurns).toBe(3);
     expect(endpoint.run?.calls.length).toBeLessThan(webllm.run?.calls.length ?? 0);
-    const declared = estimateTokens(JSON.stringify(endpoint.request?.tools ?? []));
-    expect((endpoint.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity) + declared).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
+    expect(endpoint.result?.budgetSnapshots[0]?.toolListTokens).toBe(
+      Math.ceil(estimateTokens(JSON.stringify(endpoint.request?.tools ?? [])) * ENDPOINT_CAPS.tokenScale),
+    );
+    expect(endpoint.result?.budgetSnapshots[0]?.totalSentTokens ?? Infinity).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
     // A lines pin with all four samples does not fit next to them at all: no pin.
     const docs = await ingestSamples();
     expect((await askPinned(docs, linesPin(OUTAGE, 363, 378), "Lines 363–378?", openAi)).run).toBeNull();
 
     // An 8K window holds the whole first step next to the declarations: three turns, as the recipe says.
-    const wide = await askPinned([log], pin("errors", OUTAGE), question, { caps: { contextTokens: 8_192, supportsTools: true, tokenScale: 1.05 } });
+    const wide = await askPinned([log], pin("errors", OUTAGE), question, { caps: { ...WEBLLM_CAPS, contextTokens: 8_192 } });
     expect(wide.run?.maxTurns).toBe(3);
     expect(wide.run?.calls).toEqual(recipeFirstCalls(pin("errors", OUTAGE), [log.meta], planDocuments([log.meta], WIDE)));
   });
@@ -1142,8 +1253,7 @@ describe("sized to the room the model's first request has left", () => {
         messages: [{ role: "user", text: "Summarize the errors in prod-outage.log" }],
         extraTools: [createJsSandboxTool()],
         wholeReads: true,
-        tokenScale: WEBLLM_CAPS.tokenScale,
-        answerDeclaresTools: false,
+        ...modelRequest(WEBLLM_CAPS),
       },
       answer: true,
     });
@@ -1161,8 +1271,7 @@ describe("sized to the room the model's first request has left", () => {
         messages: [{ role: "user", text: "Summarize the errors in prod-outage.log" }],
         extraTools: [createJsSandboxTool()],
         wholeReads: true,
-        tokenScale: WEBLLM_CAPS.tokenScale,
-        answerDeclaresTools: false,
+        ...modelRequest(WEBLLM_CAPS),
       },
     });
     expect(blind?.calls.length).toBeLessThan(4);
@@ -1210,7 +1319,6 @@ describe("sized to the room the model's first request has left", () => {
     if (!log) throw new Error("no sample log");
     const asking = await askPinned([table, log], pin("totals", table.meta.id), "Totals of small.csv", {
       caps: MODEL_CAPS,
-      request: { answerDeclaresTools: true },
       generates: true,
     });
     expect(placementIn(planDocuments([table.meta, log.meta], BUDGET), table.meta.id)).toBe("inline");
@@ -1221,64 +1329,136 @@ describe("sized to the room the model's first request has left", () => {
   });
 
   it("counts the request beside the first step as the harness does, with the answer's share and a small margin to spare", async () => {
-    const docs = await ingestSamples();
-    const asked = linesPin(OUTAGE, 363, 378);
-    const text = "What happened in lines 363–378 of prod-outage.log?";
-    const room = recipeRoom({
-      documents: docs.map((doc) => doc.meta),
-      budget: BUDGET,
-      request: { messages: [{ role: "user", text }], extraTools: [createJsSandboxTool()], wholeReads: false, tokenScale: 1.05, answerDeclaresTools: false },
-      answer: true,
-    });
-    expect(room.scale).toBe(1.05);
-    const asking = await askPinned(docs, asked, text);
-    expectUnmasked(asking, "lines");
-    const snapshot = asking.result?.budgetSnapshots[0];
-    if (!snapshot) throw new Error("no snapshot");
-    // What the harness counts besides the first step, and the room: together the window less the
-    // answer's share, less only the margin and the notes the harness and the adapter add.
-    const beside = snapshot.totalSentTokens - snapshot.activeToolsTokens;
-    expect(beside + room.tokens).toBeLessThanOrEqual(4_096 - ANSWER_SHARE);
-    expect(beside + room.tokens).toBeGreaterThan(4_096 - ANSWER_SHARE - 300);
-    // The first step takes no more than the room.
-    expect(snapshot.activeToolsTokens).toBeLessThanOrEqual(room.tokens);
+    const samples = await ingestSamples();
+    const log = samples.find((doc) => doc.meta.id === OUTAGE);
+    const handbook = samples.find((doc) => doc.meta.id === HANDBOOK);
+    if (!log || !handbook) throw new Error("no sample log or handbook");
+    const lines = { asked: linesPin(OUTAGE, 363, 378), text: "What happened in lines 363–378 of prod-outage.log?", generates: false, answer: true };
+    // The answer request (two turns): the log alone (a card), and all four samples (the note inline,
+    // the rest as cards). A tools request (three turns), with the adapter's list of the tools in it:
+    // the handbook's outline, whole-file reads offered.
+    for (const { label, docs, asked, text, generates, answer } of [
+      { label: "the log alone", docs: [log], ...lines },
+      { label: "all four samples", docs: samples, ...lines },
+      {
+        label: "the handbook's outline, a tools request",
+        docs: [handbook],
+        asked: pin("outline", HANDBOOK),
+        text: "Give me an outline of arch-handbook.md",
+        generates: true,
+        answer: false,
+      },
+    ]) {
+      const documents = docs.map((doc) => doc.meta);
+      const plan = planDocuments(documents, BUDGET);
+      const room = recipeRoom({
+        documents,
+        budget: BUDGET,
+        plan,
+        request: { messages: [{ role: "user", text }], extraTools: [createJsSandboxTool()], wholeReads: generates, ...modelRequest(WEBLLM_CAPS) },
+        answer,
+      });
+      expect(room.scale, label).toBe(1.05);
+      const asking = await askPinned(docs, asked, text, { generates });
+      expect(asking.run?.maxTurns, label).toBe(answer ? 2 : 3);
+      expectUnmasked(asking, label);
+      const snapshot = asking.result?.budgetSnapshots[0];
+      const sent = asking.request;
+      if (!snapshot || !sent) throw new Error("no snapshot");
+      // What the harness counts besides the first step, and the room: together the window less the
+      // answer's share, less only the margin and what the Studio's high estimates add over the texts
+      // they stand for, each counted and rounded as the room counts it (src/state/recipes.ts). The
+      // rest of the request, the WebLLM adapter's list of the tools or its note against tool calls
+      // too, is counted as the harness counts it: nothing more.
+      const beside = snapshot.totalSentTokens - snapshot.activeToolsTokens;
+      const scaled = (tokens: number): number => Math.ceil(tokens * snapshot.tokenScale);
+      // The harness's default system prompt leads the system text: the room counts it as 64 tokens.
+      const [prompt = ""] = sent.system.split("\n\n");
+      const system = scaled(estimateTokens(sent.system.slice(prompt.length + 2)) + DEFAULT_SYSTEM_ESTIMATE) - snapshot.systemTokens;
+      // The history: the question in its part, the part in front of it that holds the files (4, and 4
+      // for the blank line between the inline files and the cards), and in the answer request the
+      // harness's note before the answer (the request's last message), which the room counts as 48.
+      const parts = (plan.inline.length > 0 ? 1 : 0) + (plan.searchable.length > 0 ? 1 : 0);
+      const history = scaled(estimateTokens(text) + 4 + 4 * parts + (answer ? ANSWER_NOTE_ESTIMATE : 0)) - snapshot.historyTokens;
+      // The inline files, by `numberedSize`: at or above the harness's count.
+      const inlineEstimate = plan.inline.reduce((sum, meta) => sum + estimateTokens(plan.cards[meta.id] ?? "") + numberedSize(meta).tokens + 4, 0);
+      const inline = (inlineEstimate > 0 ? scaled(inlineEstimate) : 0) - (snapshot.inlineDocsTokens ?? 0);
+      expect(4_096 - ANSWER_SHARE - beside - room.tokens, label).toBe(ROOM_MARGIN + system + history + inline);
+      // Each about what its estimate adds over the text, times the token scale: the rest is rounding.
+      const near = (excess: number, estimate: number, text: string): void => {
+        const over = (estimate - estimateTokens(text) - 4) * snapshot.tokenScale;
+        expect(excess, label).toBeGreaterThanOrEqual(over - 2);
+        expect(excess, label).toBeLessThanOrEqual(over + 2);
+      };
+      near(system, DEFAULT_SYSTEM_ESTIMATE, prompt);
+      const lastSent = sent.messages.at(-1);
+      if (answer) {
+        const answerNote = lastSent?.role === "user" ? lastSent.parts.map((part) => part.text).join("") : "";
+        expect(answerNote, label).toMatch(/^Stop calling tools\./);
+        near(history, ANSWER_NOTE_ESTIMATE, answerNote);
+      } else {
+        // No note before a tools request, which ends with the first step: its history is exact.
+        expect(lastSent?.role, label).toBe("tools");
+        expect(history, label).toBe(0);
+      }
+      expect(inline, label).toBeGreaterThanOrEqual(0);
+      if (plan.inline.length === 0) expect(inline, label).toBe(0);
+      // The first step takes no more than the room.
+      expect(snapshot.activeToolsTokens, label).toBeLessThanOrEqual(room.tokens);
+    }
   });
 
-  it("leaves room for what web access adds: its rules, and its declarations where the request sends them", async () => {
+  it("leaves room for what web access adds, as the harness counts it: its rules, and its tools as the adapter lists them", async () => {
     const store = await sampleStore();
-    const sizes = async (web: boolean): Promise<{ system: number; tools: number }> => {
-      // No generateText: the plugin makes no search of its own, so the request shows the rest.
-      const scripted = scriptedModel([{ text: "Done." }], { capabilities: MODEL_CAPS });
-      const plugins = web ? [webAccessPlugin("keyless", { tavily: "", exa: "" }, async () => false, 3_200)].flatMap((plugin) => plugin ?? []) : [];
-      await askWithHarness({
-        store,
-        model: scripted.model,
-        documentIds: [OUTAGE],
-        messages: [{ role: "user", text: "What happened in prod-outage.log?" }],
-        budget: GIVEN_BUDGET,
-        plugins: [...plugins, pinnedCallsPlugin([])],
-      });
-      const request = scripted.requests[0]?.request;
-      return { system: estimateTokens(request?.system ?? ""), tools: estimateTokens(JSON.stringify(request?.tools ?? [])) };
-    };
-    const off = await sizes(false);
-    const on = await sizes(true);
-    const rules = on.system - off.system;
-    const declarations = on.tools - off.tools;
-    expect(rules).toBeGreaterThan(40);
-    expect(declarations).toBeGreaterThan(100);
     const documents = [await metaOf(OUTAGE)];
-    const messages: ChatMessage[] = [{ role: "user", text: "What happened?" }];
-    const room = (answer: boolean, webAccess: boolean, answerDeclaresTools: boolean) =>
-      recipeRoom({ documents, budget: WIDE, request: { messages, webAccess, answerDeclaresTools }, answer }).tokens;
-    // The rules go with every request; the declarations with every one that sends the tools.
-    expect(room(false, false, true) - room(false, true, true)).toBeGreaterThanOrEqual(rules + declarations);
-    expect(room(true, false, true) - room(true, true, true)).toBeGreaterThanOrEqual(rules + declarations);
-    const answerOnly = room(true, false, false) - room(true, true, false);
-    expect(answerOnly).toBeGreaterThanOrEqual(rules);
-    expect(answerOnly).toBeLessThan(rules + declarations);
-    // High estimates, but not by much: a search of its own is not counted (see withoutFirstSearch).
-    expect(room(false, false, true) - room(false, true, true)).toBeLessThan(rules + declarations + 100);
+    const text = "What happened in prod-outage.log?";
+    const messages: ChatMessage[] = [{ role: "user", text }];
+    for (const [name, caps] of [
+      ["endpoint", ENDPOINT_CAPS],
+      ["WebLLM", WEBLLM_CAPS],
+    ] as const) {
+      const budget = resolveBudget(GIVEN_BUDGET, { contextTokens: caps.contextTokens });
+      // What the harness counts as sent, in a tools request (two turns) or the answer (one). No
+      // generateText: the plugin makes no search of its own, so the request shows the rest.
+      const sent = async (web: boolean, answer: boolean): Promise<number> => {
+        const scripted = scriptedModel([{ text: "Done." }], { capabilities: caps });
+        const result = await askWithHarness({
+          store,
+          model: scripted.model,
+          documentIds: [OUTAGE],
+          messages,
+          budget: GIVEN_BUDGET,
+          maxTurns: answer ? 1 : 2,
+          plugins: [...(web ? [webPlugin()] : []), pinnedCallsPlugin([])],
+        });
+        expect(scripted.requests[0]?.request.toolChoice).toBe(answer ? "none" : "auto");
+        return result.budgetSnapshots[0]?.totalSentTokens ?? Number.NaN;
+      };
+      const parts = await pluginParts([webPlugin()], {
+        model: scriptedModel([], { capabilities: caps }).model,
+        contextTokens: budget.contextTokens,
+        userText: text,
+      });
+      expect(parts.declarations.map((tool) => tool.name)).toEqual(["web_search", "web_fetch"]);
+      expect(parts.system.join("\n\n")).toContain("Results marked untrusted");
+      const room = (answer: boolean, plugins?: RecipePluginParts): number =>
+        recipeRoom({
+          documents,
+          budget,
+          request: { messages, wholeReads: false, ...modelRequest(caps), ...(plugins ? { plugins } : {}) },
+          answer,
+        }).tokens;
+      for (const answer of [false, true]) {
+        const where = `${name}, ${answer ? "the answer" : "a tools request"}`;
+        const adds = (await sent(true, answer)) - (await sent(false, answer));
+        // The rules go with every request, the tools with every request whose tool list holds them.
+        expect(adds, where).toBeGreaterThan(name === "WebLLM" && answer ? 40 : 140);
+        // Counted as the harness counts it, but for the rounding of each part.
+        const counted = room(answer) - room(answer, parts);
+        expect(counted, where).toBeGreaterThanOrEqual(adds - 1);
+        expect(counted, where).toBeLessThanOrEqual(adds + 2);
+      }
+    }
   });
 
   it("keeps every pin of the outage log in a 4K WebLLM chat with web access on, unmasked, the rules counted", async () => {
@@ -1328,9 +1508,8 @@ describe("files with long lines and large tables", () => {
   ) {
     const store = new MemoryDocumentStore();
     await store.put(doc);
-    const caps: { contextTokens: number; supportsTools: boolean; tokenScale?: number } =
+    const caps: ModelCapabilities & { contextTokens: number } =
       contextTokens === 4_096 && !options.openai ? WEBLLM_CAPS : { contextTokens, supportsTools: true };
-    const declares = caps.tokenScale === undefined;
     const budget = resolveBudget(given, { contextTokens });
     const messages: ChatMessage[] = [...(options.history ?? []), { role: "user", text: `About ${doc.meta.name}` }];
     const run = recipeRun({
@@ -1340,12 +1519,7 @@ describe("files with long lines and large tables", () => {
       maxTurns: 8,
       callsPerTurn: 8,
       ...(await prepared(pinned, [doc.meta], store, budget)),
-      request: {
-        messages,
-        extraTools: [],
-        ...(caps.tokenScale !== undefined ? { tokenScale: caps.tokenScale } : {}),
-        answerDeclaresTools: declares,
-      },
+      request: { messages, extraTools: [], ...modelRequest(caps) },
     });
     if (!run) return { run, masked: false, results: [] as ReadResult[], used: 0 };
     const scripted = scriptedModel([{ text: "Done." }], { capabilities: caps });
@@ -1358,17 +1532,13 @@ describe("files with long lines and large tables", () => {
       maxTurns: run.maxTurns,
       plugins: [run.plugin],
     });
-    const request = scripted.requests[0]?.request;
-    const round = request?.messages.find((message) => message.role === "tools");
-    const scale = result.tokenScale ?? 1;
-    const sendsTools = request?.toolChoice !== "none" || declares;
-    const declared = sendsTools ? Math.ceil(estimateTokens(JSON.stringify(request?.tools ?? [])) * scale) : 0;
+    const round = scripted.requests[0]?.request.messages.find((message) => message.role === "tools");
     return {
       run,
       masked: result.events.some((event) => event.type === "masking_applied"),
       results: round?.role === "tools" ? round.answers.map((answer) => answer.result as ReadResult) : [],
-      /** What the model's first request takes of the window: the sent tokens and the declarations. */
-      used: (result.budgetSnapshots[0]?.totalSentTokens ?? Infinity) + declared,
+      /** What the model's first request takes of the window: all the harness counts as sent, the tool list too. */
+      used: result.budgetSnapshots[0]?.totalSentTokens ?? Infinity,
     };
   }
 
@@ -1531,7 +1701,7 @@ describe("files with long lines and large tables", () => {
             callsPerTurn: 8,
             lines: [],
             results: [],
-            request: { messages, extraTools: [], answerDeclaresTools: true },
+            request: { messages, extraTools: [] },
           });
           if (!run) continue;
           made++;
@@ -1545,10 +1715,9 @@ describe("files with long lines and large tables", () => {
             maxTurns: run.maxTurns,
             plugins: [run.plugin],
           });
-          const request = scripted.requests[0]?.request;
-          const declared = estimateTokens(JSON.stringify(request?.tools ?? []));
           expect(result.events.some((event) => event.type === "masking_applied"), where).toBe(false);
-          expect((result.budgetSnapshots[0]?.totalSentTokens ?? Infinity) + declared, where).toBeLessThanOrEqual(contextTokens - (contextTokens === 4_096 ? 512 : 1_024));
+          // All the harness counts as sent, the declarations too.
+          expect(result.budgetSnapshots[0]?.totalSentTokens ?? Infinity, where).toBeLessThanOrEqual(contextTokens - (contextTokens === 4_096 ? 512 : 1_024));
         }
       }
     }
@@ -1572,7 +1741,7 @@ describe("files with long lines and large tables", () => {
         maxTurns: 8,
         callsPerTurn: 8,
         ...given,
-        request: { messages: [{ role: "user", text: "word ".repeat(words) }], extraTools: [], tokenScale: 1.05, answerDeclaresTools: false },
+        request: { messages: [{ role: "user", text: "word ".repeat(words) }], extraTools: [], ...modelRequest(WEBLLM_CAPS) },
       });
       const read = run?.calls[0];
       sizes.push(read ? Number(read.args.end_line) - Number(read.args.start_line) + 1 : 0);
@@ -1634,7 +1803,7 @@ describe("files with long lines and large tables", () => {
       callsPerTurn: 8,
       lines: [],
       results: [],
-      request: { messages: [{ role: "user", text: "Totals" }], extraTools: [], answerDeclaresTools: true },
+      request: { messages: [{ role: "user", text: "Totals" }], extraTools: [] },
     });
     expect(run?.calls).toHaveLength(1);
     expect(run?.calls[0]?.name).toBe(TOOL_NAMES.aggregate);
@@ -1691,6 +1860,47 @@ describe("withoutFirstSearch (web access on a pinned question)", () => {
     // Its rules and its tools stay, for a tool turn of the model's own.
     expect(wrapped.request?.system).toContain("Results marked untrusted");
     expect((wrapped.request?.tools ?? []).map((tool) => tool.name)).toEqual(expect.arrayContaining(["web_search", "web_fetch"]));
+  });
+
+  it("shows the plugin the adapter's own capabilities; pluginParts starts it so, with no model call and no search", async () => {
+    let seen: ModelCapabilities | undefined;
+    const spy: Plugin = {
+      name: "spy",
+      start(question) {
+        seen = question.model.capabilities;
+        return {};
+      },
+    };
+    const asked: string[] = [];
+    const { model } = scriptedModel([], {
+      capabilities: WEBLLM_CAPS,
+      generateText: (request) => {
+        asked.push(request.prompt);
+        return "SEARCH: database quorum loss";
+      },
+    });
+    const question = { model, contextTokens: 4_096, userText: "What happened in prod-outage.log?" };
+    await withoutFirstSearch(spy).start({ ...question, emit: () => undefined, addUsage: () => undefined });
+    // The same object: the tool list the harness counts is the adapter's.
+    expect(seen).toBe(model.capabilities);
+
+    const searches: string[] = [];
+    const plugin = web({
+      searchProvider: {
+        async search(query) {
+          searches.push(query);
+          return [];
+        },
+      },
+      fetchImpl: (async () => new Response("")) as typeof fetch,
+      maxResultCharacters: 3_200,
+    });
+    const parts = await pluginParts([plugin, spy], question);
+    expect(asked).toEqual([]);
+    expect(searches).toEqual([]);
+    expect(parts.declarations.map((tool) => tool.name)).toEqual(["web_search", "web_fetch"]);
+    expect(parts.system).toHaveLength(2);
+    expect(parts.blocks).toEqual([]);
   });
 });
 

@@ -427,6 +427,36 @@ describe("activity-only compaction", () => {
     expect(msg?.metrics).toEqual({ modelLabel: "Qwen 3.5 2B", backend: "webgpu", startedAt: 10, endedAt: 60 });
   });
 
+  it("keeps the code and params of the harness's stop notices, so a saved reply reads the same", () => {
+    const stops: ActivityStep[] = [
+      { kind: "thinking", id: "t1", turn: 1, text: "Let me look.", startedAt: 10, lastDeltaAt: 20, endedAt: 20 },
+      {
+        kind: "notice",
+        id: "note-2",
+        turn: 1,
+        tone: "warn",
+        text: "Thinking ran out of room, so the model answered without it.",
+        at: 21,
+        code: "thinking-stopped",
+        params: { reason: "budget", answerStep: 1 },
+      },
+      {
+        kind: "notice",
+        id: "note-3",
+        turn: 1,
+        tone: "warn",
+        text: "The answer started repeating itself, so it was cut there.",
+        at: 30,
+        code: "answer-loop-stopped",
+      },
+    ];
+    const conv = chat("stops", 100, { messages: [user("u", "why?"), reply("a", "Because.", { activity: stops })] });
+    const storage = new MemoryStorage();
+    const store = createConversationStore({ storage });
+    expect(store.save(conv).ok).toBe(true);
+    expect(createConversationStore({ storage }).load("stops")?.messages[1]?.activity).toEqual(stops);
+  });
+
   it("keeps an estimated decode speed's flag through compaction and loading", () => {
     const metrics = { modelLabel: "Qwen 3.5 2B", backend: "openai" as const, startedAt: 10, endedAt: 60 };
     const conv = chat("s", 100, {

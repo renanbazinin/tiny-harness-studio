@@ -19,7 +19,8 @@
  */
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WebLlmLoadError } from "../src/adapters";
+import { createWebLlmAdapter, WebLlmLoadError } from "../src/adapters";
+import { createWebLlmAdapter as createRealWebLlmAdapter } from "keyhole-harness/webllm";
 import type { DemoAdapterFactory, DemoAdapterOptions } from "../src/adapters/demo-loader";
 import {
   LOAD_GUARD_BEAT_MS,
@@ -80,13 +81,17 @@ const lab = vi.hoisted(() => {
     demoLoad: null as null | (() => Promise<unknown>),
   };
 
-  function createFakeAdapter(options: { modelId?: string; initProgressCallback?: (report: unknown) => void }) {
+  /** `switchesThinkingOff`: as the real adapter says it, for the model's id. */
+  function createFakeAdapter(
+    options: { modelId?: string; initProgressCallback?: (report: unknown) => void },
+    switchesThinkingOff: boolean,
+  ) {
     const modelId = options.modelId ?? "fake-model";
     let loaded = false;
     return {
       id: modelId,
       name: modelId,
-      capabilities: { contextTokens: 4096, supportsTools: true, supportsStreaming: true },
+      capabilities: { contextTokens: 4096, supportsTools: true, supportsStreaming: true, switchesThinkingOff },
       async load(signal?: AbortSignal): Promise<void> {
         state.log.push(`load:${modelId}`);
         if (state.loadGate) await waitOrAbort(state.loadGate.promise, signal);
@@ -143,7 +148,9 @@ vi.mock("../src/adapters", async (importOriginal) => {
         lab.state.demoLoad ? (lab.state.demoLoad() as Promise<DemoAdapterFactory>) : demo.loadDemoAdapterFactory(),
       ),
     checkWebGpuSupport: () => (lab.state.support ? lab.state.support() : Promise.resolve({ supported: true, hasShaderF16: true })),
-    createWebLlmAdapter: (options: { modelId?: string } = {}) => lab.createFakeAdapter(options),
+    // As the real adapter, it switches thinking off only for a thinking model's id.
+    createWebLlmAdapter: (options: { modelId?: string } = {}) =>
+      lab.createFakeAdapter(options, actual.isThinkingModelId(options.modelId ?? "fake-model")),
     probeModelCache: async (ids: readonly string[]) => {
       const out: Record<string, unknown> = {};
       for (const id of ids) out[id] = lab.state.probe[id] ?? { cached: false };
@@ -160,6 +167,8 @@ vi.mock("../src/adapters", async (importOriginal) => {
 
 const PRESET = "gemma3-1b-it-q4f16_1-MLC";
 const OTHER = "Qwen3.5-0.8B-q4f16_1-MLC";
+/** A thinking model (Qwen 3.5). */
+const THINKING_PRESET = OTHER;
 const OTHER_F32 = "Qwen3.5-0.8B-q4f32_1-MLC";
 const GEMMA2 = "gemma-2-2b-it-q4f16_1-MLC";
 const GEMMA2_F32 = "gemma-2-2b-it-q4f32_1-MLC";
@@ -1194,4 +1203,16 @@ describe("the demo's code, loaded on demand", () => {
     expect(app.studio().messages.at(-1)).toMatchObject({ role: "assistant", errorCode: "unreachable", error: failure });
     expect(isAppUpdated()).toBe(false);
   }, SLOW);
+});
+
+describe("the fake in-browser engine", () => {
+  it("says it switches thinking off as the real adapter does: only for a thinking model's id", () => {
+    const engine = { chat: { completions: { create: () => Promise.reject(new Error("not called")) } } };
+    for (const modelId of [PRESET, THINKING_PRESET]) {
+      const real = createRealWebLlmAdapter({ modelId, engine }).capabilities.switchesThinkingOff;
+      expect(createWebLlmAdapter({ modelId }).capabilities.switchesThinkingOff, modelId).toBe(real);
+    }
+    expect(createWebLlmAdapter({ modelId: THINKING_PRESET }).capabilities.switchesThinkingOff).toBe(true);
+    expect(createWebLlmAdapter({ modelId: PRESET }).capabilities.switchesThinkingOff).toBe(false);
+  });
 });

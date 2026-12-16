@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { EventTrace } from "../src/components/EventTrace";
-import { describeTraceEvent, isTraceEvent } from "../src/components/eventTraceLogic";
+import { classifyFilter, describeTraceEvent, isTraceEvent } from "../src/components/eventTraceLogic";
 import type { AskResult, HarnessEvent, ToolStepRecord, TurnBudgetSnapshot } from "keyhole-harness";
 import { createFormatters } from "../src/i18n/format";
 import { I18nProvider } from "../src/i18n/I18nProvider";
@@ -427,5 +427,46 @@ describe("translated chrome", () => {
   it("shows a clock time for valid timestamps only", () => {
     expect(describeTraceEvent(completeEvent()).time).toMatch(/^\d{2}:\d{2}:\d{2}$/);
     expect(describeTraceEvent({ type: "turn_start", timestamp: Number.NaN, turn: 1, maxTurns: 1, phase: "final" }).time).toBe("");
+  });
+});
+
+describe("the harness's stops", () => {
+  const stopped: HarnessEvent = {
+    type: "thinking_stopped",
+    timestamp: MOCK_NOW,
+    turn: 2,
+    reason: "budget",
+    thinkingTokens: 1_204,
+    budgetTokens: 1_180,
+    answerStep: true,
+  };
+  const cut: HarnessEvent = { type: "answer_stopped", timestamp: MOCK_NOW, turn: 3, reason: "loop", keptCharacters: 1_520 };
+
+  it("badges them, files them under resilience and sums them up", () => {
+    expect(describeTraceEvent(stopped)).toMatchObject({
+      cls: "badge-amber",
+      label: "THINKING STOP",
+      summary: "Stopped thinking on turn 2 (reason=budget) · thinking tokens: 1,204 · budget: 1,180 · Sent again without thinking",
+    });
+    expect(describeTraceEvent({ ...stopped, answerStep: false }).summary).toBe(
+      "Stopped thinking on turn 2 (reason=budget) · thinking tokens: 1,204 · budget: 1,180",
+    );
+    expect(describeTraceEvent(cut)).toMatchObject({
+      cls: "badge-amber",
+      label: "ANSWER CUT",
+      summary: "Cut a repeating answer on turn 3 (reason=loop) · characters kept: 1,520",
+    });
+    expect(classifyFilter(stopped)).toBe("resilience");
+    expect(classifyFilter(cut)).toBe("resilience");
+    for (const locale of ["ru", "he", "ar"] as const) {
+      const i18n = { t: createTranslator(locale), fmt: createFormatters(locale) };
+      expect(describeTraceEvent(stopped, i18n).summary, locale).toContain(i18n.t("nerd.trace.sum.answerStep"));
+      expect(describeTraceEvent(cut, i18n).summary, locale).toContain(i18n.fmt.number(1_520));
+    }
+    // Malformed: no summary, no crash.
+    expect(describeTraceEvent({ type: "thinking_stopped", timestamp: 1 } as unknown as HarnessEvent)).toMatchObject({
+      label: "THINKING STOP",
+      summary: "",
+    });
   });
 });

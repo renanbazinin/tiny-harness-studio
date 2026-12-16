@@ -6,7 +6,7 @@ import type { ActivityStep, MessageMetrics, NoticeCode } from "./types";
  * Pure reducers that turn the harness event stream into an ordered "activity" timeline for one
  * assistant message: reasoning segments (split per harness turn), tool calls interleaved between
  * them, narration (text the model wrote before a tool call) and short notices (nudge retries,
- * history masking, overflow recovery).
+ * history masking, overflow recovery, thinking or an answer the harness stopped).
  *
  * Every reducer returns the SAME array reference when nothing changed, so React state updates can
  * be skipped cheaply while tokens stream. Steps already in an array are never mutated.
@@ -154,6 +154,59 @@ const NUDGE_CODE: Record<NudgeReason, NoticeCode> = {
   no_text: "nudge-no-text",
 };
 
+type ThinkingStopReason = Extract<HarnessEvent, { type: "thinking_stopped" }>["reason"];
+
+/** English fallbacks of a "thinking-stopped" notice, by reason, then by whether the model answered without thinking. */
+const THINKING_STOP_TEXT: Record<ThinkingStopReason, { answered: string; stopped: string }> = {
+  budget: {
+    answered: "Thinking ran out of room, so the model answered without it.",
+    stopped: "Thinking ran out of room, so it was stopped.",
+  },
+  loop: {
+    answered: "Thinking started repeating itself, so the model answered without it.",
+    stopped: "Thinking started repeating itself, so it was stopped.",
+  },
+};
+
+function isThinkingStopReason(value: unknown): value is ThinkingStopReason {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(THINKING_STOP_TEXT, value);
+}
+
+/**
+ * The message key of a notice: `notices.<code>`. A "thinking-stopped" notice has a message for each
+ * case of its params (see NoticeCode): `notices.thinking-stopped.<reason>.answered` when the model
+ * answered without thinking (`answerStep` 1), else `….stopped`; the code's own key when the reason
+ * is missing or unknown. Params are what the notice stored, so a saved chat reads the same.
+ */
+export function noticeMessageKey(code: NoticeCode, params?: Readonly<Record<string, string | number>>): string {
+  const reason = params?.reason;
+  if (code === "thinking-stopped" && isThinkingStopReason(reason)) {
+    return `notices.thinking-stopped.${reason}.${params?.answerStep === 1 ? "answered" : "stopped"}`;
+  }
+  return `notices.${code}`;
+}
+
+/**
+ * Reasoning arrived in `turn` after a "thinking-stopped" notice that said the model answered without
+ * thinking: the answer step thought all the same (its adapter asked for no thinking, and the model
+ * thought regardless). The notice then says only that thinking was stopped. Only notices may stand
+ * after it; same array when there is no such notice. A notice without the answer step (`answerStep`
+ * 0: the adapter cannot switch thinking off, or the stopped request already asked for none, and the
+ * harness nudges instead) already says that, so the reasoning of the request after it changes nothing.
+ */
+export function applyAnswerStepThinking(steps: ActivityStep[], turn: number): ActivityStep[] {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i];
+    if (step?.kind !== "notice" || step.turn !== turn) return steps;
+    if (step.code !== "thinking-stopped") continue;
+    const reason = step.params?.reason;
+    if (step.params?.answerStep !== 1 || !isThinkingStopReason(reason)) return steps;
+    const stopped: NoticeStep = { ...step, text: THINKING_STOP_TEXT[reason].stopped, params: { ...step.params, answerStep: 0 } };
+    return [...steps.slice(0, i), stopped, ...steps.slice(i + 1)];
+  }
+  return steps;
+}
+
 /** Fold one harness event (non-delta) into the timeline. */
 export function applyHarnessEvent(steps: ActivityStep[], ev: HarnessEvent): ActivityStep[] {
   switch (ev.type) {
@@ -244,6 +297,31 @@ export function applyHarnessEvent(steps: ActivityStep[], ev: HarnessEvent): Acti
         at: ev.timestamp,
         code: "overflow-recovery",
         params: { strategy: ev.strategy },
+      });
+
+    case "thinking_stopped": {
+      // Out of room or in a loop. With the answer step (an adapter that switches thinking off), the
+      // same request goes again without thinking; without it, the reply is empty.
+      const answered = ev.answerStep === true;
+      return pushNotice(steps, {
+        turn: ev.turn,
+        tone: "warn",
+        text: isThinkingStopReason(ev.reason)
+          ? THINKING_STOP_TEXT[ev.reason][answered ? "answered" : "stopped"]
+          : "Thinking was stopped.",
+        at: ev.timestamp,
+        code: "thinking-stopped",
+        params: { ...(typeof ev.reason === "string" ? { reason: ev.reason } : {}), answerStep: answered ? 1 : 0 },
+      });
+    }
+
+    case "answer_stopped":
+      return pushNotice(steps, {
+        turn: ev.turn,
+        tone: "warn",
+        text: "The answer started repeating itself, so it was cut there.",
+        at: ev.timestamp,
+        code: "answer-loop-stopped",
       });
 
     default:

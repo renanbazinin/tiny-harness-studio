@@ -206,10 +206,22 @@ export type NoticeCode =
   | "overflow-recovery"
   /** A transient error made the request be sent again. params: { attempt } */
   | "request-retry"
-  /** The reply kept repeating itself and was stopped. */
+  /** The reply kept repeating itself and was stopped (a raw run: the Studio stops it, see run.ts). */
   | "repetition-stopped"
   /** Older messages did not fit the context window. params: { pairs } */
-  | "history-trimmed";
+  | "history-trimmed"
+  /**
+   * The harness stopped the model's thinking (its `thinking_stopped` event). params: { reason:
+   * "budget" | "loop", answerStep: 1 | 0 }. answerStep 1: the same request went again without
+   * thinking, so the model answered without it; set to 0 when that request thought all the same
+   * (`applyAnswerStepThinking`). 0 also when there was no answer step (an adapter that cannot switch
+   * thinking off, or a request that already asked for no thinking: the reply is empty, and the
+   * harness nudges). A number, as params hold only strings and numbers. The message is picked by both
+   * (`noticeMessageKey` in src/state/activity.ts).
+   */
+  | "thinking-stopped"
+  /** The answer started repeating itself, and the harness cut it there (its `answer_stopped` event). */
+  | "answer-loop-stopped";
 
 export type CodedError<C extends string> = {
   code: C;

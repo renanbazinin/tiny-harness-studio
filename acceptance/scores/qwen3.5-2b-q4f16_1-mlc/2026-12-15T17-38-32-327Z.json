@@ -1,0 +1,594 @@
+{
+  "model": "Qwen3.5-2B-q4f16_1-MLC (WebGPU)",
+  "modelId": "Qwen3.5-2B-q4f16_1-MLC",
+  "backend": "webgpu",
+  "harness": "github:renanbazinin/keyhole-harness#a6b1b915526060cc7975ca31a2a01951a5cdf1cc",
+  "think": "on",
+  "date": "2026-12-15T17:38:32.327Z",
+  "contextTokens": 4096,
+  "configuredContextTokens": 8192,
+  "scenarios": [
+    {
+      "id": "capital",
+      "pass": false,
+      "notes": [
+        "fail: cut at the token limit (finish \"length\")",
+        "fail: reads like leaked reasoning",
+        "fail: copies prompt text: \"then write a direct helpful final answer\""
+      ],
+      "answer": ", then write a direct, helpful final answer.\"\n\nStep-by-step thought process:\n1. Identify the question: Capital of Australia.\n2. Determine facts: Canberra.\n3. Check constraints: One short sentence.\n4. Draft answer: Canberra.\n5. Final check: Does it meet the one-sentence requirement? Yes.\n\nFinal Output Construction: \"The capital of Australia is Canberra.\" or just \"Canberra\". Let's make it a complete sentence as per \"Answer in one short sentence\".\n\nWait, looking at the instructions again: \"Briefly think step by step (1-4 short sentences) before closing , then write a direct, helpful final answer.\"\n\nSo I need to output my internal thoughts first, then the answer.\n\nThought 1: The user wants the capital of Australia.\nThought 2: This is a well-known fact, no file retrieval needed.\nThought 3: Constraint is one short sentence in English.\nThought 4: Provide the direct answer.\n\nWait, looking at the instruction \"Optional tools... Use only if computation...\". No computation needed here. Just a direct chat.\n\nPlan:\n1. State thoughts briefly.\n2. Write answer.\n\nWait, instructions say: \"Briefly think step by step (1-4 short sentences) before closing , then write a direct, helpful final answer.\"\n\nSo I should provide my thinking steps in the response? Or just in a separate section?\n\"think step by step... before closing \" and then write the answer.\nWait, no. The prompt *is* the instruction. I am the AI. I need to generate a response that follows these rules.\nThe instruction \"Briefly think step by…",
+      "finish": "length",
+      "metrics": {
+        "ttftMs": 19025,
+        "firstAnswerMs": 75147,
+        "generationMs": 113145,
+        "thinkingMs": 80814,
+        "inputTokens": 648,
+        "outputTokens": 3072,
+        "thoughtTokens": 3002,
+        "decodeTps": 34.4,
+        "prefillTps": 33.2,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 246
+      },
+      "provenance": []
+    },
+    {
+      "id": "pens",
+      "pass": true,
+      "notes": [],
+      "answer": "To find out how much 12 pens cost:\n\n1. You pay $2 for 3 pens, so each pen costs $2 ÷ 3 = $0.67 (approximately)\n2. For 12 pens: 12 ÷ 3 = 4 packs\n3. 4 packs × $2 = **$8**\n\nTherefore, 12 pens cost **$8**.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 569,
+        "firstAnswerMs": 3521,
+        "generationMs": 5688,
+        "thinkingMs": 2905,
+        "inputTokens": 320,
+        "outputTokens": 210,
+        "thoughtTokens": 142,
+        "decodeTps": 42.6,
+        "prefillTps": 596.5,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 223
+      },
+      "provenance": [
+        {
+          "label": "total in dollars",
+          "value": 8,
+          "inAnswer": true,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bullets",
+      "pass": false,
+      "notes": [
+        "fail: 0 bullets, not 3",
+        "fail: no bullet for red, green, blue"
+      ],
+      "answer": "Red, Green, and Blue.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 556,
+        "firstAnswerMs": 74637,
+        "generationMs": 74795,
+        "thinkingMs": 60046,
+        "inputTokens": 1041,
+        "outputTokens": 2642,
+        "thoughtTokens": 2424,
+        "decodeTps": 38.3,
+        "prefillTps": 612.4,
+        "requests": 3,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 347
+      },
+      "provenance": []
+    },
+    {
+      "id": "memory",
+      "pass": false,
+      "notes": [
+        "fail: reply 1: error code \"repetition\"",
+        "fail: reply 1: finish \"repetition\" is not a normal finish",
+        "fail: reply 1: empty answer",
+        "fail: reply 2: error code \"no-answer\"",
+        "fail: reply 2: finish \"error\" is not a normal finish",
+        "fail: reply 2: empty answer",
+        "fail: does not name Haifa"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 570,
+        "generationMs": 93173,
+        "thinkingMs": 92060,
+        "inputTokens": 636,
+        "outputTokens": 3072,
+        "thoughtTokens": 3481,
+        "decodeTps": 35.3,
+        "prefillTps": 608.1,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 239
+      },
+      "provenance": []
+    },
+    {
+      "id": "hebrew",
+      "pass": false,
+      "notes": [
+        "fail: does not name Paris in Hebrew (פריז)"
+      ],
+      "answer": "בירת צרפת היא פריס.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 601,
+        "firstAnswerMs": 3481,
+        "generationMs": 3920,
+        "thinkingMs": 2823,
+        "inputTokens": 347,
+        "outputTokens": 126,
+        "thoughtTokens": 136,
+        "decodeTps": 39.2,
+        "prefillTps": 624.9,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 254
+      },
+      "provenance": []
+    },
+    {
+      "id": "note-inline",
+      "pass": false,
+      "notes": [
+        "fail: cut at the token limit (finish \"length\")",
+        "fail: reads like leaked reasoning",
+        "fail: copies prompt text: \"then write a direct helpful final answer\"",
+        "fail: day Saturday is not named",
+        "fail: start time 03:00 is not given",
+        "end time 03:20 not given",
+        "time zone UTC not given"
+      ],
+      "answer": ", then write a direct, helpful final answer.\"\n\n    So I must write \"Remembering...\" or similar inside the thinking block. Then output the final answer.\n\n    Wait, looking at the \"Optional tools\" section. It says \"Use only if computation or execution is needed\".\n    The user is asking a factual question based on text. This is not computation. So no `run_js_sandbox`. Just direct text.\n\n    Wait, I also need to make sure I follow the \"Optional tools\" rule strictly. If I can answer directly, I do not need to use tools.\n\n    Final check on constraints:\n    - Reply in same language as user (English).\n    - No Chinese.\n    - Briefly think step by step.\n    - Then direct, helpful final answer.\n\n    Okay.\n\n    Wait, checking the \"Language Rule\": \"The user's latest message is in English. Reply ONLY in English for this turn (ignore languages used in earlier turns).\"\n    My response will be in English.\n\n    Okay. Proceed.\n\n    Wait, looking at the \"Briefly think step by step\" instruction. It says \"Briefly think step by step (1-4 short sentences) before closing ",
+      "finish": "length",
+      "metrics": {
+        "ttftMs": 1365,
+        "firstAnswerMs": 22340,
+        "generationMs": 46815,
+        "thinkingMs": 37805,
+        "inputTokens": 724,
+        "outputTokens": 1536,
+        "thoughtTokens": 1357,
+        "decodeTps": 35.8,
+        "prefillTps": 548.1,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 692
+      },
+      "provenance": [
+        {
+          "label": "day",
+          "value": "Saturday",
+          "inAnswer": false,
+          "seenIn": [
+            "inline"
+          ]
+        },
+        {
+          "label": "start time",
+          "value": "03:00",
+          "inAnswer": false,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-fatal",
+      "pass": false,
+      "notes": [
+        "fail: node pg-prod-eu-01 is not named",
+        "fail: root cause not named (NVMe controller firmware stall on /dev/nvme0n1 caused fsync stall)",
+        "gives line 368; the card prints L368, so that alone is no sign of reading",
+        "no tool result showed the FATAL line"
+      ],
+      "answer": "Based on the log overview provided, here are the key findings:\n\n**Which database node failed:** pg-prod-eu-n (one of the EU production nodes)\n\n**Root cause:** Replication lag from the db-router causing incident INC-<n>\n\n**Line number:** L368 (the exact FATAL level entry)\n\nThis represents the most critical issue in your log. The [FATAL] level indicates the most severe problem occurred at line 368, showing replication_lag_ms and threshold_ms values indicating a database routing failure that prevented proper replication synchronization across the EU production nodes.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2828,
+        "firstAnswerMs": 19996,
+        "generationMs": 24085,
+        "thinkingMs": 17110,
+        "inputTokens": 1621,
+        "outputTokens": 684,
+        "thoughtTokens": 658,
+        "decodeTps": 33.6,
+        "prefillTps": 583.4,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1393
+      },
+      "provenance": [
+        {
+          "label": "node",
+          "value": "pg-prod-eu-01",
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        },
+        {
+          "label": "FATAL line",
+          "value": 368,
+          "inAnswer": true,
+          "seenIn": [
+            "card"
+          ]
+        },
+        {
+          "label": "cause word",
+          "value": "NVMe",
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-chip-errors",
+      "pass": false,
+      "notes": [
+        "clicked the chip \"Summarize the errors in outage.log: what failed, how often, and the likely cause\"",
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: ranking by message: \"Redis read timeout waiting for session key <id>\" is not named",
+        "fail: ranking by message: \"Upstream timeout connecting to payment-svc at <ip>\" is not named",
+        "fail: ranking by message: \"Retry budget exhausted for order <id> against pg-primary-rw\" is not named",
+        "does not name the FATAL line's cause"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 5402,
+        "generationMs": 80529,
+        "thinkingMs": 69868,
+        "inputTokens": 6262,
+        "outputTokens": 1932,
+        "thoughtTokens": 2020,
+        "decodeTps": 28.5,
+        "prefillTps": 591.5,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 3221
+      },
+      "provenance": [
+        {
+          "label": "count of \"Redis read timeout waiting for session key <id>\"",
+          "value": 24,
+          "inAnswer": false,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        },
+        {
+          "label": "count of \"Upstream timeout connecting to payment-svc at <ip>\"",
+          "value": 20,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        },
+        {
+          "label": "count of \"Retry budget exhausted for order <id> against pg-primary-rw\"",
+          "value": 16,
+          "inAnswer": false,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-sum",
+      "pass": false,
+      "notes": [
+        "fail: Europe revenue 909530 is not stated"
+      ],
+      "answer": "Based on the sales.csv data, the total revenue for the Europe region is **$9,750**.\n\nThis includes:\n- Order O1 (Europe, Q1, HarnessPro): $7,800\n- Order O5 (Europe, Q1, HarnessPro): $1,950\n\nTotal = $7,800 + $1,950 = **$9,750**",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2296,
+        "firstAnswerMs": 7616,
+        "generationMs": 10234,
+        "thinkingMs": 5267,
+        "inputTokens": 1282,
+        "outputTokens": 285,
+        "thoughtTokens": 224,
+        "decodeTps": 36.9,
+        "prefillTps": 570.8,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 854
+      },
+      "provenance": [
+        {
+          "label": "Europe revenue",
+          "value": 909530,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-count",
+      "pass": false,
+      "notes": [
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: HarnessPro orders 306 is not stated"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 2297,
+        "generationMs": 93094,
+        "thinkingMs": 85100,
+        "inputTokens": 2588,
+        "outputTokens": 2699,
+        "thoughtTokens": 2861,
+        "decodeTps": 31.8,
+        "prefillTps": 600.5,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 983
+      },
+      "provenance": [
+        {
+          "label": "HarnessPro orders",
+          "value": 306,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-chip-totals",
+      "pass": false,
+      "notes": [
+        "clicked the chip \"Show the totals in sales.csv\"",
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: sum:revenue: Europe is not named",
+        "fail: sum:revenue: APAC is not named",
+        "fail: sum:revenue: LATAM is not named",
+        "fail: sum:revenue: North America is not named",
+        "the chip asked for count, sum:revenue by [\"region\"]",
+        "row counts not given"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 1997,
+        "generationMs": 98365,
+        "thinkingMs": 94568,
+        "inputTokens": 2270,
+        "outputTokens": 3072,
+        "thoughtTokens": 3217,
+        "decodeTps": 34,
+        "prefillTps": 607.4,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 1138
+      },
+      "provenance": [
+        {
+          "label": "sum:revenue of Europe",
+          "value": 909530,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of APAC",
+          "value": 876130,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of LATAM",
+          "value": 879230,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of North America",
+          "value": 912210,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handbook",
+      "pass": false,
+      "notes": [
+        "fail: p99 target (ms) 420 is not stated",
+        "the unit (ms) is not next to the number"
+      ],
+      "answer": "Based on standard Kubernetes and cloud-native architecture practices, the p99 latency target for **Tier-0 mutating write APIs** is typically **100ms** (one hundred milliseconds).\n\nThis represents a conservative, standardized threshold that ensures consistent response times across all downstream services. While the exact value may vary by organization, this is the widely accepted benchmark for high-priority mutation operations.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2257,
+        "firstAnswerMs": 17884,
+        "generationMs": 20273,
+        "thinkingMs": 15543,
+        "inputTokens": 1281,
+        "outputTokens": 607,
+        "thoughtTokens": 655,
+        "decodeTps": 35,
+        "prefillTps": 580,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 842
+      },
+      "provenance": [
+        {
+          "label": "p99 target (ms)",
+          "value": 420,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xls-tax",
+      "pass": false,
+      "notes": [
+        "fail: error code \"no-answer\"",
+        "fail: finish \"error\" is not a normal finish",
+        "fail: empty answer",
+        "fail: UMBRELLA INC trades 3 is not stated"
+      ],
+      "answer": "",
+      "finish": "error",
+      "errorCode": "no-answer",
+      "metrics": {
+        "ttftMs": 2447,
+        "generationMs": 101643,
+        "thinkingMs": 96984,
+        "inputTokens": 2786,
+        "outputTokens": 3072,
+        "thoughtTokens": 2954,
+        "decodeTps": 33,
+        "prefillTps": 607.6,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1284
+      },
+      "provenance": [
+        {
+          "label": "UMBRELLA INC trades",
+          "value": 3,
+          "inAnswer": false,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-statement-he",
+      "pass": true,
+      "notes": [],
+      "answer": "הסכום הכולל בעמודת החובה הוא **5630.5** שוקולר.\n\nמוזמך על ידי הדיווח שמצוי במעבר הנתונים בפקודת הפריסה (L1).",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1427,
+        "firstAnswerMs": 6992,
+        "generationMs": 8785,
+        "thinkingMs": 5497,
+        "inputTokens": 779,
+        "outputTokens": 244,
+        "thoughtTokens": 215,
+        "decodeTps": 34.1,
+        "prefillTps": 564.1,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 624
+      },
+      "provenance": [
+        {
+          "label": "debit total",
+          "value": 5630.5,
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-cards",
+      "pass": true,
+      "notes": [],
+      "answer": "Based on the attached file data, the total amount charged on the card ending 9012 is **1,273.9** (sum of 23.9 on 2026-03-04 and 1250 on 2026-03-05).",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1278,
+        "firstAnswerMs": 52032,
+        "generationMs": 53867,
+        "thinkingMs": 49635,
+        "inputTokens": 1330,
+        "outputTokens": 1793,
+        "thoughtTokens": 1834,
+        "decodeTps": 36.5,
+        "prefillTps": 579.4,
+        "requests": 2,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 539
+      },
+      "provenance": [
+        {
+          "label": "card 9012 total",
+          "value": 1273.9,
+          "inAnswer": true,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "scenarios": 15,
+    "passed": 3,
+    "failed": 12,
+    "medianTtftMs": 1997,
+    "medianGenerationMs": 53867
+  }
+}

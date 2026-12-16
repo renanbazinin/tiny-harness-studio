@@ -1,4 +1,4 @@
-import { modelErrorOf, safeErrorMessage } from "keyhole-harness";
+import { detectRepetition, modelErrorOf, safeErrorMessage, trimRepeatedTail } from "keyhole-harness";
 import { isChunkLoadError, isOffline } from "../lib/appUpdate";
 import type {
   AskResult,
@@ -18,6 +18,7 @@ import {
   addClosedThinking,
   addNarration,
   addNotice,
+  applyAnswerStepThinking,
   applyHarnessEvent,
   applyTextDelta,
   applyThinkingDelta,
@@ -52,6 +53,15 @@ import type {
  *   stays visible until the re-send streams its first token, then it is dropped (the retry streams
  *   it again); when every retry fails it is kept as the partial answer.
  * - overflow_recovery: the attempt's text is dropped (the request is sent again with less context).
+ * - thinking_stopped: the harness stopped the request's thinking (out of room, or in a loop). Only on
+ *   an adapter that switches thinking off (`answerStep` true) does it send a request that asked for
+ *   thinking again without it (the answer step). Otherwise only thinking that loops is stopped: the
+ *   reply is empty, and the harness goes on as after an empty reply (usually a nudge_retry and
+ *   another request, whose text is the answer). Like nudge_retry: the attempt's text becomes
+ *   narration, plus a "thinking-stopped" notice; looping reasoning keeps its first copy. The stopped
+ *   request is logged as stopped, not failed.
+ * - answer_stopped: the answer started repeating itself and the harness cut it after its first copy:
+ *   the attempt's text is cut the same way, plus an "answer-loop-stopped" notice.
  * - an adapter that re-sends already streamed text as reasoning (OpenAI-compatible servers whose
  *   template opened `<think>` in the prompt) retracts it first (`onTextRetract`); the reasoning step
  *   is back-dated to when that text began, closed, and the text leaves the answer.
@@ -67,7 +77,7 @@ import type {
  * let run = createRun({ startedAt, showThinking, modelLabel, backend, contextTokens, droppedHistoryPairs });
  * const model = instrumentAdapter(adapter, createRunRequestListener((update) => { run = update(run); scheduleFlush(); }));
  * const result = await askWithHarness({ model, onEvent: (ev) => { run = runOnEvent(run, ev); scheduleFlush(); }, ... });
- * // flush: const snap = runSnapshot(run, Date.now()); if (snap.shouldStopForRepetition) { run = runStopForRepetition(run, Date.now()); controller.abort(); }
+ * // flush: const snap = runSnapshot(run, Date.now()); if (snap.shouldStopForRepetition) { run = runStopForRepetition(run, Date.now()); controller.abort(); } // raw runs only
  * // end:   patch the message with runFinish(run, { result, error, aborted, now: Date.now() })
  * ```
  */
@@ -268,6 +278,31 @@ function narrate(state: RunState, activity: ActivityStep[], turn: number, now: n
   return addNarration(activity, turn, stripToolCallPayload(state.attemptText), state.attemptStartedAt ?? now);
 }
 
+/** The open reasoning step cut after the first copy of the loop it ends in (same array when there is none). */
+function trimOpenThinkingLoop(steps: ActivityStep[]): ActivityStep[] {
+  const last = steps[steps.length - 1];
+  if (last?.kind !== "thinking" || last.endedAt !== undefined) return steps;
+  const text = trimRepeatedTail(last.text);
+  return text === last.text ? steps : [...steps.slice(0, -1), { ...last, text }];
+}
+
+/**
+ * The log with its last ended chat-turn request marked as stopped by the harness: `finish` is the
+ * stop ("thinking_stopped", "loop"), and it is no error, though the adapter threw when the harness
+ * aborted it. The harness reports a stop right after the stopped request ended, before the next one
+ * starts. Same array when there is no such request.
+ */
+function markStopped(requests: RunRequest[], finish: string): RunRequest[] {
+  for (let i = requests.length - 1; i >= 0; i--) {
+    const request = requests[i];
+    if (request?.kind !== "turn") continue;
+    if (request.endedAt === undefined) return requests;
+    const { error: _error, ...ended } = request;
+    return replaceAt(requests, i, { ...ended, finish });
+  }
+  return requests;
+}
+
 function minDefined(a: number | undefined, b: number): number {
   return a === undefined ? b : Math.min(a, b);
 }
@@ -320,6 +355,39 @@ export function runOnEvent(state: RunState, ev: HarnessEvent, now: number = ev.t
       // The request is sent again with less context: whatever it streamed is re-streamed.
       const activity = applyHarnessEvent(state.activity, ev);
       return { ...state, ...clearedAttempt(state), activity, idleSince: now, failedAttempts: 0 };
+    }
+
+    case "thinking_stopped": {
+      // The harness stopped the request's thinking (out of room, or in a loop). With the answer step
+      // (only on an adapter that switches thinking off), the same request goes again without
+      // thinking. Without it, the reply is empty, and the harness goes on as after an empty reply:
+      // usually a nudge and another request, whose text is the answer. Either way what the stopped
+      // request wrote is not the answer: it stays visible as narration. Looping reasoning keeps its
+      // first copy.
+      const looped = ev.reason === "loop" ? trimOpenThinkingLoop(state.activity) : state.activity;
+      const activity = applyHarnessEvent(narrate(state, looped, ev.turn, now), ev);
+      return {
+        ...state,
+        ...clearedAttempt(state),
+        activity,
+        requests: markStopped(state.requests, "thinking_stopped"),
+        idleSince: now,
+        failedAttempts: 0,
+      };
+    }
+
+    case "answer_stopped": {
+      // The reply started repeating itself: the harness cut it after its first copy, and that is the
+      // reply (the result's text). Shown cut at once, where the harness cut it: the text streamed is
+      // the start of what it checked, less the delta that completed the loop, which it held back. So
+      // the text alone can be one delta short of a loop.
+      const activity = applyHarnessEvent(state.activity, ev);
+      return {
+        ...state,
+        activity,
+        attemptText: state.attemptText.slice(0, ev.keptCharacters),
+        requests: markStopped(state.requests, "loop"),
+      };
     }
 
     case "masking_applied": {
@@ -394,9 +462,16 @@ function isReEmittedText(attempt: string, delta: string): boolean {
   return attempt.length >= 16 && delta.startsWith(attempt);
 }
 
+/** Reasoning in an answer step after all: its notice no longer says the model answered without it. */
+function thoughtInAnswerStep(state: RunState, turn: number, delta: string): RunState {
+  if (!delta.trim()) return state;
+  const activity = applyAnswerStepThinking(state.activity, turn);
+  return activity === state.activity ? state : { ...state, activity };
+}
+
 function onThinkingDelta(current: RunState, turn: number, delta: string, now: number): RunState {
   if (!delta) return current;
-  const state = dropStaleAttempt(current);
+  const state = thoughtInAnswerStep(dropStaleAttempt(current), turn, delta);
   const firstTokenAt = state.firstTokenAt ?? now;
   if (!state.showThinking) {
     return firstTokenAt === state.firstTokenAt ? state : { ...state, firstTokenAt };
@@ -705,7 +780,10 @@ export type RunSnapshot = {
   live: RunLiveInfo;
   /** Metrics known so far (no `endedAt`). */
   metrics: MessageMetrics;
-  /** The answer or the live reasoning is stuck in a loop: the hook should apply {@link runStopForRepetition} and abort. */
+  /**
+   * A raw run's (`bypassHarness`) answer or live reasoning is stuck in a loop: the hook should apply
+   * {@link runStopForRepetition} and abort. Never in a harness run: the harness stops loops itself.
+   */
   shouldStopForRepetition: boolean;
 };
 
@@ -791,7 +869,10 @@ export function runSnapshot(state: RunState, now: number): RunSnapshot {
     live = { ...base, phase: "waiting", since: state.idleSince };
   }
 
+  // The harness stops a loop itself (thinking_stopped, answer_stopped) and goes on to an answer. A raw
+  // run has no loop of its own: only there does the Studio stop one.
   const shouldStopForRepetition =
+    state.bypassed === true &&
     !state.repetitionStopped &&
     !state.completed &&
     (detectRepetition(state.attemptText) || (open !== undefined && detectRepetition(open.text)));
@@ -809,7 +890,7 @@ export function runSnapshot(state: RunState, now: number): RunSnapshot {
 }
 
 /**
- * Mark the run as stopped because it kept repeating itself: appends a "repetition-stopped" notice
+ * Mark a raw run as stopped because it kept repeating itself: appends a "repetition-stopped" notice
  * once. The hook calls this and then aborts the run; {@link runFinish} then reports errorCode
  * "repetition" and trims the loop from the text.
  */
@@ -898,7 +979,9 @@ function finalSpeeds(speed: RunSpeedTotals): { decodeTps?: number; decodeTpsEsti
  *   raw `error` detail, partial text kept, running tools settled as errors, finishReason "error".
  * - Stop: partial text kept, `metrics.stopped`, finishReason "aborted"; no text at all →
  *   errorCode "stopped-before-answer".
- * - Repetition stop: errorCode "repetition", finishReason "repetition", loop trimmed to one copy.
+ * - Repetition stop (a raw run, see {@link runStopForRepetition}): errorCode "repetition", finishReason
+ *   "repetition", loop trimmed to one copy. In a harness run a loop is the harness's to stop: its
+ *   result holds the answer.
  * - Evidence: whenever the harness returned a result (a raw run's too) and the run had files,
  *   `evidence` records what the reply was based on (src/state/evidence.ts); none without a result.
  */
@@ -1309,166 +1392,6 @@ export function isToolCallMarkupOnly(text: string): boolean {
     .replace(/<tool_call\b[\s\S]*?(?:<\/tool_call\s*>|$)/gi, "")
     .replace(/<\/?tool_call\b[^>]*>?/gi, "");
   return rest.trim() === "";
-}
-
-// ---------------------------------------------------------------------------
-// Repetition (degenerate loop) detection
-// ---------------------------------------------------------------------------
-
-/** A repeated chunk must be at least this long… */
-const LOOP_MIN_UNIT = 20;
-/** …and appear this many times back-to-back at the end. */
-const LOOP_MIN_COPIES = 6;
-const LOOP_MAX_UNIT = 1000;
-/** Units shorter than this, or made only of punctuation / spaces ("the the", "!!!!", "|-----"), need LOOP_TINY_RUN. */
-const LOOP_WORDY_UNIT = 8;
-const LOOP_TINY_RUN = 400;
-/** Line loops: the last ~800 characters hold ≤ 2 distinct lines… */
-const LOOP_LINE_WINDOW = 800;
-/** …and at least this many non-empty lines. */
-const LOOP_MIN_LINES = 6;
-
-/** Length of the longest suffix of `text` with period `period`, capped at `cap`. */
-function periodicTail(text: string, period: number, cap: number): number {
-  const n = text.length;
-  const limit = Math.min(cap, n) - period;
-  let k = 0;
-  while (k < limit && text.charCodeAt(n - 1 - k) === text.charCodeAt(n - 1 - k - period)) k++;
-  return period + k;
-}
-
-function insideOpenFence(text: string): boolean {
-  const fences = text.match(/^[ \t]{0,3}(?:```|~~~)/gm);
-  return fences !== null && fences.length % 2 === 1;
-}
-
-/**
- * Run length a loop with a short unit (< 20 chars) needs: the literal rule (the smallest multiple of
- * the unit that is ≥ 20 chars, 6 times) for units of 8+ chars with a letter or digit; 400 chars for
- * shorter or punctuation-only units (separators, table borders, "0, 0, 0").
- */
-function shortUnitRunNeeded(text: string, unit: number): number {
-  if (unit < LOOP_WORDY_UNIT) return LOOP_TINY_RUN;
-  if (!/[\p{L}\p{N}]/u.test(text.slice(text.length - unit))) return LOOP_TINY_RUN;
-  return LOOP_MIN_COPIES * Math.ceil(LOOP_MIN_UNIT / unit) * unit;
-}
-
-/** Smallest period of a loop at the end of `text`, else null. */
-function findTailLoop(text: string): number | null {
-  const n = text.length;
-  if (n < LOOP_MIN_UNIT * LOOP_MIN_COPIES) return null;
-  // Repeated lines inside an open code block are often legitimate (quoted logs, arrays):
-  // only the line rule applies there.
-  if (insideOpenFence(text)) return null;
-  let tiny: { unit: number; run: number } | null = null;
-  const maxUnit = Math.min(LOOP_MAX_UNIT, Math.floor(n / LOOP_MIN_COPIES));
-  for (let p = 1; p <= maxUnit; p++) {
-    if (p < LOOP_MIN_UNIT) {
-      if (tiny) continue;
-      const need = shortUnitRunNeeded(text, p);
-      const run = periodicTail(text, p, need);
-      if (run >= Math.max(2 * p, LOOP_MIN_UNIT)) {
-        if (run >= need) return p;
-        // The tail's smallest period: longer periods that it explains are not separate loops.
-        tiny = { unit: p, run };
-      }
-      continue;
-    }
-    const need = LOOP_MIN_COPIES * p;
-    const run = periodicTail(text, p, Math.max(need, tiny ? tiny.run + p : 0));
-    // A run explained by a short unit (separator lines, "0, 0, 0", ASCII borders) is not a chunk loop.
-    if (tiny && run < tiny.run + p) continue;
-    if (run >= need) return p;
-  }
-  return null;
-}
-
-/** Distinct lines of a line loop over the last ~800 characters, else null. */
-function findLineLoop(text: string): Set<string> | null {
-  const n = text.length;
-  if (n < LOOP_LINE_WINDOW) return null;
-  const windowStart = text.indexOf("\n", n - LOOP_LINE_WINDOW);
-  if (windowStart === -1) return null;
-  const end = text.endsWith("\n") ? n - 1 : text.lastIndexOf("\n");
-  if (end <= windowStart) return null;
-  const lines = text
-    .slice(windowStart + 1, end)
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l !== "");
-  if (lines.length < LOOP_MIN_LINES) return null;
-  const distinct = new Set(lines);
-  return distinct.size <= 2 ? distinct : null;
-}
-
-/**
- * Conservative degenerate-loop detector for small models. Fires when the end of `text` is the same
- * chunk of ≥ 20 characters repeated ≥ 6 times back-to-back, or when the last ~800 characters are
- * ≥ 6 lines made of at most 2 distinct lines. Units under 8 characters or without a letter / digit
- * ("the the", "!!!!", "|-----", "0, 0, ") need a 400-character run, and chunk loops inside an open
- * code block are ignored, so legitimate tables, lists, separators, code and repeated short words
- * do not trigger it.
- */
-export function detectRepetition(text: string): boolean {
-  return findTailLoop(text) !== null || findLineLoop(text) !== null;
-}
-
-const SENTENCE_END = /[.!?…。！？؟]/;
-
-/**
- * Where to cut a loop whose run starts at `start`: after one full copy, at the first sentence or
- * line end inside the next copy (the run can start a few characters early when the text before the
- * loop ends like the unit does), else at the end of the word the copy ends in.
- */
-function firstCopyEnd(text: string, start: number, unit: number): number {
-  const from = start + unit;
-  const limit = Math.min(text.length, start + 2 * unit);
-  for (let c = from; c <= limit; c++) {
-    const prev = text.charAt(c - 1);
-    if (prev === "\n" || (/\s/.test(prev) && SENTENCE_END.test(text.charAt(c - 2)))) return c;
-  }
-  let cut = from;
-  while (cut < limit && !/\s/.test(text.charAt(cut - 1)) && !/\s/.test(text.charAt(cut))) cut++;
-  return cut;
-}
-
-/** Cut the loop found by {@link detectRepetition} down to its first copy (text unchanged when none). */
-export function trimRepeatedTail(text: string): string {
-  const unit = findTailLoop(text);
-  if (unit !== null) {
-    const start = text.length - periodicTail(text, unit, text.length);
-    return text.slice(0, firstCopyEnd(text, start, unit)).trimEnd();
-  }
-  const distinct = findLineLoop(text);
-  if (!distinct) return text;
-  // Walk back over complete lines that belong to the loop.
-  let lineEnd = text.endsWith("\n") ? text.length - 1 : text.lastIndexOf("\n");
-  let regionStart = lineEnd + 1;
-  while (lineEnd >= 0) {
-    const lineStart = lineEnd === 0 ? 0 : text.lastIndexOf("\n", lineEnd - 1) + 1;
-    const line = text.slice(lineStart, lineEnd).trim();
-    if (line !== "" && !distinct.has(line)) break;
-    regionStart = lineStart;
-    if (lineStart === 0) break;
-    lineEnd = lineStart - 1;
-  }
-  // Keep the loop's lines until each distinct line appeared once.
-  const seen = new Set<string>();
-  let cut = regionStart;
-  let pos = regionStart;
-  while (pos < text.length) {
-    const nl = text.indexOf("\n", pos);
-    const end = nl === -1 ? text.length : nl;
-    const line = text.slice(pos, end).trim();
-    cut = end;
-    if (line !== "") {
-      seen.add(line);
-      if (seen.size >= distinct.size) break;
-    }
-    if (nl === -1) break;
-    pos = nl + 1;
-  }
-  return text.slice(0, cut).trimEnd();
 }
 
 // ---------------------------------------------------------------------------
