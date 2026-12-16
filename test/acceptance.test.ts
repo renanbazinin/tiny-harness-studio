@@ -224,6 +224,15 @@ describe("the gates every reply passes first", () => {
     expect(grade("pens", "12 pens are 12 ÷ 3 = 4 packs, and 4 × $2 = $8.").pass).toBe(true);
   });
 
+  it("read a list item's dash as a list marker, not as a minus", () => {
+    // Qwen 3.5 4B's reply on 2026-12-16, once failed as "$2", a line break and "- 12 ÷ 3 = 4".
+    const listed = "12 pens cost $8.\n\nHere's the breakdown:\n- Each pack contains 3 pens\n- A pack costs $2\n- 12 ÷ 3 = 4 packs\n- 4 × $2 = $8";
+    expect(failures(grade("pens", listed))).toEqual([]);
+    expect(failures(grade("pens", "12 pens cost $8.\n- A pack costs $2\n- 12 ÷ 3 = 5 packs"))).toEqual([
+      'fail: wrong calculation "12 ÷ 3 = 5"',
+    ]);
+  });
+
   it("check that a Hebrew question gets a Hebrew reply", () => {
     const english = grade("hebrew", "Paris");
     expect(english.pass).toBe(false);
@@ -379,6 +388,7 @@ describe("text helpers", () => {
   it("check written calculations, allowing results rounded as written", () => {
     expect(wrongCalculations("4 × $2 = $8, 1,220 / 4 = 305 and 10 / 3 = 3.33")).toEqual([]);
     expect(wrongCalculations("12 ÷ 3 = 2 packs; 2 + 2 × 3 = 12")).toEqual(["12 ÷ 3 = 2", "2 + 2 × 3 = 12"]);
+    expect(wrongCalculations("A pack costs $2\n- 12 ÷ 3 = 4 packs")).toEqual([]);
   });
 
   it("find a run of prompt words, but not words the question or the files hold", () => {

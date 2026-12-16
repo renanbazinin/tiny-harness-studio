@@ -205,9 +205,11 @@ export function sharedPromptRun(
 // Written calculations
 // ---------------------------------------------------------------------------
 
-const AMOUNT = String.raw`[$€₪£]?\s?\d[\d,]*(?:\.\d+)?`;
-const OPERATOR = String.raw`\s*[+\-−×x*÷/]\s*`;
-const CALCULATION = new RegExp(String.raw`(?<![\p{L}\p{N}.,])(${AMOUNT}(?:${OPERATOR}${AMOUNT})+)\s*=\s*(${AMOUNT})`, "gu");
+/** Space within a line: a calculation never runs across a line break, where "- " starts a list item. */
+const SPACE = String.raw`[^\S\r\n]`;
+const AMOUNT = String.raw`[$€₪£]?${SPACE}?\d[\d,]*(?:\.\d+)?`;
+const OPERATOR = String.raw`${SPACE}*[+\-−×x*÷/]${SPACE}*`;
+const CALCULATION = new RegExp(String.raw`(?<![\p{L}\p{N}.,])(${AMOUNT}(?:${OPERATOR}${AMOUNT})+)${SPACE}*=${SPACE}*(${AMOUNT})`, "gu");
 
 function amountOf(text: string): number {
   return Number(text.replace(/[$€₪£\s,]/g, ""));
