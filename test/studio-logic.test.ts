@@ -65,6 +65,7 @@ import {
   sameOtherTabLoad,
   sanitizeCustomTools,
   serializeLoadGuard,
+  skillsRun,
   supportAfterLoadError,
   tokenScaleKey,
   toastTone,
@@ -371,6 +372,28 @@ describe("stored settings", () => {
     expect(readStoredConfig(undefined)).toEqual(DEFAULT_HARNESS_UI_CONFIG);
     expect(readStoredConfig({ contextTokens: 16384 }).contextTokens).toBe(16384);
     expect(readStoredConfig(undefined)).not.toBe(DEFAULT_HARNESS_UI_CONFIG);
+  });
+
+  it("keeps the Skills setting: on by default and for settings saved without it, off when saved or imported off", () => {
+    expect(DEFAULT_HARNESS_UI_CONFIG.skills).toBe(true);
+    // Settings the app saved before the setting existed.
+    const { skills: _skills, ...saved } = DEFAULT_HARNESS_UI_CONFIG;
+    expect(readStoredConfig({ ...saved, maxTurns: 6 })).toEqual({ ...DEFAULT_HARNESS_UI_CONFIG, maxTurns: 6 });
+    expect(readStoredConfig({ skills: false }).skills).toBe(false);
+    expect(readStoredConfig({ skills: "off" }).skills).toBe(true);
+    // An exported settings file, imported again.
+    const imported = parseConfigImport(JSON.stringify({ version: 1, config: { ...DEFAULT_HARNESS_UI_CONFIG, skills: false } }));
+    expect(imported.ok && mergeConfig(DEFAULT_HARNESS_UI_CONFIG, imported.config).skills).toBe(false);
+  });
+
+  it("lets the harness use its skills only with the setting on, no pin, a real model and the harness on", () => {
+    const on = { skills: true, bypassHarness: false };
+    expect(skillsRun(on, "webgpu", false)).toBe(true);
+    expect(skillsRun(on, "openai", false)).toBe(true);
+    expect(skillsRun({ ...on, skills: false }, "webgpu", false)).toBe(false);
+    expect(skillsRun(on, "webgpu", true)).toBe(false);
+    expect(skillsRun(on, "demo", false)).toBe(false);
+    expect(skillsRun({ ...on, bypassHarness: true }, "openai", false)).toBe(false);
   });
 
   it("keeps only well-formed custom tools", () => {

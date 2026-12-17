@@ -470,3 +470,52 @@ describe("the harness's stops", () => {
     });
   });
 });
+
+describe("a skill's form", () => {
+  const ran: HarnessEvent = {
+    type: "skill_run",
+    timestamp: MOCK_NOW,
+    skill: "table-number",
+    picks: { operation: "sum", column: "revenue", filters: ["Europe", "Asia"], group: "none" },
+    asks: 1,
+    outcome: "ran",
+    misses: [],
+    call: { id: "skill_1", name: "aggregate_table", args: { document_id: "sales", metrics: ["sum:revenue"] } },
+  };
+  const skipped: HarnessEvent = {
+    type: "skill_run",
+    timestamp: MOCK_NOW,
+    skill: "table-number",
+    picks: {},
+    asks: 0,
+    outcome: "skipped",
+    misses: [],
+    reason: "too long",
+  };
+
+  it("badges it by outcome, files it under tools and sums up the form's answers", () => {
+    expect(describeTraceEvent(ran)).toMatchObject({
+      cls: "badge-emerald",
+      label: "SKILL",
+      summary: "Skill table-number: ran · form requests: 1 · operation: sum; column: revenue; filters: Europe, Asia; group: none",
+    });
+    expect(describeTraceEvent(skipped)).toMatchObject({
+      cls: "badge-amber",
+      label: "SKILL",
+      summary: "Skill table-number: skipped (reason=too long) · form requests: 0",
+    });
+    expect(describeTraceEvent({ ...ran, outcome: "none", call: undefined, picks: { operation: "none" } })).toMatchObject({
+      cls: "badge-muted",
+      summary: "Skill table-number: none · form requests: 1 · operation: none",
+    });
+    expect(classifyFilter(ran)).toBe("tools");
+    for (const locale of ["ru", "he", "ar"] as const) {
+      const i18n = { t: createTranslator(locale), fmt: createFormatters(locale) };
+      expect(describeTraceEvent(skipped, i18n).summary, locale).toBe(
+        i18n.t("nerd.trace.sum.skillReason", { skill: "table-number", outcome: "skipped", reason: "too long", asks: 0 }),
+      );
+    }
+    // Malformed: no summary, no crash.
+    expect(describeTraceEvent({ type: "skill_run", timestamp: 1 } as unknown as HarnessEvent)).toMatchObject({ label: "SKILL", summary: "" });
+  });
+});

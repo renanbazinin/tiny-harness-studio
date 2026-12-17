@@ -12,6 +12,7 @@ import type {
   ModelRequest,
   ModelUsage,
   SendHooks,
+  SkillRun,
   ToolStepRecord,
 } from "keyhole-harness";
 import {
@@ -82,7 +83,10 @@ import type {
  * ```
  */
 
-/** Kinds of model requests in a run: a harness chat turn (`send`) or a whole-document pass (`generateText`). */
+/**
+ * Kinds of model requests in a run: a harness chat turn (`send`), a skill's form (a `send` with
+ * `purpose: "form"`) or a whole-document pass (`generateText`).
+ */
 export type RunRequestKind = RequestLogEntry["kind"];
 
 /** Options for {@link createRun}. */
@@ -162,7 +166,7 @@ export type RunState = {
 
   /** Most recent requests (at most {@link RUN_REQUEST_LOG_CAP}). */
   readonly requests: RunRequest[];
-  /** Requests started so far (chat turns + whole-document passes). */
+  /** Requests started so far (chat turns, forms and whole-document passes). */
   readonly requestCount: number;
   /** Chat-turn request currently in flight (instrumented runs only). */
   readonly activeTurnRequestId?: number;
@@ -185,6 +189,8 @@ export type RunState = {
   readonly completed: boolean;
   /** {@link runStopForRepetition} was applied (the hook aborted the run). */
   readonly repetitionStopped: boolean;
+  /** The skills asked for before the first turn (`skill_run` events), in order. */
+  readonly skills?: readonly SkillRun[];
 };
 
 /** Request log entries kept per message. */
@@ -395,6 +401,13 @@ export function runOnEvent(state: RunState, ev: HarnessEvent, now: number = ev.t
       return activity === state.activity ? state : { ...state, activity };
     }
 
+    case "skill_run": {
+      // A skill's form, before the first turn: keep its record, and show one notice. Its call (when
+      // it ran) arrives as turn 1's tool_call_start/end, like any call.
+      const { type: _type, timestamp: _timestamp, ...record } = ev;
+      return { ...state, activity: applyHarnessEvent(state.activity, ev), skills: [...(state.skills ?? []), record] };
+    }
+
     case "plan":
       return { ...state, bypassed: ev.bypassHarness, rawDocumentsTokens: ev.plan.totalDocumentTokens };
 
@@ -585,7 +598,9 @@ export function runOnRequestStart(state: RunState, info: RunRequestStartInfo): R
   const entry: RunRequest = { id, kind, startedAt: info.now };
   const appended = [...state.requests, entry];
   const requests = appended.length > RUN_REQUEST_LOG_CAP ? appended.slice(-RUN_REQUEST_LOG_CAP) : appended;
-  if (kind === "document") return { ...state, requests, requestCount: state.requestCount + 1 };
+  // A whole-document pass or a skill's form is a request, not a chat turn: it is counted and logged
+  // only (no closed thinking, no retry, no active turn).
+  if (kind !== "turn") return { ...state, requests, requestCount: state.requestCount + 1 };
 
   let activity = closeOpenThinking(state.activity);
   const retry = state.failedAttempts > 0;
@@ -616,11 +631,17 @@ export function runOnRequestStart(state: RunState, info: RunRequestStartInfo): R
 
 /**
  * Record the first streamed token of a request (time to first token). For a re-sent chat-turn
- * request this also drops the failed attempt's stale text.
+ * request this also drops the failed attempt's stale text. A skill's form is not the answer's first
+ * token: only its own entry records the delta.
  */
 export function runOnRequestDelta(state: RunState, info: RunRequestDeltaInfo): RunState {
   const index = findRequestIndex(state.requests, info.id, info.id === undefined ? "turn" : undefined);
   const entry = index === -1 ? undefined : state.requests[index];
+  if (entry?.kind === "form") {
+    return entry.firstDeltaAt !== undefined
+      ? state
+      : { ...state, requests: replaceAt(state.requests, index, { ...entry, firstDeltaAt: info.now }) };
+  }
   const base =
     entry !== undefined && entry.kind === "turn" && entry.id === state.activeTurnRequestId
       ? dropStaleAttempt(state)
@@ -704,7 +725,7 @@ export function runOnRequestEnd(state: RunState, info: RunRequestEndInfo): RunSt
     };
   }
 
-  if (kind === "document") return { ...state, requests, speed };
+  if (kind !== "turn") return { ...state, requests, speed };
   return {
     ...state,
     requests,
@@ -725,6 +746,8 @@ export function runOnTextRetract(state: RunState, info: RunTextRetractInfo): Run
   if (!info.text) return state;
   const index = findRequestIndex(state.requests, info.id, info.id === undefined ? "turn" : undefined);
   const request = index === -1 ? undefined : state.requests[index];
+  // A skill's form streams nothing into the answer.
+  if (request !== undefined && request.kind !== "turn") return state;
   const startedAt = state.attemptStartedAt ?? request?.firstDeltaAt ?? info.now;
   // Everything the adapter streamed in this request since the last retraction is reasoning. When the
   // harness held part of it back the shown attempt is only a prefix, so the whole attempt goes.
@@ -1428,13 +1451,14 @@ function hasLockedProperty(target: object): boolean {
 }
 
 /**
- * Wrap an adapter so every `send()` (a chat turn) and `generateText()` (a whole-document pass)
- * reports its start, first streamed token, end (usage, providerUsage, finish reason) or failure to
- * `listener` — without changing behaviour: every hook (`onText`, `onThinking`, `signal`, unknown
- * extras) is forwarded, arguments and the reply / error are passed through untouched, and only hooks
- * the caller gave are wrapped (an adapter's choice to stream is unaffected). It adds an
- * `onTextRetract` hook (`SendHooks.onTextRetract`) that adapters may call before re-sending streamed
- * text as reasoning. Other members (`capabilities`, `load`, `unload`, `isLoaded`, …) keep working:
+ * Wrap an adapter so every `send()` (a chat turn, or a skill's form when the request's `purpose` is
+ * "form") and `generateText()` (a whole-document pass) reports its start, first streamed token, end
+ * (usage, providerUsage, finish reason) or failure to `listener` — without changing behaviour:
+ * every hook (`onText`, `onThinking`, `signal`, unknown extras) is forwarded, arguments and the
+ * reply / error are passed through untouched, and only hooks the caller gave are wrapped (an
+ * adapter's choice to stream is unaffected). It adds an `onTextRetract` hook
+ * (`SendHooks.onTextRetract`) that adapters may call before re-sending streamed text as reasoning.
+ * Other members (`capabilities`, `load`, `unload`, `isLoaded`, …) keep working:
  * the wrapper is a Proxy whose methods run bound to the original adapter. Listener errors are
  * swallowed so they can never break a model call.
  */
@@ -1454,7 +1478,8 @@ export function instrumentAdapter<T extends ModelAdapter>(
 
   const send = async (request: ModelRequest, hooks?: SendHooks): Promise<ModelReply> => {
     const id = ++seq;
-    notify(() => listener.onRequestStart({ id, kind: "turn", now: clock() }));
+    const kind: RunRequestKind = request?.purpose === "form" ? "form" : "turn";
+    notify(() => listener.onRequestStart({ id, kind, now: clock() }));
     let streamed = false;
     const markDelta = (): void => {
       if (streamed) return;
@@ -1496,7 +1521,7 @@ export function instrumentAdapter<T extends ModelAdapter>(
       notify(() =>
         listener.onRequestEnd({
           id,
-          kind: "turn",
+          kind,
           now: clock(),
           error,
           aborted: Boolean(hooks?.signal?.aborted) || isAbortError(error),
@@ -1508,7 +1533,7 @@ export function instrumentAdapter<T extends ModelAdapter>(
     notify(() =>
       listener.onRequestEnd({
         id,
-        kind: "turn",
+        kind,
         now: clock(),
         ...(reply.usage ? { usage: reply.usage } : {}),
         ...(reply.providerUsage ? { providerUsage: reply.providerUsage } : {}),

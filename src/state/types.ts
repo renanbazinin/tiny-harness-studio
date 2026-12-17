@@ -55,6 +55,12 @@ export type HarnessUiConfig = {
   reservedTokens: number;
   callsPerTurn: number;
   wholeDocumentAnalysis: boolean;
+  /**
+   * The harness's skills: before the first request the model fills in a short form, and code makes
+   * the call it asks for (tables for now). Off, or for a pinned question, the demo or a bypassed
+   * harness, the Studio passes `skills: false` (see `skillsRun` in src/hooks/studioLogic.ts).
+   */
+  skills: boolean;
   customSystemPrompt: string;
 };
 
@@ -71,6 +77,7 @@ export const DEFAULT_HARNESS_UI_CONFIG: HarnessUiConfig = {
   reservedTokens: DEFAULT_BROWSER_BUDGET.reservedTokens,
   callsPerTurn: 8,
   wholeDocumentAnalysis: true,
+  skills: true,
   customSystemPrompt: "",
 };
 
@@ -221,7 +228,15 @@ export type NoticeCode =
    */
   | "thinking-stopped"
   /** The answer started repeating itself, and the harness cut it there (its `answer_stopped` event). */
-  | "answer-loop-stopped";
+  | "answer-loop-stopped"
+  /**
+   * A skill's form before the first request (the harness's `skill_run` event). params: { outcome:
+   * "ran" | "none" | "skipped" }; for "ran" also { operation, column, values } (what code computed:
+   * aggregate_table's operation, its column, the filter values joined with ", "); for "skipped" also
+   * { reason } (the harness's: "missed twice", "unreadable", "cut off", "too long", "error"). The
+   * message is picked by them (`noticeMessageKey` in src/state/activity.ts).
+   */
+  | "skill-form";
 
 export type CodedError<C extends string> = {
   code: C;
@@ -270,9 +285,12 @@ export type StudioToast = {
   at: number;
 };
 
-/** One model request inside a run (a harness turn, or a whole-document pass). */
+/**
+ * One model request inside a run: a harness turn, a whole-document pass, or a skill's form (a short
+ * request before the first turn; a request, not a turn).
+ */
 export type RequestLogEntry = {
-  kind: "turn" | "document";
+  kind: "turn" | "document" | "form";
   startedAt: number;
   firstDeltaAt?: number;
   endedAt?: number;
@@ -300,7 +318,9 @@ export type MessageMetrics = {
   thoughtTokens?: number;
   thoughtTokensEstimated?: boolean;
   inputTokens?: number;
+  /** Model requests: chat turns, whole-document passes and forms. */
   requests?: number;
+  /** The harness's turns (a form is none). */
   turns?: number;
   /** "stop" | "length" | "filtered" | "error" | "aborted" | provider value. */
   finishReason?: string;

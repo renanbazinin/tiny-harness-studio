@@ -22,16 +22,21 @@ fixes its graders.
    await __acceptance.run()                                   // all 15 scenarios
    await __acceptance.run({ only: ["csv-sum", "log-fatal"] })  // some of them
    await __acceptance.run({ timeoutMs: 600000, save: false })  // longer wait per reply, no file
+   await __acceptance.run({ skills: false })                  // with the Skills setting off
    ```
 
-   `run` returns the score card and saves it (see below). `__acceptance.scenarios` lists the ids,
+   `skills` sets the Skills setting (Nerd Mode) for the run and puts it back afterwards, also when
+   the run fails; without it, the run uses the setting as it is. `run` returns the score card and
+   saves it (see below). `__acceptance.scenarios` lists the ids,
    `__acceptance.last` holds the last card. Each scenario opens a new chat; the chats stay in the
    sidebar.
 
 The runner drives the app as a user would: a new chat, the file input, the composer and its send
 button, the recipe chips. It approves URL prompts (as the old runner did). It reads each reply from
 the app's state (React's fiber tree, dev only), and it captures the text of every request sent to
-the model while a scenario runs (WebLLM's worker messages, or the fetch body for a server).
+the model while a scenario runs (WebLLM's worker messages, or the fetch body for a server). A
+skill's form is not captured: the answer is never written from it, and its lists of a column's
+values are the file's, which a reply may name in the same order.
 
 ## The gates
 
@@ -70,7 +75,7 @@ gives the numbers.
 | log-chip-errors | outage.log, errors chip | every kind of ERROR/FATAL line seen twice or more, named with its count from the log, most frequent first (in the order they are named with their counts): by message (24, 20, 16) or by service as the chip's grouped search returns them (24, 16, then 6, 4, 4, 3, 3) |
 | csv-sum | sales.csv (card) | Europe's revenue sum |
 | csv-count | sales.csv (card) | HarnessPro's order count |
-| csv-chip-totals | sales.csv, totals chip | the sums the chip's pinned `aggregate_table` call computed (recomputed from the file), each next to its group; row counts noted |
+| csv-chip-totals | sales.csv, totals chip | the sums the chip's pinned `aggregate_table` call computed (recomputed from the file), each next to its group; row counts noted. A chip's question runs without skills, so a skill's filtered call is never the one graded |
 | handbook | handbook.md (card) | the p99 target of Tier-0 mutating write APIs (the unit noted) |
 | xls-tax | broker-tax-2025.xls (an HTML table, Windows-1255) | the count of UMBRELLA INC trades |
 | xlsx-statement-he | bank-statement.xlsx, Hebrew question | the debit (חובה) total, in Hebrew (gate) |
@@ -81,8 +86,9 @@ The web scenarios of the old runner are left out while web search is paused.
 ## Where the numbers came from
 
 For each expected value the card records whether the answer states it, and where the model had
-been shown it: `tools` (a tool result of the run), `card` (a file's card or preview), `inline` (a
-file sent whole), or `nowhere`. This is reported, not graded, except that log-fatal does not count
+been shown it: `tools` (a tool result of the run, a skill's call included), `card` (a file's card
+or preview), `inline` (a file sent whole), or `nowhere`. The graders see who made each call: a
+recipe chip (`pinned`, ids `pinned_<n>`), a skill (`skill`, ids `skill_<n>`), else the model. This is reported, not graded, except that log-fatal does not count
 a line number printed on the card as evidence of reading.
 
 ## Score cards
@@ -94,16 +100,24 @@ card holds:
 - `model` (the app's label), `modelId` (preset id or server model name; the folder name),
   `backend`, `harness` (the keyhole-harness dependency in package.json; a build installed with
   `npm install --no-save` is not the one it names), `think`
-  (`on`, `off` or `unsupported`), `date`, `contextTokens` (the window the model ran with, from its
+  (`on`, `off` or `unsupported`), `skills` (the Skills setting: `on` or `off`), `date`,
+  `contextTokens` (the window the model ran with, from its
   replies) and `configuredContextTokens` (the app's setting, which a model may cap: an in-browser
   preset's window is its largest);
 - per scenario: `pass`, `notes` (those starting `fail:` are why it failed), `answer` (clipped),
-  `finish`, `errorCode`, `metrics` and `provenance`;
-- `totals`: scenarios, passed, failed, and the median time to first token and generation time.
+  `finish`, `errorCode`, `metrics`, `provenance`, and `skills` when the last reply asked for one
+  (a stopped or failed reply too): each skill's `outcome` (`ran`, `none` or `skipped`), `asks`
+  (form requests sent), `picks`, `misses`, the skip's `reason`, and the args of the `call` code
+  made;
+- `totals`: scenarios, passed, failed, and the median time to first token and generation time;
+  `forms` when some scenario asked for a skill: `asked` (scenarios that sent a form), and the skill
+  runs that `ran`, found `none` or were `skipped`, needed a second ask (`secondAsks`, after a missed
+  pick) or had a form too long for the window, never sent (`tooLong`).
 
 Times come from the reply's own metrics: `ttftMs` (start to the first token of any kind),
 `firstAnswerMs` (start to the first answer token), `generationMs` (start to end, tool turns
-included), never from the runner's wait.
+included), never from the runner's wait. `requests` counts a skill's forms too; `turns` counts the
+turn of the call code made from a form, but not the form.
 
 ## Files
 

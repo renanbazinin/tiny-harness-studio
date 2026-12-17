@@ -432,6 +432,8 @@ describe("recipe questions (pinned first steps)", () => {
       expect(calls?.[0]).toMatchObject({ id: "pinned_1", name: "search_document", args: { document_id: "sample-prod-outage", group_by: "shape" } });
       expect(calls?.every((call) => call.args.document_id === "sample-prod-outage")).toBe(true);
       expect(first?.maxTurns).toBe(3);
+      // A pinned question makes its own first call: no skill's form (skillsRun).
+      expect(first?.skills).toBe(false);
 
       const question = lastId("u");
       expect(studio.handleRegenerate(lastId("a"))).toBe("sent");
@@ -449,6 +451,7 @@ describe("recipe questions (pinned first steps)", () => {
       const plain = lab.asks[start + 3];
       expect(pinnedOf(plain)).toBeUndefined();
       expect(plain?.maxTurns).toBe(8);
+      expect(plain?.skills).toBeUndefined();
       // And Regenerate of that plain answer stays plain.
       expect(studio.handleRegenerate(lastId("a"))).toBe("sent");
       await waitForIdle(studio);
@@ -496,6 +499,8 @@ describe("recipe questions (pinned first steps)", () => {
     expect(lab.asks[start]?.model.id).toMatch(/demo/i);
     expect(pinnedOf(lab.asks[start])).toBeUndefined();
     expect(lab.asks[start]?.maxTurns).toBe(8);
+    // Nor a skill's form: the demo answers from its script (skillsRun).
+    expect(lab.asks[start]?.skills).toBe(false);
     expect(studio.exportConversationMarkdown()).toContain(QUESTION);
   }, SLOW);
 

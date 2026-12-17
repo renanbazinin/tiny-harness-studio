@@ -44,6 +44,7 @@ import {
   tokensPerSecond,
   type FinishReasonCode,
 } from "../src/state/format";
+import type { HarnessEvent } from "keyhole-harness";
 import { applyHarnessEvent, noticeMessageKey } from "../src/state/activity";
 import type {
   ChatErrorCode,
@@ -168,7 +169,18 @@ const NOTICE_CODES = Object.keys({
   "history-trimmed": true,
   "thinking-stopped": true,
   "answer-loop-stopped": true,
+  "skill-form": true,
 } satisfies Record<NoticeCode, true>) as NoticeCode[];
+
+/** The params of every case of a "skill-form" notice (see NoticeCode). */
+const SKILL_FORM_PARAMS: ReadonlyArray<Record<string, string>> = [
+  ...["sum", "average", "min", "max", "count"].flatMap((operation): Array<Record<string, string>> => [
+    { outcome: "ran", operation, column: "revenue" },
+    { outcome: "ran", operation, column: "revenue", values: "Europe, HarnessPro" },
+  ]),
+  { outcome: "none" },
+  ...["missed twice", "unreadable", "cut off", "too long", "error"].map((reason) => ({ outcome: "skipped", reason })),
+];
 
 const TOAST_CODES = Object.keys({
   "model-ready": true,
@@ -323,6 +335,7 @@ describe("message catalogs", () => {
       for (const reason of ["budget", "loop"]) {
         for (const answerStep of [0, 1]) keys.push(t(noticeKey("thinking-stopped", { reason, answerStep })));
       }
+      for (const params of SKILL_FORM_PARAMS) keys.push(t(noticeKey("skill-form", params), params));
       for (const code of TOAST_CODES) keys.push(t(`toasts.${code}`, { model: "Gemma 2 2B", seconds: 41, duration: "41s", count: 3 }));
       for (const code of FINISH_CODES) keys.push(t(`common.finish.${code}`));
       for (const group of DATE_GROUPS) keys.push(t(`time.group.${group}`));
@@ -527,6 +540,72 @@ describe("translator", () => {
       if (notice?.kind !== "notice" || notice.code === undefined) throw new Error(`no coded notice for ${event.type}`);
       expect(notice.text, JSON.stringify(event)).toBe(en(noticeKey(notice.code, notice.params), notice.params));
     }
+  });
+
+  it("words a skill's form notice by its params: what code computed, no fit, or why the form was skipped", () => {
+    const en = createTranslator("en");
+    expect(noticeMessageKey("skill-form", { outcome: "ran", operation: "sum", column: "revenue", values: "Europe" })).toBe(
+      "notices.skill-form.ran.sum.values",
+    );
+    expect(noticeMessageKey("skill-form", { outcome: "ran", operation: "count" })).toBe("notices.skill-form.ran.count");
+    expect(noticeMessageKey("skill-form", { outcome: "none" })).toBe("notices.skill-form.none");
+    expect(noticeMessageKey("skill-form", { outcome: "skipped", reason: "too long" })).toBe("notices.skill-form.skipped.too-long");
+    // Params this version does not know, or a sum without its column: the plain message.
+    expect(noticeMessageKey("skill-form", { outcome: "skipped", reason: "other" })).toBe("notices.skill-form");
+    expect(noticeMessageKey("skill-form", { outcome: "ran", operation: "sum" })).toBe("notices.skill-form");
+    expect(noticeMessageKey("skill-form")).toBe("notices.skill-form");
+    expect(en(noticeKey("skill-form", { outcome: "ran", operation: "sum", column: "revenue", values: "Europe" }), {
+      column: "revenue",
+      values: "Europe",
+    })).toBe("Table form: sum of revenue, Europe");
+    // The run stores the English message as the notice's fallback text: from the harness's skill_run event.
+    const run = (
+      call: Record<string, unknown> | undefined,
+      extra: { outcome?: "skipped"; reason?: string; asks?: 0 | 1 | 2 } = {},
+    ): Extract<HarnessEvent, { type: "skill_run" }> => ({
+      type: "skill_run",
+      timestamp: 1,
+      skill: "table-number",
+      picks: {},
+      asks: 1,
+      outcome: call ? "ran" : "none",
+      misses: [],
+      ...(call ? { call: { id: "skill_1", name: "aggregate_table", args: call } } : {}),
+      ...extra,
+    });
+    const events = [
+      run({ document_id: "sales", metrics: ["sum:revenue"], filters: [{ column: "region", op: "=", value: "Europe" }] }),
+      run({ document_id: "sales", metrics: ["avg:revenue"] }),
+      run({
+        document_id: "cards",
+        metrics: ["count"],
+        filters: [
+          { column: "Section", op: "=", value: "Card ending 9012" },
+          { column: "Amount", op: "not_empty" },
+          { column: "Section", op: "!=", value: "Total" },
+        ],
+      }),
+      run(undefined),
+      ...["missed twice", "unreadable", "cut off", "too long", "error"].map((reason) =>
+        run(undefined, { outcome: "skipped" as const, reason, asks: reason === "too long" ? 0 : 2 }),
+      ),
+    ];
+    const texts: string[] = [];
+    for (const event of events) {
+      const [notice] = applyHarnessEvent([], event);
+      if (notice?.kind !== "notice" || notice.code !== "skill-form") throw new Error(`no skill-form notice for ${JSON.stringify(event)}`);
+      expect(notice.turn).toBe(0);
+      expect(notice.tone).toBe(event.outcome === "skipped" ? "warn" : "info");
+      expect(notice.text, JSON.stringify(event)).toBe(en(noticeKey(notice.code, notice.params), notice.params));
+      texts.push(notice.text);
+    }
+    expect(texts.slice(0, 4)).toEqual([
+      "Table form: sum of revenue, Europe",
+      "Table form: average of revenue",
+      "Table form: count of rows, Card ending 9012",
+      "Table form: no number from the table fit the question.",
+    ]);
+    expect(texts.at(-2)).toBe("Table form skipped: it didn't fit in the context window.");
   });
 
   it("selects plurals by the message's own variable (`by`)", () => {

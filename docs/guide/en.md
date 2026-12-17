@@ -7,7 +7,7 @@ What the app does, which models it has and how they differ, and how thinking wor
 - **The model runs on your device.** It downloads once, then runs on your GPU inside the browser. Chats and files stay in the browser. You can also connect a local server (Ollama, LM Studio) or an API.
 - **Everything fits a small window.** A model in the browser reads 4,096 tokens at a time, about 3,000 English words. Your question, your files and the answer share that room.
 - **Large files are searched, not sent.** A small file goes to the model whole. A large one becomes a short card, and the model finds what it needs in it with exact tools: search, read lines, table totals.
-- **Code does the counting.** Sums, counts and averages over a table are computed by code, so the model doesn't have to guess them.
+- **Code does the counting.** Sums, counts and averages over a table are computed by code, so the model doesn't have to guess them. For a question about a table, the model first fills in a short form (what to compute, which column, which values), and code checks it and computes the number before the model writes.
 - **Every chat ends with an answer.** Thinking has a limit. When it is used up, the same model answers without thinking.
 - **You can check an answer.** A reply points to the lines it used, and a line under it says what the model read.
 - **Models are measured.** The same 15 test chats run in the real app, and code grades the answers.
@@ -90,8 +90,8 @@ The same panel also lists the tools the model used, such as "Worked for 9.1s · 
 - **5 and 6 December.** The harness became a package of its own, keyhole-harness. Web access was added: it is off by default, and every page needs your approval.
 - **10 to 12 December.** Qwen 3.5 4B was added. Spreadsheets are read as tables. An instant report on a file you add, one-click questions about it, and a line that says what a reply is based on.
 - **16 December.** An acceptance test of 15 chats, and a limit on thinking, so that every chat ends with an answer.
-- **17 December.** Qwen 3.5 0.8B is no longer in the list: in the tests of 15 December, before thinking had a limit, it mostly thought until it ran out of room and didn't answer. If you downloaded it, it still shows, so you can use or remove it. Gemma 3 1B is now the lightest model.
+- **17 December.** Qwen 3.5 0.8B is no longer in the list: in the tests of 15 December, before thinking had a limit, it mostly thought until it ran out of room and didn't answer. If you downloaded it, it still shows, so you can use or remove it. Gemma 3 1B is now the lightest model. For a question about a table, the model now fills in a short form first, and code computes the number from it.
 
-**Next.** The app will gather the facts from a file before the model writes. Answers will be checked before they are shown, and one that fails the check will be marked "Not verified". A new model will need a record and a passing score, not new code.
+**Next.** For tables, the app now gathers the facts before the model writes. Text files and logs come next. Answers will be checked before they are shown, and one that fails the check will be marked "Not verified". A new model will need a record and a passing score, not new code.
 
 More (in English): the [README](https://github.com/renanbazinin/tiny-harness-studio#readme), the [changelog](https://github.com/renanbazinin/tiny-harness-studio/blob/main/docs/CHANGELOG.md) and the [harness roadmap](https://github.com/renanbazinin/tiny-harness-studio/blob/main/docs/HARNESS_ROADMAP.md).

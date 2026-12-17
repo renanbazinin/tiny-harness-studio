@@ -57,7 +57,6 @@ import {
   planDocuments,
   renderToolGuide,
   sliceWhole,
-  TABLE_FORMATS,
   TOOL_NAMES,
   type Budget,
   type ChatMessage,
@@ -75,6 +74,7 @@ import {
   type ToolDeclaration,
   type ToolResult,
 } from "keyhole-harness";
+import { hasTable } from "keyhole-harness/files";
 import type { MessageKey } from "../i18n/translate";
 import { sanitizeRecipePin } from "./conversations";
 import type { RecipePin } from "./types";
@@ -1254,7 +1254,8 @@ export function recipeRoom(input: {
   const plan = input.plan ?? planDocuments(input.documents, budget);
   const messages = request?.messages ?? [];
   const extraTools = request?.extraTools ?? [];
-  const hasTables = documents.some((meta) => TABLE_FORMATS.has(meta.format));
+  // As the harness decides it: a CSV profile, or a pipe table with rows.
+  const hasTables = documents.some(hasTable);
   const wholeReads = request?.wholeReads !== false && plan.searchable.some((meta) => canBeReadWhole(meta, budget));
 
   const custom = request?.system?.trim() ?? "";

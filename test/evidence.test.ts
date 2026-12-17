@@ -47,7 +47,9 @@ async function askScripted(
 ): Promise<AskResult> {
   const { store, ids } = await loadSampleStore();
   const { model } = scriptedModel(script);
-  return askWithHarness({ store, model, documentIds: ids, messages: [{ role: "user", text: question }], ...options });
+  // The evidence of the model's own calls: no skill's form first (it would take the script's first
+  // reply). The skills' own evidence is tested below with them on.
+  return askWithHarness({ store, model, documentIds: ids, messages: [{ role: "user", text: question }], skills: false, ...options });
 }
 
 /** The demo adapter's answer to `question` on the sample files. */
@@ -202,6 +204,45 @@ describe("buildMessageEvidence on the sample files", () => {
     expect(basis.some((item) => item.code === "not-opened")).toBe(false);
   });
 
+  describe("with the skills on: a table form before the model's request", () => {
+    const EUROPE = "What is the total revenue for the Europe region?";
+    const FORM = { text: "operation: sum\ncolumn: revenue\nfilters: Europe\ngroup: none" };
+    const ANSWER = { text: "Europe's revenue was 909,530." };
+
+    /** The sample files, asked with the skills on: the script's first reply fills in the form. */
+    async function askWithSkills(script: ScriptedStep[], options: { maxTurns?: number } = {}) {
+      const { store, ids } = await loadSampleStore();
+      const scripted = scriptedModel(script);
+      const result = await askWithHarness({ store, model: scripted.model, documentIds: ids, messages: [{ role: "user", text: EUROPE }], ...options });
+      return { result, purposes: scripted.requests.map((sent) => sent.request.purpose ?? "turn") };
+    }
+
+    it("counts the skill's aggregate_table call as exact evidence, and the table it read as opened", async () => {
+      const { result, purposes } = await askWithSkills([FORM, ANSWER]);
+      expect(purposes).toEqual(["form", "turn"]);
+      expect(result.skills?.map((run) => [run.outcome, run.asks])).toEqual([["ran", 1]]);
+      expect(result.steps.map((step) => [step.id, step.turn, step.name])).toEqual([["skill_1", 1, "aggregate_table"]]);
+      const ev = buildMessageEvidence(result, { question: EUROPE });
+      expect(ev?.exact).toEqual([{ tool: "aggregate_table", documentId: "sample-sales-2026", rows: 1_220 }]);
+      const basis = answerBasis(ev);
+      expect(basis[0]).toEqual({ code: "exact-rows", tone: "ok", params: { file: "sales-2026.csv", count: 1_220 } });
+      // The model never opened the file itself, but code read the whole table for it.
+      expect(basis.some((item) => item.code === "not-opened")).toBe(false);
+      expect(warnings(ev)).toEqual([]);
+    });
+
+    it("counts neither the form nor the skill's own turn as the model's: answering at the limit is not running out of steps", async () => {
+      const { result, purposes } = await askWithSkills([FORM, ANSWER], { maxTurns: 2 });
+      expect(purposes).toEqual(["form", "turn"]);
+      // Two turns (the skill's call, then the answer) and two requests (the form, then the answer).
+      expect(result.turns).toBe(2);
+      expect(result.usage.requests).toBe(2);
+      const ev = buildMessageEvidence(result);
+      expect(ev).toMatchObject({ outOfSteps: false, toolCalls: 1 });
+      expect(answerBasis(ev).some((item) => item.code === "out-of-steps")).toBe(false);
+    });
+  });
+
   it("does not call a search that stopped early an exact count", () => {
     const steps = (stopped: boolean) =>
       [{
@@ -243,6 +284,8 @@ describe("buildMessageEvidence on the sample files", () => {
       messages: [{ role: "user", text: "prod-outage.log, lines 360–372: what happened here?" }],
       maxTurns: 2,
       plugins: [pinnedCallsPlugin(calls)],
+      // A pinned question runs without skills, as the Studio asks it (skillsRun).
+      skills: false,
     });
     expect(result.steps?.map((step) => [step.turn, step.name])).toEqual([[1, "read_document"]]);
     const ev = buildMessageEvidence(result);

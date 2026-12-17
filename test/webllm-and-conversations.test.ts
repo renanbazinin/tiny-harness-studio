@@ -368,12 +368,14 @@ describe("Language-lock directive & multi-turn conversations", () => {
 
     const history: ChatMessage[] = [];
 
-    // Turn 1: Hebrew greeting
+    // Turn 1: Hebrew greeting. Skills off in turns 1-3: this pins the chat requests' system text and
+    // roles, and a table form (the samples hold a CSV) would be each question's first request.
     const t1 = await askWithHarness({
       store,
       model: webllm,
       documentIds: ids,
       messages: [...history, { role: "user", text: "היי אחי" }],
+      skills: false,
     });
     expect(t1.answered).toBe(true);
     expect(t1.text).toContain("הכל טוב");
@@ -386,6 +388,7 @@ describe("Language-lock directive & multi-turn conversations", () => {
       model: webllm,
       documentIds: ids,
       messages: [...history, { role: "user", text: "Find FATAL in prod-outage.log" }],
+      skills: false,
     });
     expect(t2.answered).toBe(true);
     expect(t2.steps.length).toBe(1);
@@ -407,6 +410,7 @@ describe("Language-lock directive & multi-turn conversations", () => {
       model: webllm,
       documentIds: ids,
       messages: [...history, { role: "user", text: "Which node took over?" }],
+      skills: false,
     });
     expect(t3.answered).toBe(true);
     expect(t3.text).toContain("pg-prod-eu-02");

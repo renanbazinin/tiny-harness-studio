@@ -36,9 +36,22 @@ export type ToolView = {
   args: Record<string, unknown>;
   /** Made by code before the model's first turn (a recipe chip's `pinned_<n>` call). */
   pinned: boolean;
+  /** Made by code from a skill's form, before the model's first turn (a `skill_<n>` call). */
+  skill?: boolean;
   /** The result as JSON ("" when the runner could not see it). */
   result: string;
 };
+
+/** A call's view. Its id says who made it: a recipe chip (`pinned_<n>`), a skill (`skill_<n>`), else the model. */
+export function toolViewOf(id: string, name: string, args: Record<string, unknown>, result: unknown): ToolView {
+  return {
+    name,
+    args,
+    pinned: id.startsWith("pinned_"),
+    ...(id.startsWith("skill_") ? { skill: true } : {}),
+    result: result ? JSON.stringify(result) : "",
+  };
+}
 
 /** What the runner saw of one scenario run. */
 export type RunView = {

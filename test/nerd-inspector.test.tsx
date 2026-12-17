@@ -1,8 +1,8 @@
 /**
  * Nerd Mode inspector pieces rendered with react-dom/server: the execution flow's screen-reader
- * status for tool calls in flight (src/components/ExecutionTimeline.tsx) and the citation line
- * preview dialog (src/components/LinePreviewModal.tsx): where focus starts and how its lines are
- * exposed to keyboard and screen-reader users.
+ * status for tool calls in flight and its stages (src/components/ExecutionTimeline.tsx), and the
+ * citation line preview dialog (src/components/LinePreviewModal.tsx): where focus starts and how its
+ * lines are exposed to keyboard and screen-reader users.
  */
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -184,6 +184,23 @@ describe("execution flow: calls in flight", () => {
     }
     expect(createTranslator("en")("nerd.flow.thinkingStops", { count: 2 })).toBe("Thinking stopped 2 times");
     expect(createTranslator("en")("nerd.flow.answerCuts", { count: 1 })).toBe("1 repeating answer cut");
+  });
+});
+
+describe("execution flow: stages", () => {
+  it("has the model at work from the plan on: a skill's form runs before turn 1 starts", () => {
+    /** Each stage's state, in order: plan, model turn, tool calls, masking, answer, citation check. */
+    const stages = (events: HarnessEvent[]): string[] =>
+      [
+        ...render(<ExecutionTimeline events={events} steps={[]} activeCalls={[]} isRunning bypassHarness={false} />).matchAll(
+          /<li class="nerd-stage nerd-stage--(\w+)">/g,
+        ),
+      ].map((match) => match[1] ?? "");
+    const plan = { type: "plan", timestamp: MOCK_NOW, plan: { inline: [], searchable: [], cards: {} }, bypassHarness: false } as unknown as HarnessEvent;
+    const turn: HarnessEvent = { type: "turn_start", timestamp: MOCK_NOW, turn: 1, maxTurns: 4, phase: "tools" };
+    expect(stages([])).toEqual(["active", "idle", "idle", "idle", "idle", "idle"]);
+    expect(stages([plan])).toEqual(["done", "active", "idle", "idle", "idle", "idle"]);
+    expect(stages([plan, turn])).toEqual(["done", "active", "idle", "idle", "idle", "idle"]);
   });
 });
 

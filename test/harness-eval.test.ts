@@ -173,6 +173,9 @@ describe("harness-eval end-to-end scenarios", () => {
         const promptEst = JSON.stringify(req).length / 3;
         expect(promptEst).toBeLessThan(8_192 * 4);
 
+        // The table skill's form (the samples hold a CSV) comes first: no table number fits a
+        // question about the log. It is a request, not one of the turns this test scripts.
+        if (req.purpose === "form") return { text: "operation: none", calls: [] };
         step++;
         if (step === 1) {
           // Emit <tool_call> with unquoted keys + trailing comma

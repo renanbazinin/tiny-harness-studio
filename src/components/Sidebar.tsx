@@ -812,6 +812,12 @@ function HarnessSection({ studio }: SectionProps): JSX.Element {
             label={t("nerd.harness.wholeDoc")}
             description={t("nerd.harness.wholeDocHint")}
           />
+          <Switch
+            checked={config.skills}
+            onChange={(on) => update("skills", on)}
+            label={t("nerd.harness.skills")}
+            description={t("nerd.harness.skillsHint")}
+          />
           <div className="nerd-field">
             <label htmlFor={promptId} className="nerd-field__label">
               {t("nerd.harness.systemPrompt")}
