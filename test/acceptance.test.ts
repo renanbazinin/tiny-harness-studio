@@ -179,9 +179,13 @@ describe("the gates every reply passes first", () => {
     expect(failures(grade("csv-sum", "Europe's revenue is 909,530 (`filename`, L123)."))).toEqual([
       'fail: cites "filename", which is not an attached file',
     ]);
+    // Spaces inside the brackets (Qwen 3.5 4B wrote this one).
+    expect(failures(grade("csv-sum", "Europe's revenue is 909,530 ( filename L1-L1221 )."))).toEqual([
+      'fail: cites "filename", which is not an attached file',
+    ]);
     expect(grade("csv-sum", "Europe's revenue is 909,530 (sales.csv L2-L1221).").pass).toBe(true);
     // Punctuation and Markdown around a real file's name do not make it another file.
-    for (const cited of ["(sales.csv, L2)", "(sales.csv: L2)", "(`sales.csv` L2-L9)", '("sales.csv", L2)', "(**sales.csv** L2)"]) {
+    for (const cited of ["(sales.csv, L2)", "(sales.csv: L2)", "(`sales.csv` L2-L9)", '("sales.csv", L2)', "(**sales.csv** L2)", "( sales.csv L2 )"]) {
       expect(failures(grade("csv-sum", `Europe's revenue is 909,530 ${cited}.`)), cited).toEqual([]);
     }
     // The harness's id for the file (as tool results show it) names the file too; another id does not.

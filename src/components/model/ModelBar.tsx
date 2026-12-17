@@ -29,6 +29,7 @@ import {
   modelBarView,
   needsParallelLoadConfirm,
   presetName,
+  smallerPresetId,
   startsNewLoad,
 } from "./modelUi";
 import { OtherTabConfirm, OtherTabNote } from "./OtherTabNote";
@@ -207,7 +208,12 @@ export function ModelBar({
           studio={studio}
           variant="compact"
           failedPresetId={failedPresetId}
-          onSmaller={errorSuggestsSmaller(view.code) ? openPicker : undefined}
+          // As the launcher does: no "Try a smaller model" when nothing smaller can run here.
+          onSmaller={
+            errorSuggestsSmaller(view.code) && smallerPresetId(failedPresetId, studio.webGpuSupport) !== null
+              ? openPicker
+              : undefined
+          }
           onLoad={load}
           // An open picker shows (and announces) the same error in front of this bar; off screen,
           // the Nerd setup column does.

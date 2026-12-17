@@ -58,6 +58,7 @@ import {
 } from "./helpers/mockStudioState";
 
 const MIB = 1024 * 1024;
+const GEMMA3_1B = "gemma3-1b-it-q4f16_1-MLC";
 const noop = (): void => undefined;
 
 const FEATURED_IDS = new Set(FEATURED_WEBLLM_PRESETS.map((p) => p.id));
@@ -439,11 +440,12 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(html).toContain(text("model.error.smaller"));
     expect(html).toContain(`<pre dir="ltr">${esc(loadFailed.webLlmError?.detail ?? "")}</pre>`);
 
+    // The model loaded before is retired: a smaller listed one is highlighted, to download.
     const checked = radios(html).filter((c) => c.attrs["aria-checked"] === "true");
-    expect(checked.map((c) => c.attrs["data-preset-id"])).toEqual([QWEN_08B]);
+    expect(checked.map((c) => c.attrs["data-preset-id"])).toEqual([GEMMA3_1B]);
     const primary = primaryButton(html);
     expect(primary?.attrs.disabled).toBeUndefined();
-    expect(primary?.inner).toContain(rich("model.start", { model: ltr(qwenSmall) }));
+    expect(primary?.inner).toContain(rich("model.action.download", { size: esc(fmt.megabytes(getWebLlmPreset(GEMMA3_1B)?.downloadMB ?? 0)) }));
     expect(html).not.toContain(rich("model.continue", { model: ltr(qwenSmall) }));
   });
 
@@ -452,7 +454,7 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(html).toContain(text("model.crashWarning"));
     expect(tags(html).some((tag) => tag.name === "button" && tag.attrs["aria-label"] === t("common.close"))).toBe(true);
     const checked = radios(html).filter((c) => c.attrs["aria-checked"] === "true");
-    expect(checked.map((c) => c.attrs["data-preset-id"])).toEqual([QWEN_08B]);
+    expect(checked.map((c) => c.attrs["data-preset-id"])).toEqual([GEMMA3_1B]);
   });
 
   it("after a crashed load of a downloaded model: no 'Continue with' it; the cards open, the lightest highlighted", () => {
@@ -463,9 +465,9 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(buttons(html).some((b) => b.attrs["aria-expanded"] !== undefined && b.inner.includes(text("model.chooseAnother")))).toBe(false);
     const cards = radios(html);
     expect(cards).toHaveLength(FEATURED_WEBLLM_PRESETS.length);
-    expect(cards.filter((c) => c.attrs["aria-checked"] === "true").map((c) => c.attrs["data-preset-id"])).toEqual([QWEN_08B]);
-    const qwen = getWebLlmPreset(QWEN_08B);
-    expect(primaryButton(html)?.inner).toContain(rich("model.action.download", { size: esc(fmt.megabytes(qwen?.downloadMB ?? 0)) }));
+    expect(cards.filter((c) => c.attrs["aria-checked"] === "true").map((c) => c.attrs["data-preset-id"])).toEqual([GEMMA3_1B]);
+    const lightest = getWebLlmPreset(GEMMA3_1B);
+    expect(primaryButton(html)?.inner).toContain(rich("model.action.download", { size: esc(fmt.megabytes(lightest?.downloadMB ?? 0)) }));
   });
 
   it("after a crashed load the hook can name: the warning names that model", () => {
@@ -475,7 +477,7 @@ describe.each(SUPPORTED_LOCALES)("launcher hero (%s)", (locale) => {
     expect(html).not.toContain(rich("model.continue", { model: ltr(gemma) }));
     expect(tags(html).some((tag) => tag.name === "button" && tag.attrs["aria-label"] === t("common.close"))).toBe(true);
     // A model lighter than the one that crashed is highlighted.
-    expect(radios(html).filter((c) => c.attrs["aria-checked"] === "true").map((c) => c.attrs["data-preset-id"])).toEqual([QWEN_08B]);
+    expect(radios(html).filter((c) => c.attrs["aria-checked"] === "true").map((c) => c.attrs["data-preset-id"])).toEqual([GEMMA3_1B]);
   });
 
   it("after another model crashed: Continue with the model that loaded fine before, the warning naming the other", () => {
@@ -554,8 +556,11 @@ describe.each(SUPPORTED_LOCALES)("model picker (%s)", (locale) => {
   });
 
   it("model cards: the recommendation and Loading / In use reach screen readers through aria-describedby", () => {
-    const describedBy = (html: string, presetId: string): string[] =>
-      (radios(html).find((c) => c.attrs["data-preset-id"] === presetId)?.attrs["aria-describedby"] ?? "").split(" ");
+    const describedBy = (html: string, presetId: string): string[] => {
+      const card = radios(html).find((c) => c.attrs["data-preset-id"] === presetId);
+      if (!card) throw new Error(`no card for ${presetId}`);
+      return (card.attrs["aria-describedby"] ?? "").split(" ");
+    };
     const texts = (html: string, presetId: string): string[] => describedBy(html, presetId).map((id) => textOfId(html, id));
 
     const first = picker(firstVisit);
@@ -563,7 +568,7 @@ describe.each(SUPPORTED_LOCALES)("model picker (%s)", (locale) => {
     expect(recommended[0]).toBe(t("model.recommended"));
     expect(recommended).toHaveLength(2);
     expect(recommended[1]).toContain(t(`model.role.${GEMMA_2B}` as MessageKey));
-    expect(describedBy(first, QWEN_08B)).toHaveLength(1);
+    expect(describedBy(first, GEMMA3_1B)).toHaveLength(1);
 
     expect(texts(picker(loading), GEMMA_2B).slice(0, 2)).toEqual([t("model.recommended"), t("common.loading")]);
     expect(texts(picker(readyEmpty), GEMMA_2B).slice(0, 2)).toEqual([t("model.recommended"), t("model.inUse")]);
@@ -744,6 +749,15 @@ describe.each(SUPPORTED_LOCALES)("model bar (%s)", (locale) => {
     const html = bar(gpuLost);
     expect(html).toContain(text("errors.load.device-lost"));
     expect(buttons(html).map((b) => decode(b.inner))).toEqual([t("app.error.tryAgain"), t("model.error.smaller")]);
+  });
+
+  it("out of memory or GPU lost on the lightest model: no smaller model to offer", () => {
+    // Gemma 3 1B is the lightest listed model (the pick for phones): the picker would open on it again.
+    for (const state of [{ ...loadFailed, failedPresetId: GEMMA3_1B }, { ...gpuLost, failedPresetId: GEMMA3_1B }]) {
+      const labels = buttons(bar(state)).map((b) => decode(b.inner));
+      expect(labels).toContain(t("app.error.tryAgain"));
+      expect(labels).not.toContain(t("model.error.smaller"));
+    }
   });
 
   it("GPU lost: the model the hook names wins over the UI's memory of the last load", () => {

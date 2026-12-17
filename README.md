@@ -40,7 +40,7 @@ The developer view. Open it from the sidebar footer, from Settings → Advanced,
 
 ## Models
 
-1. **First visit:** the launcher suggests three models: **Gemma 2 2B** (an all-rounder that works best in English), **Qwen 3.5 2B** (shows its thinking) and **Qwen 3.5 0.8B** (lightest, for older laptops and phones). A GPU check marks the one *recommended for this device*. **Download & start** downloads the model once into browser storage. **All models** lists the other presets.
+1. **First visit:** the launcher suggests three models: **Gemma 2 2B** (an all-rounder that works best in English), **Qwen 3.5 2B** (shows its thinking) and **Gemma 3 1B** (lightest, for older laptops and phones). A GPU check marks the one *recommended for this device*. **Download & start** downloads the model once into browser storage. **All models** lists the other presets.
 2. **Return visits** start from the device: **Continue with Gemma 2 2B**, or automatically when *Load the last model at startup* is on.
 3. **While a model loads** you can type and send. The message waits and goes out when the model is ready (cancel it in the composer). Stopping a download keeps the parts already downloaded.
 4. **The model pill** in the header opens the model picker:
@@ -49,7 +49,7 @@ The developer view. Open it from the sidebar footer, from Settings → Advanced,
 5. **If loading fails** (for example, the GPU runs out of memory), the error offers *Try again*, *Try a smaller model*, or *Back to* the last model that worked, with the raw details behind a disclosure.
 6. **Scripted demo:** in **Settings → Chat → Advanced** (and in Nerd Mode). It needs no download, attaches sample files and runs real harness tools on them. The replies follow a script and do not come from a real model.
 
-Browser models (4,096-token context in the browser): Gemma 2 2B, Gemma 3 1B, Qwen 3.5 0.8B, Qwen 3.5 2B, Gemma 4 E2B, Llama 3.2 3B, Hermes 3 (Llama 3.2 3B and Llama 3.1 8B), Qwen 3.5 4B and Qwen2.5 Coder 3B. Qwen 3 4B, which Qwen 3.5 4B replaced, is no longer listed, but a downloaded copy still shows in **All models** and **Downloaded models**, so it can be started or removed.
+Browser models (4,096-token context in the browser): Gemma 2 2B, Gemma 3 1B, Qwen 3.5 2B, Gemma 4 E2B, Llama 3.2 3B, Hermes 3 (Llama 3.2 3B and Llama 3.1 8B), Qwen 3.5 4B and Qwen2.5 Coder 3B. Two models are no longer listed: Qwen 3 4B, which Qwen 3.5 4B replaced, and Qwen 3.5 0.8B, which in tests mostly thought until its token limit without answering. A downloaded copy of either still shows in **All models** and **Downloaded models**, so it can be started or removed.
 
 ## Languages
 

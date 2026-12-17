@@ -59,8 +59,8 @@ export const model = defineMessages({
     ...prefixed("model.role.", {
       "gemma-2-2b-it-q4f16_1-MLC": "All-rounder, works best in English",
       "Qwen3.5-2B-q4f16_1-MLC": "Shows its thinking",
-      "Qwen3.5-0.8B-q4f16_1-MLC": "Lightest: older laptops & phones",
-      "gemma3-1b-it-q4f16_1-MLC": "Quick answers in English",
+      "Qwen3.5-0.8B-q4f16_1-MLC": "Shows its thinking",
+      "gemma3-1b-it-q4f16_1-MLC": "Lightest: older laptops & phones",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "Reliable with tools for your files",
       "gemma-4-E2B-it-q4f16_1-MLC": "Newest Gemma, trained on many languages",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "Clear answers in English",
@@ -186,8 +186,8 @@ export const model = defineMessages({
     ...prefixed("model.role.", {
       "gemma-2-2b-it-q4f16_1-MLC": "Универсальная, лучше всего работает на английском",
       "Qwen3.5-2B-q4f16_1-MLC": "Показывает ход рассуждений",
-      "Qwen3.5-0.8B-q4f16_1-MLC": "Самая лёгкая: старые ноутбуки и телефоны",
-      "gemma3-1b-it-q4f16_1-MLC": "Быстрые ответы на английском",
+      "Qwen3.5-0.8B-q4f16_1-MLC": "Показывает ход рассуждений",
+      "gemma3-1b-it-q4f16_1-MLC": "Самая лёгкая: старые ноутбуки и телефоны",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "Надёжно работает с инструментами и файлами",
       "gemma-4-E2B-it-q4f16_1-MLC": "Новейшая Gemma, обучена на многих языках",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "Чёткие ответы на английском",
@@ -316,8 +316,8 @@ export const model = defineMessages({
     ...prefixed("model.role.", {
       "gemma-2-2b-it-q4f16_1-MLC": "לשימוש כללי, עובד הכי טוב באנגלית",
       "Qwen3.5-2B-q4f16_1-MLC": "מציג את תהליך החשיבה",
-      "Qwen3.5-0.8B-q4f16_1-MLC": "הקל ביותר: מחשבים ניידים ישנים וטלפונים",
-      "gemma3-1b-it-q4f16_1-MLC": "תשובות מהירות באנגלית",
+      "Qwen3.5-0.8B-q4f16_1-MLC": "מציג את תהליך החשיבה",
+      "gemma3-1b-it-q4f16_1-MLC": "הקל ביותר: מחשבים ניידים ישנים וטלפונים",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "עבודה אמינה עם כלים על הקבצים שלך",
       "gemma-4-E2B-it-q4f16_1-MLC": "הגרסה החדשה ביותר של Gemma, אומנה על שפות רבות",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "תשובות ברורות באנגלית",
@@ -445,8 +445,8 @@ export const model = defineMessages({
     ...prefixed("model.role.", {
       "gemma-2-2b-it-q4f16_1-MLC": "متعدد الاستخدامات، ويعمل بأفضل شكل بالإنجليزية",
       "Qwen3.5-2B-q4f16_1-MLC": "يعرض خطوات تفكيره",
-      "Qwen3.5-0.8B-q4f16_1-MLC": "الأخف: للحواسيب المحمولة القديمة والهواتف",
-      "gemma3-1b-it-q4f16_1-MLC": "إجابات سريعة بالإنجليزية",
+      "Qwen3.5-0.8B-q4f16_1-MLC": "يعرض خطوات تفكيره",
+      "gemma3-1b-it-q4f16_1-MLC": "الأخف: للحواسيب المحمولة القديمة والهواتف",
       "Hermes-3-Llama-3.2-3B-q4f16_1-MLC": "استخدام موثوق للأدوات مع ملفاتك",
       "gemma-4-E2B-it-q4f16_1-MLC": "أحدث إصدار من Gemma، مدرَّب على لغات كثيرة",
       "Llama-3.2-3B-Instruct-q4f16_1-MLC": "إجابات واضحة بالإنجليزية",
