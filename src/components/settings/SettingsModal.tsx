@@ -2,12 +2,13 @@ import { ChevronDown, Download, Play, SquareTerminal, Trash2 } from "lucide-reac
 import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from "react";
 import { getWebLlmPreset } from "../../adapters";
 import type { StudioState } from "../../hooks/useStudioState";
-import { LOCALE_INFO, Ltr, SUPPORTED_LOCALES, isLocale, useI18n } from "../../i18n";
+import { LOCALE_INFO, Ltr, SUPPORTED_LOCALES, isLocale, useI18n, type Locale } from "../../i18n";
 import { fieldDir } from "../../lib/bidi";
 import { DEFAULT_HARNESS_UI_CONFIG, WEB_ACCESS_MODES, isWebAccessMode } from "../../state/types";
 import { WEB_PROVIDER_NAMES } from "../../lib/webAccess";
 import { loadProgressDisplay } from "../../state/loadProgress";
 import { Dialog, Switch, Tabs, tabPanelProps } from "../ui";
+import { Markdown } from "../markdown/Markdown";
 import { DownloadedModels } from "../model/DownloadedModels";
 import { ConfirmButton } from "../model/InlineConfirm";
 import {
@@ -19,10 +20,11 @@ import {
   totalDownloadedBytes,
   withCurrentOption,
 } from "../model/modelUi";
+import { guideText, loadGuide } from "./guide";
 import "../model/model.css";
 import "./settings.css";
 
-type SettingsTab = "general" | "model" | "chat" | "data";
+type SettingsTab = "general" | "model" | "chat" | "data" | "guide";
 
 /** Props of the settings tab panels (exported for tests). */
 export type SettingsSectionProps = { studio: StudioState };
@@ -466,11 +468,74 @@ export function SettingsData({ studio }: SettingsSectionProps): JSX.Element {
   );
 }
 
+/** What the Guide tab holds for one language: the text, or that its load failed. */
+type GuideState = { locale: Locale; text: string | null; failed: boolean };
+
+/**
+ * Guide: docs/guide/<language>.md as Markdown, in the interface language. The file loads when the
+ * tab opens (./guide.ts); until then a status line, and after a failed load an error with Retry.
+ */
+export function SettingsGuide(): JSX.Element {
+  const { t, locale } = useI18n();
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<GuideState>(() => ({ locale, text: guideText(locale), failed: false }));
+
+  useEffect(() => {
+    let current = true;
+    void loadGuide(locale).then(
+      (text) => {
+        if (current) setLoaded({ locale, text, failed: false });
+      },
+      () => {
+        if (current) setLoaded({ locale, text: null, failed: true });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [locale, attempt]);
+
+  // The language changed since the last load: show what is already here for the new one.
+  const state: GuideState = loaded.locale === locale ? loaded : { locale, text: guideText(locale), failed: false };
+
+  if (state.text !== null) {
+    return (
+      <div className="st-guide" lang={locale}>
+        <Markdown text={state.text} />
+      </div>
+    );
+  }
+  if (state.failed) {
+    return (
+      <div className="st-section">
+        <p className="ml-hint st-error" role="alert">
+          {t("settings.guide.loadFailed")}
+        </p>
+        <button
+          type="button"
+          className="ml-btn ml-btn--sm st-reset"
+          onClick={() => {
+            setLoaded({ locale, text: null, failed: false });
+            setAttempt((n) => n + 1);
+          }}
+        >
+          {t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <p className="ml-hint" role="status">
+      {t("common.loading")}
+    </p>
+  );
+}
+
 /**
  * The settings dialog: General (language), Model (current model, auto-load, downloads, storage),
  * Chat (Think, custom instructions, collapsed Advanced: file threshold, context window — fixed at
- * 4K for in-browser models — harness and sandbox switches, Nerd Mode, the scripted demo, defaults) and Data (export,
- * delete all chats, remove downloaded models).
+ * 4K for in-browser models — harness and sandbox switches, Nerd Mode, the scripted demo, defaults), Data (export,
+ * delete all chats, remove downloaded models) and Guide (what the app does, its models, thinking).
  */
 export function SettingsModal({
   studio,
@@ -515,6 +580,7 @@ export function SettingsModal({
           { id: "model", label: t("settings.model") },
           { id: "chat", label: t("settings.chat") },
           { id: "data", label: t("settings.data") },
+          { id: "guide", label: t("settings.guide") },
         ]}
       />
       <div {...tabPanelProps(prefix, tab)} className="st-panel">
@@ -522,6 +588,7 @@ export function SettingsModal({
         {tab === "model" ? <SettingsModel studio={studio} onOpenModelPicker={onOpenModelPicker} /> : null}
         {tab === "chat" ? <SettingsChat studio={studio} onClose={onClose} /> : null}
         {tab === "data" ? <SettingsData studio={studio} /> : null}
+        {tab === "guide" ? <SettingsGuide /> : null}
       </div>
     </Dialog>
   );

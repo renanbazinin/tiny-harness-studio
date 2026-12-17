@@ -542,6 +542,8 @@
   display: flex;
   flex-direction: column;
   inline-size: 100%;
+  /* A grid item is at least as wide as its content: without this a wide table makes the sheet wider than a phone's screen. */
+  min-inline-size: 0;
   max-block-size: calc(100dvh - 48px);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-xl);

@@ -146,9 +146,28 @@
   font-size: 12.5px;
 }
 
+/*
+ * The guide (docs/guide/<language>.md as Markdown). Its model table has five columns: it keeps about
+ * the width it has in the dialog on a wide screen (560px, less the padding and a scrollbar), so on
+ * a phone it scrolls sideways instead of squeezing the last column to a word a line. Its two size
+ * columns stay on one line ("600 MB").
+ */
+.st-guide .md-table:has(th:nth-child(5)) {
+  min-inline-size: 480px;
+}
+
+.st-guide .md-table:has(th:nth-child(5)) td:is(:nth-child(3), :nth-child(4)) {
+  white-space: nowrap;
+}
+
 @media (max-width: 599px) {
   .st-panel {
     min-block-size: 0;
+  }
+
+  /* Five tabs: with less padding they fit a 360px phone in every language (Russian is the widest). */
+  .st-dialog .ui-tab {
+    padding-inline: 8px;
   }
 
   .st-select {
