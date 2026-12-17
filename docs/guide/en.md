@@ -90,7 +90,7 @@ The same panel also lists the tools the model used, such as "Worked for 9.1s · 
 - **5 and 6 December.** The harness became a package of its own, keyhole-harness. Web access was added: it is off by default, and every page needs your approval.
 - **10 to 12 December.** Qwen 3.5 4B was added. Spreadsheets are read as tables. An instant report on a file you add, one-click questions about it, and a line that says what a reply is based on.
 - **16 December.** An acceptance test of 15 chats, and a limit on thinking, so that every chat ends with an answer.
-- **17 December.** Qwen 3.5 0.8B is no longer in the list: in the tests it mostly thought until its limit and didn't answer. If you downloaded it, it still shows, so you can use or remove it. Gemma 3 1B is now the lightest model.
+- **17 December.** Qwen 3.5 0.8B is no longer in the list: in the tests of 15 December, before thinking had a limit, it mostly thought until it ran out of room and didn't answer. If you downloaded it, it still shows, so you can use or remove it. Gemma 3 1B is now the lightest model.
 
 **Next.** The app will gather the facts from a file before the model writes. Answers will be checked before they are shown, and one that fails the check will be marked "Not verified". A new model will need a record and a passing score, not new code.
 
