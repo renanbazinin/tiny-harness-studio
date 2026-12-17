@@ -1,0 +1,537 @@
+{
+  "model": "gemma3-1b-it-q4f16_1-MLC (WebGPU)",
+  "modelId": "gemma3-1b-it-q4f16_1-MLC",
+  "backend": "webgpu",
+  "harness": "github:renanbazinin/keyhole-harness#ccbffc7d7ee03b66d2e7cc5a0bec357bccde8896",
+  "think": "unsupported",
+  "date": "2026-12-17T05:02:25.185Z",
+  "contextTokens": 4096,
+  "configuredContextTokens": 8192,
+  "scenarios": [
+    {
+      "id": "capital",
+      "pass": true,
+      "notes": [],
+      "answer": "Canberra",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 520,
+        "firstAnswerMs": 520,
+        "generationMs": 587,
+        "inputTokens": 294,
+        "outputTokens": 3,
+        "decodeTps": 31.4,
+        "prefillTps": 601.5,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 332
+      },
+      "provenance": []
+    },
+    {
+      "id": "pens",
+      "pass": false,
+      "notes": [
+        "fail: total in dollars 8 is not stated"
+      ],
+      "answer": "12 pens cost 3 * 12 = $36.00\n",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 395,
+        "firstAnswerMs": 395,
+        "generationMs": 791,
+        "inputTokens": 301,
+        "outputTokens": 19,
+        "decodeTps": 46.3,
+        "prefillTps": 809.1,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 336
+      },
+      "provenance": [
+        {
+          "label": "total in dollars",
+          "value": 8,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bullets",
+      "pass": true,
+      "notes": [],
+      "answer": "*   Red\n*   Green\n*   Blue",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 405,
+        "firstAnswerMs": 405,
+        "generationMs": 643,
+        "inputTokens": 298,
+        "outputTokens": 12,
+        "decodeTps": 47.2,
+        "prefillTps": 854.8,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 335
+      },
+      "provenance": []
+    },
+    {
+      "id": "memory",
+      "pass": true,
+      "notes": [],
+      "answer": "Haifa.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 273,
+        "firstAnswerMs": 273,
+        "generationMs": 320,
+        "inputTokens": 315,
+        "outputTokens": 3,
+        "decodeTps": 43.7,
+        "prefillTps": 63.8,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 344
+      },
+      "provenance": []
+    },
+    {
+      "id": "hebrew",
+      "pass": false,
+      "notes": [
+        "fail: Hebrew question, but only 0% of the reply's letters are Hebrew",
+        "fail: does not name Paris in Hebrew (פריז)"
+      ],
+      "answer": "Paris",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 416,
+        "firstAnswerMs": 416,
+        "generationMs": 441,
+        "inputTokens": 329,
+        "outputTokens": 2,
+        "decodeTps": 42,
+        "prefillTps": 836.7,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 366
+      },
+      "provenance": []
+    },
+    {
+      "id": "note-inline",
+      "pass": true,
+      "notes": [],
+      "answer": "The deployment window is Saturday 03:00-03:20 UTC.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 699,
+        "firstAnswerMs": 699,
+        "generationMs": 1189,
+        "inputTokens": 714,
+        "outputTokens": 20,
+        "decodeTps": 40.5,
+        "prefillTps": 1096.9,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 758
+      },
+      "provenance": [
+        {
+          "label": "day",
+          "value": "Saturday",
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        },
+        {
+          "label": "start time",
+          "value": "03:00",
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-fatal",
+      "pass": false,
+      "notes": [
+        "fail: copies prompt text: \"end file card outage log which database node failed in\"",
+        "fail: node pg-prod-eu-01 is not named",
+        "fail: root cause not named (NVMe controller firmware stall on /dev/nvme0n1 caused fsync stall)",
+        "gives line 368; the card prints L368, so that alone is no sign of reading",
+        "no tool result showed the FATAL line"
+      ],
+      "answer": "Span: 2026-11-18T02:00:01.238Z INFO [api-gateway] az=eu-west-1a req=0x40cf5f1f8fff route=/v2/orders status=200 latency_ms=96 b\nTop issues:\n  [FATAL x1 L368] FATAL [db-router] incident=INC-<n> node=pg-prod-eu-<n> replication_lag_ms=<n> threshold_ms=<n> \n  [ERROR x24 L29] ERROR [auth-proxy] az=eu-west-<n>b req=<hex> key=sess_<n> timeout_ms=<n> msg=<s>\n  [ERROR x16 L3] ERROR [checkout-svc] az=eu-app-c req=<hex> order=ord_<n> attempts=<n> msg=<s>\n  [ERROR x6 L139] ERROR [inventory-worker] az=eu-west-<n>a req=<hex> upstream=<ip> timeout_ms=<n> msg=<s>\n  [ERROR x4 L103] ERROR [auth-proxy] az=eu-west-a req=<hex> upstream=<ip> timeout_ms=<n> msg=<s>\nPreview:\n  1| 2026-11-18T02:00:01.238Z INFO [api-gateway] az=eu-west-1a req=0x40cf5f1f8fff route=/v2/orders status=200 latency_ms=96 b\n  2| 2026-11-18T02:00:03.375Z INFO [checkout-svc] az=eu-west-1b req=0x9dd367dfbfff route=/v2/payments/authorize status=200 la\n  3| 2026-11-18T02:00:06.361Z ERROR [checkout-svc] az=eu-west-1c req=0x4ae02f1e0fff order=ord_79248 attempts=3 msg=\"Retry bud\"\n  4| 2026-11-18T02:00:10.451Z INFO [inventory-worker] az=eu-west-1a req=0xc13e2f96dfff route=/v2/inventory/reserve status=200\n  5| 2026-11-18T02:00:14.702Z INFO [ledger-sync] az=eu-west-1b req=0xc5101ef48fff route=/v2/session/verify status=200 latency\n  6| 6L139 ERROR [inventory-worker] az=eu-west-1a req=0xd2cc3c70efff route=/v2/inventory/reserve status=200\n  7| 10L393 ERROR [auth-proxy] az=eu-west-1b req=0x5fb7e7466fff route=/v2/cart/sync status=200 latency…",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1458,
+        "firstAnswerMs": 1458,
+        "generationMs": 24575,
+        "inputTokens": 1677,
+        "outputTokens": 791,
+        "decodeTps": 35.2,
+        "prefillTps": 1203,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1693
+      },
+      "provenance": [
+        {
+          "label": "node",
+          "value": "pg-prod-eu-01",
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        },
+        {
+          "label": "FATAL line",
+          "value": 368,
+          "inAnswer": false,
+          "seenIn": [
+            "card"
+          ]
+        },
+        {
+          "label": "cause word",
+          "value": "NVMe",
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log-chip-errors",
+      "pass": false,
+      "notes": [
+        "clicked the chip \"Summarize the errors in outage.log: what failed, how often, and the likely cause\"",
+        "fail: ranking by message: \"Redis read timeout waiting for session key <id>\" is not named",
+        "fail: ranking by message: \"Upstream timeout connecting to payment-svc at <ip>\" is named without 20",
+        "fail: ranking by message: \"Retry budget exhausted for order <id> against pg-primary-rw\" is not named",
+        "does not name the FATAL line's cause"
+      ],
+      "answer": "```\nSummary of errors in outage.log:\n\nFATAL [db-router] incident=INC-<n> node=pg-prod-eu-8a4f062b\nERROR [auth-proxy] az=eu-west-<n>b req=<hex> key=sess_<n> timeout_ms=<n> msg=<s>\nERROR [checkout-svc] az=eu-west-<n>c req=<hex> order=ord_<n> attempts=<n> msg=<s>\nERROR [inventory-worker] az=eu-west-<n>a req=<hex> upstream=<ip> timeout_ms=<n> msg=<s>\nERROR [auth-proxy] az=eu-part-1a req=0x40cf5f1f8fff route=/v2/orders status=200 latency_ms=96 b\nError:  The following error occurred:  \"Handled request cleanly\"\n```\n",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 2847,
+        "firstAnswerMs": 2847,
+        "generationMs": 9497,
+        "inputTokens": 3279,
+        "outputTokens": 207,
+        "decodeTps": 31.6,
+        "prefillTps": 1168.9,
+        "requests": 1,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 3199
+      },
+      "provenance": [
+        {
+          "label": "count of \"Redis read timeout waiting for session key <id>\"",
+          "value": 24,
+          "inAnswer": false,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        },
+        {
+          "label": "count of \"Upstream timeout connecting to payment-svc at <ip>\"",
+          "value": 20,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        },
+        {
+          "label": "count of \"Retry budget exhausted for order <id> against pg-primary-rw\"",
+          "value": 16,
+          "inAnswer": false,
+          "seenIn": [
+            "tools",
+            "card"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-sum",
+      "pass": false,
+      "notes": [
+        "fail: Europe revenue 909530 is not stated"
+      ],
+      "answer": "```json\n{\n  \"revenue\": 7800,\n  \"region\": \"Europe\",\n  \"quarter\": \"Q1\",\n  \"product\": \"HarnessPro\",\n  \"units\": \"12\",\n  \"category\": \"Self-Serve\"\n}\n```\n",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1329,
+        "firstAnswerMs": 1329,
+        "generationMs": 3095,
+        "inputTokens": 1349,
+        "outputTokens": 67,
+        "decodeTps": 38,
+        "prefillTps": 1073.1,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1361
+      },
+      "provenance": [
+        {
+          "label": "Europe revenue",
+          "value": 909530,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-count",
+      "pass": false,
+      "notes": [
+        "fail: HarnessPro orders 306 is not stated"
+      ],
+      "answer": "6\n",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1154,
+        "firstAnswerMs": 1154,
+        "generationMs": 1224,
+        "inputTokens": 1349,
+        "outputTokens": 3,
+        "decodeTps": 30.5,
+        "prefillTps": 1199.9,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1361
+      },
+      "provenance": [
+        {
+          "label": "HarnessPro orders",
+          "value": 306,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "csv-chip-totals",
+      "pass": false,
+      "notes": [
+        "clicked the chip \"Show the totals in sales.csv\"",
+        "fail: sum:revenue: Europe is not named",
+        "fail: sum:revenue: APAC is not named",
+        "fail: sum:revenue: LATAM is not named",
+        "fail: sum:revenue: North America is not named",
+        "the chip asked for count, sum:revenue by [\"region\"]",
+        "row counts not given"
+      ],
+      "answer": "```text\nThe file \"sales.csv\" contains 52,221 lines. The file is not in context. Use tools to search, read lines, or analyze whole.\n\n```",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 993,
+        "firstAnswerMs": 3192,
+        "generationMs": 4338,
+        "inputTokens": 2328,
+        "outputTokens": 97,
+        "decodeTps": 38.1,
+        "prefillTps": 1332,
+        "requests": 2,
+        "turns": 2,
+        "contextTokens": 4096,
+        "finalSentTokens": 1186
+      },
+      "provenance": [
+        {
+          "label": "sum:revenue of Europe",
+          "value": 909530,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of APAC",
+          "value": 876130,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of LATAM",
+          "value": 879230,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        },
+        {
+          "label": "sum:revenue of North America",
+          "value": 912210,
+          "inAnswer": false,
+          "seenIn": [
+            "tools"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handbook",
+      "pass": false,
+      "notes": [
+        "fail: p99 target (ms) 420 is not stated",
+        "the unit (ms) is not next to the number"
+      ],
+      "answer": "I'm sorry, I do not have the information about the p99 latency target for Tier-0 mutating write APIs. I am unable to access external data sources.",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1124,
+        "firstAnswerMs": 1124,
+        "generationMs": 2076,
+        "inputTokens": 1311,
+        "outputTokens": 36,
+        "decodeTps": 37.4,
+        "prefillTps": 1207.1,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1340
+      },
+      "provenance": [
+        {
+          "label": "p99 target (ms)",
+          "value": 420,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xls-tax",
+      "pass": false,
+      "notes": [
+        "fail: UMBRELLA INC trades 3 is not stated"
+      ],
+      "answer": "13",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 1168,
+        "firstAnswerMs": 1168,
+        "generationMs": 1246,
+        "inputTokens": 1374,
+        "outputTokens": 3,
+        "decodeTps": 29.3,
+        "prefillTps": 1216.3,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 1385
+      },
+      "provenance": [
+        {
+          "label": "UMBRELLA INC trades",
+          "value": 3,
+          "inAnswer": false,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-statement-he",
+      "pass": false,
+      "notes": [
+        "fail: Hebrew question, but only 0% of the reply's letters are Hebrew"
+      ],
+      "answer": "5630.5",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 713,
+        "firstAnswerMs": 713,
+        "generationMs": 886,
+        "inputTokens": 775,
+        "outputTokens": 7,
+        "decodeTps": 35.7,
+        "prefillTps": 1175.3,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 803
+      },
+      "provenance": [
+        {
+          "label": "debit total",
+          "value": 5630.5,
+          "inAnswer": true,
+          "seenIn": [
+            "inline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xlsx-cards",
+      "pass": false,
+      "notes": [
+        "fail: card 9012 total 1273.9 is not stated"
+      ],
+      "answer": "1250\n",
+      "finish": "stop",
+      "metrics": {
+        "ttftMs": 624,
+        "firstAnswerMs": 624,
+        "generationMs": 744,
+        "inputTokens": 653,
+        "outputTokens": 6,
+        "decodeTps": 43,
+        "prefillTps": 1118,
+        "requests": 1,
+        "turns": 1,
+        "contextTokens": 4096,
+        "finalSentTokens": 687
+      },
+      "provenance": [
+        {
+          "label": "card 9012 total",
+          "value": 1273.9,
+          "inAnswer": false,
+          "seenIn": [
+            "nowhere"
+          ]
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "scenarios": 15,
+    "passed": 4,
+    "failed": 11,
+    "medianTtftMs": 713,
+    "medianGenerationMs": 1189
+  }
+}

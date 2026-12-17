@@ -156,7 +156,6 @@ function askResult(over: Partial<AskResult> = {}): AskResult {
 }
 
 const F16_WITH_F32 = WEBLLM_PRESETS.find((p) => p.id === "Qwen3.5-0.8B-q4f16_1-MLC");
-const HIDDEN_F32 = WEBLLM_PRESETS.find((p) => p.id === "Qwen3.5-0.8B-q4f32_1-MLC");
 const F16_ONLY = WEBLLM_PRESETS.find((p) => p.id === "gemma3-1b-it-q4f16_1-MLC");
 const GPU: WebGpuSupport = { supported: true, hasShaderF16: true };
 
@@ -422,7 +421,8 @@ describe("stored settings", () => {
 
   it("finds the preset to load: exact id, trimmed, or the preset of an FP32 build", () => {
     expect(presetForLoad("  gemma3-1b-it-q4f16_1-MLC ")?.id).toBe("gemma3-1b-it-q4f16_1-MLC");
-    expect(presetForLoad("Qwen3.5-0.8B-q4f32_1-MLC")?.id).toBe("Qwen3.5-0.8B-q4f32_1-MLC");
+    // A retired model's FP32 build: its preset, which still loads it.
+    expect(presetForLoad("Qwen3.5-0.8B-q4f32_1-MLC")?.id).toBe("Qwen3.5-0.8B-q4f16_1-MLC");
     expect(presetForLoad("gemma-2-2b-it-q4f32_1-MLC")?.id).toBe("gemma-2-2b-it-q4f16_1-MLC");
     expect(presetForLoad("")).toBeUndefined();
     expect(presetForLoad("nope")).toBeUndefined();
@@ -764,7 +764,7 @@ describe("cleanHarnessEvent", () => {
 
 describe("cache deletion guard", () => {
   it("lists the builds of a preset", () => {
-    expect(F16_WITH_F32 && HIDDEN_F32 && F16_ONLY).toBeTruthy();
+    expect(F16_WITH_F32 && F16_ONLY).toBeTruthy();
     expect(presetBuildIds("Qwen3.5-0.8B-q4f16_1-MLC")).toEqual(["Qwen3.5-0.8B-q4f16_1-MLC", "Qwen3.5-0.8B-q4f32_1-MLC"]);
     expect(presetBuildIds("Qwen3.5-0.8B-q4f32_1-MLC")).toEqual(["Qwen3.5-0.8B-q4f32_1-MLC"]);
     expect(presetBuildIds("gemma3-1b-it-q4f16_1-MLC")).toEqual(["gemma3-1b-it-q4f16_1-MLC"]);
@@ -1100,9 +1100,9 @@ describe("loadSizeHints", () => {
     expect(
       loadSizeHints(GEMMA2, NO_F16, { [GEMMA2_F32]: { cached: true, bytes: 1_572_864_000, totalBytes: 1_572_864_000 } }),
     ).toEqual({ totalMB: 1500, cachedHint: true });
-    // An FP32 build with its own preset entry has a listed size.
-    expect(loadSizeHints(QWEN_08, NO_F16, {})).toEqual({ totalMB: 600, cachedHint: false });
-    expect(loadSizeHints(QWEN_08, NO_F16, { [QWEN_08_F32]: { cached: true } })).toEqual({ totalMB: 600, cachedHint: true });
+    // No FP32 build has a preset entry of its own (one card per model), so none has a listed size.
+    expect(loadSizeHints(QWEN_08, NO_F16, {})).toEqual({ cachedHint: false });
+    expect(loadSizeHints(QWEN_08, NO_F16, { [QWEN_08_F32]: { cached: true } })).toEqual({ cachedHint: true });
   });
 });
 

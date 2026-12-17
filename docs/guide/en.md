@@ -19,8 +19,7 @@ What the app does, which models it has and how they differ, and how thinking wor
 | Model | Thinks | Download | GPU memory | In short |
 | --- | --- | --- | --- | --- |
 | Gemma 2 2B | No | 1.4 GB | 1.9 GB | All-rounder, works best in English |
-| Gemma 3 1B | No | 600 MB | 711 MB | Quick answers in English |
-| Qwen 3.5 0.8B | Yes | 600 MB | 1.6 GB | Lightest: older laptops & phones |
+| Gemma 3 1B | No | 600 MB | 711 MB | Lightest: older laptops & phones |
 | Qwen 3.5 2B | Yes | 1.4 GB | 2.2 GB | Shows its thinking |
 | Hermes 3 3B | No | 1.8 GB | 2.2 GB | Reliable with tools for your files |
 | Gemma 4 E2B | No | 2.2 GB | 3.3 GB | Newest Gemma, trained on many languages |
@@ -30,7 +29,7 @@ What the app does, which models it has and how they differ, and how thinking wor
 | Qwen 2.5 Coder 3B | No | 1.9 GB | 2.4 GB | Code, regex and log files |
 
 - **Sizes.** The download happens once, and the model is kept in the browser. GPU memory is what the model needs while it is loaded. Up to 1.7 GB suits phones and older laptops, up to 2.5 GB suits most laptops, and more needs a strong GPU.
-- **Suggested first.** Gemma 2 2B, Qwen 3.5 2B and Qwen 3.5 0.8B. The start screen marks the one that fits your device.
+- **Suggested first.** Gemma 2 2B, Qwen 3.5 2B and Gemma 3 1B. The start screen marks the one that fits your device.
 - **Language.** These models are small and trained mostly on English. They are weak in Hebrew.
 
 ### Server or API
@@ -46,7 +45,7 @@ Right answers in the same 15 test chats, and the usual time for a reply (15 and 
 | Qwen 3.5 2B | 9 of 15, about 36 s | 9 of 15, about 6 s |
 | Qwen 3.5 4B | 13 of 15, about 15 s | 9 of 15, about 6 s |
 
-Thinking helps the 4B a lot. For the 2B it changed almost nothing, and the wait was six times as long. The other models have no score from this test yet.
+Thinking helps the 4B a lot. For the 2B it changed almost nothing, and the wait was six times as long. Gemma 3 1B got 4 of 15 right on 17 December, usually in about a second. It got only one of the 10 questions about files right, and it answered neither Hebrew question in Hebrew. The other models have no score from this test yet.
 
 ## Thinking
 
@@ -54,7 +53,7 @@ A thinking model reasons step by step before it answers. That takes longer, and 
 
 ### Which models think
 
-- **In the browser:** the Qwen 3.5 models (0.8B, 2B, 4B). The other models don't think: they have no **Think** button, and the setting changes nothing for them.
+- **In the browser:** the Qwen 3.5 models (2B, 4B). The other models don't think: they have no **Think** button, and the setting changes nothing for them.
 - **Server or API:** the app can't know, so the **Think** button is always shown. It matters only if the model you connected is a thinking model.
 
 ### Turning it on and off
@@ -91,6 +90,7 @@ The same panel also lists the tools the model used, such as "Worked for 9.1s · 
 - **5 and 6 December.** The harness became a package of its own, keyhole-harness. Web access was added: it is off by default, and every page needs your approval.
 - **10 to 12 December.** Qwen 3.5 4B was added. Spreadsheets are read as tables. An instant report on a file you add, one-click questions about it, and a line that says what a reply is based on.
 - **16 December.** An acceptance test of 15 chats, and a limit on thinking, so that every chat ends with an answer.
+- **17 December.** Qwen 3.5 0.8B is no longer in the list: in the tests of 15 December, before thinking had a limit, it mostly thought until it ran out of room and didn't answer. If you downloaded it, it still shows, so you can use or remove it. Gemma 3 1B is now the lightest model.
 
 **Next.** The app will gather the facts from a file before the model writes. Answers will be checked before they are shown, and one that fails the check will be marked "Not verified". A new model will need a record and a passing score, not new code.
 

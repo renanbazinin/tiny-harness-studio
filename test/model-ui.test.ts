@@ -128,11 +128,11 @@ describe("per-preset copy", () => {
   });
 
   it("lists exactly the three featured picks first and never a hidden build", () => {
-    expect(FEATURED_WEBLLM_PRESETS.map((p) => p.id)).toEqual([GEMMA_2B, QWEN_2B, QWEN_08B]);
+    expect(FEATURED_WEBLLM_PRESETS.map((p) => p.id)).toEqual([GEMMA_2B, QWEN_2B, GEMMA3_1B]);
     expect(VISIBLE_WEBLLM_PRESETS.some((p) => p.hidden)).toBe(false);
-    const hidden = WEBLLM_PRESETS.find((p) => p.hidden);
-    expect(hidden).toBeDefined();
-    expect(isSelectable(hidden, F16)).toBe(false);
+    // A hidden FP32 build of a listed preset (none is in the catalog today) never has a card.
+    const hiddenBuild = { ...preset(QWEN_2B), id: "Qwen3.5-2B-q4f32_1-MLC", hidden: true };
+    expect(isSelectable(hiddenBuild, F16)).toBe(false);
   });
 });
 
@@ -166,15 +166,16 @@ describe("GPU and fit", () => {
   });
 
   it("finds the lightest and a smaller model", () => {
-    expect(lightestPresetId(F16, FEATURED_WEBLLM_PRESETS)).toBe(QWEN_08B);
+    expect(lightestPresetId(F16, FEATURED_WEBLLM_PRESETS)).toBe(GEMMA3_1B);
     expect(lightestPresetId(F16)).toBe(GEMMA3_1B);
     expect(lightestPresetId(NO_F16)).not.toBe(GEMMA3_1B);
     expect(lightestPresetId(NO_WEBGPU)).toBeNull();
-    expect(smallerPresetId(GEMMA_2B, F16)).toBe(QWEN_08B);
-    expect(smallerPresetId(QWEN_2B, F16)).toBe(QWEN_08B);
+    expect(smallerPresetId(GEMMA_2B, F16)).toBe(GEMMA3_1B);
+    expect(smallerPresetId(QWEN_2B, F16)).toBe(GEMMA3_1B);
+    // A retired model (still loadable from storage) that ran out of memory: the lightest smaller one.
     expect(smallerPresetId(QWEN_08B, F16)).toBe(GEMMA3_1B);
     expect(smallerPresetId(GEMMA3_1B, F16)).toBeNull();
-    expect(smallerPresetId(null, F16)).toBe(QWEN_08B);
+    expect(smallerPresetId(null, F16)).toBe(GEMMA3_1B);
     expect(errorSuggestsSmaller("out-of-memory")).toBe(true);
     expect(errorSuggestsSmaller("device-lost")).toBe(true);
     expect(errorSuggestsSmaller("network")).toBe(false);
@@ -212,7 +213,6 @@ describe("sizes", () => {
       cache({
         [GEMMA_2B]: downloaded(GEMMA_2B),
         [QWEN_2B]: { cached: false, partialBytes: 200 * MIB, totalBytes: 1400 * MIB },
-        "Qwen3.5-0.8B-q4f32_1-MLC": { cached: true, bytes: 600 * MIB },
       }),
     );
     expect(list.map((m) => [m.preset.id, m.partial])).toEqual([
@@ -227,15 +227,15 @@ describe("sizes", () => {
 describe("launcher selection and primary button", () => {
   it("highlights loading → smaller after OOM → lightest after a crash → loaded → last → recommended", () => {
     expect(defaultSelectedPresetId(selection())).toBe(GEMMA_2B);
-    expect(defaultSelectedPresetId(selection({ recommendedPresetId: QWEN_08B }))).toBe(QWEN_08B);
+    expect(defaultSelectedPresetId(selection({ recommendedPresetId: GEMMA3_1B }))).toBe(GEMMA3_1B);
     expect(defaultSelectedPresetId(selection({ lastLoadedPresetId: LLAMA_3B }))).toBe(LLAMA_3B);
     // A saved FP32 build maps back to its listed preset.
-    expect(defaultSelectedPresetId(selection({ lastLoadedPresetId: "Qwen3.5-0.8B-q4f32_1-MLC" }))).toBe(QWEN_08B);
+    expect(defaultSelectedPresetId(selection({ lastLoadedPresetId: "Qwen3.5-2B-q4f32_1-MLC" }))).toBe(QWEN_2B);
     expect(defaultSelectedPresetId(selection({ lastLoadedPresetId: LLAMA_3B, loadedPresetId: QWEN_2B }))).toBe(QWEN_2B);
-    expect(defaultSelectedPresetId(selection({ lastLoadCrashed: true, lastLoadedPresetId: GEMMA_2B }))).toBe(QWEN_08B);
+    expect(defaultSelectedPresetId(selection({ lastLoadCrashed: true, lastLoadedPresetId: GEMMA_2B }))).toBe(GEMMA3_1B);
     expect(
       defaultSelectedPresetId(selection({ errorCode: "out-of-memory", failedPresetId: GEMMA_2B, lastLoadedPresetId: GEMMA_2B })),
-    ).toBe(QWEN_08B);
+    ).toBe(GEMMA3_1B);
     expect(defaultSelectedPresetId(selection({ errorCode: "network", failedPresetId: QWEN_2B }))).toBe(GEMMA_2B);
     expect(defaultSelectedPresetId(selection({ errorCode: "unreachable", failedPresetId: QWEN_2B }))).toBe(GEMMA_2B);
     expect(defaultSelectedPresetId(selection({ loadingPresetId: QWEN_2B, lastLoadCrashed: true }))).toBe(QWEN_2B);
@@ -370,7 +370,7 @@ describe("launcher and model bar states", () => {
       chooserCollapsed: false,
     });
     expect(launcherView({ ...crash, lastLoadCrashed: false })).toMatchObject({ continuePresetId: GEMMA_2B, chooserCollapsed: true });
-    expect(defaultSelectedPresetId(selection({ lastLoadCrashed: true, lastLoadedPresetId: GEMMA_2B }))).toBe(QWEN_08B);
+    expect(defaultSelectedPresetId(selection({ lastLoadCrashed: true, lastLoadedPresetId: GEMMA_2B }))).toBe(GEMMA3_1B);
 
     const bar = modelBarView({
       ...cached,
@@ -507,7 +507,7 @@ describe("crashed loads", () => {
     expect(vram(after(LLAMA_3B))).toBeLessThan(vram(LLAMA_3B));
     expect(vram(after(GEMMA_2B))).toBeLessThan(vram(GEMMA_2B));
     // Unknown: the lightest suggested model.
-    expect(after(null)).toBe(QWEN_08B);
+    expect(after(null)).toBe(GEMMA3_1B);
     // Not after the crash is forgotten.
     expect(defaultSelectedPresetId(selection({ lastLoadCrashedPresetId: GEMMA_2B, lastLoadedPresetId: GEMMA_2B }))).toBe(GEMMA_2B);
   });
@@ -544,7 +544,7 @@ describe("failed preset", () => {
   });
 });
 
-describe("retired presets (Qwen 3 4B, replaced by Qwen 3.5 4B)", () => {
+describe("retired presets (Qwen 3 4B, replaced by Qwen 3.5 4B; Qwen 3.5 0.8B, dropped)", () => {
   const QWEN3_4B = "Qwen3-4B-q4f16_1-MLC";
   const QWEN3_4B_F32 = "Qwen3-4B-q4f32_1-MLC";
   const QWEN35_4B = "Qwen3.5-4B-q4f16_1-MLC";
@@ -552,10 +552,10 @@ describe("retired presets (Qwen 3 4B, replaced by Qwen 3.5 4B)", () => {
   const stored = cache({ [QWEN3_4B]: downloaded(QWEN3_4B) });
   const partly = cache({ [QWEN3_4B]: { cached: false, partialBytes: 300 * MIB, totalBytes: 2158 * MIB } });
 
-  it("tells a retired preset from a hidden FP32 build, and shows each id as its card", () => {
-    expect(WEBLLM_PRESETS.filter(isRetiredPreset).map((p) => p.id)).toEqual([QWEN3_4B]);
+  it("tells a retired preset from a listed one, and shows each id (an FP32 build too) as its card", () => {
+    expect(WEBLLM_PRESETS.filter(isRetiredPreset).map((p) => p.id)).toEqual([QWEN_08B, QWEN3_4B]);
     expect(isRetiredPreset(preset(QWEN3_4B))).toBe(true);
-    expect(isRetiredPreset(WEBLLM_PRESETS.find((p) => p.id === QWEN_08B_F32))).toBe(false);
+    expect(isRetiredPreset(preset(QWEN_08B))).toBe(true);
     expect(isRetiredPreset(preset(QWEN35_4B))).toBe(false);
     expect(isRetiredPreset(undefined)).toBe(false);
     expect(cardIdFor(QWEN3_4B)).toBe(QWEN3_4B);
@@ -576,7 +576,7 @@ describe("retired presets (Qwen 3 4B, replaced by Qwen 3.5 4B)", () => {
     expect(ids({ loadingPresetId: QWEN3_4B })).toContain(QWEN3_4B);
     expect(ids({ loadedPresetId: QWEN3_4B_F32 })).toContain(QWEN3_4B);
     expect(ids({ cachedModels: stored })).toHaveLength(visible.length + 1);
-    expect(ids({ cachedModels: cache({ [QWEN_08B_F32]: { cached: true, bytes: 600 * MIB } }) })).toEqual(visible);
+    expect(ids({ cachedModels: cache({ [QWEN_08B]: downloaded(QWEN_08B) }) })).toEqual([...visible.slice(0, 2), QWEN_08B, ...visible.slice(2)]);
   });
 
   it("lists a stored copy in Downloaded models with its size, so it can be removed", () => {

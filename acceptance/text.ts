@@ -114,8 +114,8 @@ export function scriptOf(text: string): Script | undefined {
 // Citations
 // ---------------------------------------------------------------------------
 
-/** "(name L12)", "(name L12-L20)", "(name L3, L9)": the citation form the harness asks for. */
-const CITATION = /\(([^()\s]+)\s+L\d+[^()]*\)/g;
+/** "(name L12)", "(name L12-L20)", "(name L3, L9)", "( name L12 )": the citation form the harness asks for. */
+const CITATION = /\(\s*([^()\s]+)\s+L\d+[^()]*\)/g;
 
 /** A line reference such as "L3" or "L3-L9": "(L3, L462)" lists lines, and names no file. */
 const LINE_REFERENCE = /^L\d+(?:-L?\d+)?$/i;
