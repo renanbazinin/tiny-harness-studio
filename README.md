@@ -4,6 +4,8 @@
 
 A browser-native chat app for small LLMs, built on the [`llm-large-files`](https://github.com/renanbazinin/llm-large-files) harness. Models run on your GPU inside a Web Worker (WebGPU via `@mlc-ai/web-llm`), or on a local server or API (Ollama, LM Studio, any OpenAI-compatible endpoint). Files up to **5,000 tokens** are sent in full; larger files become short cards that the model searches with exact tools.
 
+**Short guide** to the models, how they differ, and when they think: [English](docs/guide/en.md), [Русский](docs/guide/ru.md), [עברית](docs/guide/he.md), [العربية](docs/guide/ar.md). The app shows the same text in **Settings → Guide**.
+
 ---
 
 ## The app
@@ -21,7 +23,7 @@ A browser-native chat app for small LLMs, built on the [`llm-large-files`](https
   - Binary `.xls` workbooks are read with [SheetJS](https://sheetjs.com/), which the app loads the first time you add one; Excel 5.0/95 files work too, their text decoded from the workbook's code page. A password-protected or damaged `.xls` can't be read: save it as CSV UTF-8 or `.xlsx` without a password and add it again.
   - Plain CSV and text files in Windows-1255 (older Hebrew exports) are decoded as Hebrew instead of turning into `�`.
 - **Recipe chips** for an attached file that is sent as a card: *errors* and *what happened at the end* for a log, *totals* for a table (also a small one), an *outline* for Markdown, text or code. The app makes the first tool call itself (a grouped error search with real example lines, the last lines, exact table totals, the file's outline), so the model starts from exact evidence and only writes the answer. Regenerate runs the same first step again. Not offered for the sample files, in the scripted demo, or with the file harness off.
-- **Settings** (sidebar footer, or from the model picker): language, model (unload, load the last model at startup), chat (think before answering, custom instructions, web access), data, and an **Advanced** section (file harness, inline threshold, context window, Nerd Mode).
+- **Settings** (sidebar footer, or from the model picker): language, model (unload, load the last model at startup), chat (think before answering, custom instructions, web access), data, a **Guide** tab (the models, when they think, and when you can read the thinking), and an **Advanced** section (file harness, inline threshold, context window, Nerd Mode).
 - **Web access** (Settings → Chat, off by default) gives the model `web_search` and `web_fetch`, straight from the browser with no server of ours:
   - *Free public sources:* searches Wikipedia, Hacker News and GitHub; the browser fetches pages itself, so sites that refuse cross-origin reads give a clear error (Wikipedia articles and GitHub READMEs go through their open APIs).
   - *Tavily* or *Exa* with your own API key (kept only for the browser session, never exported): searches go to that service; pages are read through [Jina Reader](https://jina.ai/reader/), which sees each address. Without a key, search falls back to the free sources.

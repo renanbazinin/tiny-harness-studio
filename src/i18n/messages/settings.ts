@@ -1,5 +1,6 @@
 /**
- * Settings dialog (src/components/settings): General, Model, Chat (+ Advanced) and Data tabs.
+ * Settings dialog (src/components/settings): General, Model, Chat (+ Advanced), Data and Guide tabs.
+ * The guide's own text is not here: it is docs/guide/<language>.md.
  * Model rows, sizes and storage lines reuse the `model` namespace.
  *
  * Placeholders: {size} a size from `fmt.bytes` / a token count from `common.tokens`;
@@ -14,7 +15,9 @@ export const settings = defineMessages({
     "settings.model": "Model",
     "settings.chat": "Chat",
     "settings.data": "Data",
+    "settings.guide": "Guide",
     "settings.language.hint": "The model replies in the language you write in.",
+    "settings.guide.loadFailed": "Couldn't load the guide. Check your connection and try again.",
 
     "settings.model.current": "Current model",
     "settings.model.unload": "Unload",
@@ -87,7 +90,9 @@ export const settings = defineMessages({
     "settings.model": "Модель",
     "settings.chat": "Чат",
     "settings.data": "Данные",
+    "settings.guide": "Справка",
     "settings.language.hint": "Модель отвечает на том языке, на котором вы пишете.",
+    "settings.guide.loadFailed": "Не удалось загрузить справку. Проверьте подключение и попробуйте ещё раз.",
 
     "settings.model.current": "Текущая модель",
     "settings.model.unload": "Выгрузить",
@@ -167,7 +172,9 @@ export const settings = defineMessages({
     "settings.model": "מודל",
     "settings.chat": "צ׳אט",
     "settings.data": "נתונים",
+    "settings.guide": "מדריך",
     "settings.language.hint": "המודל עונה בשפה שבה כותבים אליו.",
+    "settings.guide.loadFailed": "לא ניתן היה לטעון את המדריך. כדאי לבדוק את החיבור ולנסות שוב.",
 
     "settings.model.current": "המודל הנוכחי",
     "settings.model.unload": "פריקה מהזיכרון",
@@ -245,7 +252,9 @@ export const settings = defineMessages({
     "settings.model": "النموذج",
     "settings.chat": "المحادثة",
     "settings.data": "البيانات",
+    "settings.guide": "الدليل",
     "settings.language.hint": "يرد النموذج باللغة التي تكتب بها.",
+    "settings.guide.loadFailed": "تعذّر تحميل الدليل. تحقق من الاتصال وحاول مجددًا.",
 
     "settings.model.current": "النموذج الحالي",
     "settings.model.unload": "إلغاء التحميل",

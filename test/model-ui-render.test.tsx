@@ -803,13 +803,13 @@ describe.each(SUPPORTED_LOCALES)("model bar (%s)", (locale) => {
 describe.each(SUPPORTED_LOCALES)("settings (%s)", (locale) => {
   const { t, fmt, text } = kit(locale);
 
-  it("dialog: four tabs, General first with the languages in their own names", () => {
+  it("dialog: five tabs, General first with the languages in their own names", () => {
     const html = render(locale, <SettingsModal studio={firstVisit} onClose={noop} onOpenModelPicker={noop} />);
     expect(html).toContain('role="dialog"');
     expect(html).toMatch(new RegExp(`<h2 [^>]*>${text("common.settings")}</h2>`));
     const tabList = tags(html).filter((tag) => tag.attrs.role === "tab");
-    expect(tabList.map((tab) => tab.attrs["aria-selected"])).toEqual(["true", "false", "false", "false"]);
-    for (const key of ["settings.general", "settings.model", "settings.chat", "settings.data"] as const) {
+    expect(tabList.map((tab) => tab.attrs["aria-selected"])).toEqual(["true", "false", "false", "false", "false"]);
+    for (const key of ["settings.general", "settings.model", "settings.chat", "settings.data", "settings.guide"] as const) {
       expect(html).toContain(text(key));
     }
     const options = tags(html).filter((tag) => tag.name === "option" && tag.attrs.lang !== undefined);
