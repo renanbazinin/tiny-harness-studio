@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["demos", "test/demos"],
+  "exclude": ["demos/vite.config.ts"]
+}
