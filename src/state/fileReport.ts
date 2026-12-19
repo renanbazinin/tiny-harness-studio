@@ -19,12 +19,13 @@
  *   timestamp gets a `no-timeline` finding instead of a blank card. Slashed dates are read in one
  *   order for the whole file ({@link slashedDateOrder}); stamps without a year count on into the
  *   next one when the log runs past New Year.
- * - CSVs ({@link buildCsvReport}): column names and types from `csvProfile` (which samples 5,000
- *   rows); rows, irregular rows, repeated header rows and cells that are not numbers from one exact
+ * - CSVs ({@link buildCsvReport}): column names and types from `csvProfile` (which reads every row);
+ *   rows, irregular rows, repeated header rows and cells that are not numbers from one exact
  *   `aggregateTable` pass over every row; duplicate rows (a capped set of record texts), empty cells
- *   and numbers written another way ("1 234" next to "1234") from a pass that mirrors
- *   `aggregateTable`'s record reading and gives each the line it is first seen on. Row counts come
- *   from `aggregateTable`, never from a description of the file.
+ *   and numbers written another way than most of their column ("1 234" next to "1234", "12.50" next
+ *   to "12,50"; see {@link numberForm}) from a pass that mirrors `aggregateTable`'s record reading
+ *   and gives each the line it is first seen on. Row counts come from `aggregateTable`, never from a
+ *   description of the file.
  *
  * Pure: no React, no DOM, no clock. Times are the file's own clock as written (never converted to the
  * reader's time zone).
@@ -59,8 +60,9 @@ export const MAX_FINDINGS = 6;
 
 /**
  * Files with more text than this (bytes) wait for "Analyze file" instead of running at once, on the
- * main thread. A log costs about 15 ms per MB; a CSV about 80 ms per MB for the scan plus 170 to
- * 330 ms per MB for `aggregateTable`, hence its lower limit.
+ * main thread. A log costs about 15 ms per MB; a CSV about 80 ms per MB for the scan (up to about
+ * 120 when every number has group marks) plus 170 to 330 ms per MB for `aggregateTable`, hence its
+ * lower limit.
  */
 export const REPORT_AUTO_BYTES: Readonly<Record<"log" | "csv", number>> = {
   log: 10 * 1024 * 1024,
@@ -715,9 +717,149 @@ const MAX_RECORD_LINES = 1_000;
 const MAX_NUMBER_FINDINGS = 2;
 const MAX_EMPTY_FINDINGS = 2;
 
-/** A number as the CSV profile writes it ("1234", "1,234.5", "$12", "8%"): the usual way. */
-const PLAIN_NUMBER = /^[-+]?(?:[$€£¥₪]\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
+
+/** How a number cell is written, as `parseNumber` reads it: each mark only when the cell shows it. */
+type NumberForm = {
+  /** A currency or "%" and its place ("$…", "…%", "usd…"); "" without one. */
+  unit: string;
+  /** How a negative number is written; undefined for one that is not negative. */
+  negative: "-" | "()" | undefined;
+  /** The decimal mark: the cell's own, else the one its group mark goes with ("." with a "," group, "," with a "."). */
+  decimal: "." | "," | undefined;
+  /** How the digits before the decimal mark are grouped when there are four or more of them: the mark
+   *  between groups of three, or "" for none. Undefined for a shorter number, which shows no grouping. */
+  group: string | undefined;
+  exponent: boolean;
+  /** All of the above, to count the cells of each form. */
+  key: string;
+};
+
+function formOf(unit: string, negative: NumberForm["negative"], decimal: NumberForm["decimal"], group: string | undefined, exponent: boolean): NumberForm {
+  const key = `${unit}|${negative ?? ""}|${decimal ?? ""}|${group === undefined ? "" : `g${group}`}|${exponent ? "e" : ""}`;
+  return { unit, negative, decimal, group, exponent, key };
+}
+
+const UNIT_BEFORE = /^([-+]?)\s*([$€£¥₪₹]|USD|EUR|GBP|ILS|NIS|ש"ח|ש״ח)\s*/i;
+const UNIT_AFTER = /\s*([$€£¥₪₹%]|USD|EUR|GBP|ILS|NIS|ש"ח|ש״ח)$/i;
+/** The cells most columns hold: plain numbers ("12", "-3.5", "1234"), and a decimal comma with one or
+ *  two decimals ("12,50", which no "," group has). */
+const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
+const COMMA_DECIMAL = /^-?\d+,\d{1,2}$/;
+/** Their forms, made once: by sign (1), four digits or more (2), and decimal mark ("." 4, "," 8). */
+const QUICK_FORMS: readonly NumberForm[] = Array.from({ length: 12 }, (_, at) =>
+  formOf("", at & 1 ? "-" : undefined, at & 4 ? "." : at & 8 ? "," : undefined, at & 2 ? "" : undefined, false),
+);
+
+/** The form of a cell `parseNumber` reads as a number, read the way it reads it. */
+function numberForm(cell: string): NumberForm {
+  const plain = PLAIN_NUMBER.test(cell);
+  if (plain || COMMA_DECIMAL.test(cell)) {
+    const sign = cell.charCodeAt(0) === 45 ? 1 : 0;
+    const point = cell.indexOf(plain ? "." : ",");
+    const digits = (point === -1 ? cell.length : point) - sign;
+    return QUICK_FORMS[sign + (digits >= 4 ? 2 : 0) + (point === -1 ? 0 : plain ? 4 : 8)]!;
+  }
+  let text = cell.trim();
+  let negative: NumberForm["negative"];
+  if (/^\(.*\)$/.test(text)) {
+    negative = "()";
+    text = text.slice(1, -1).trim();
+  }
+  let before = "";
+  let after = "";
+  // A unit or an exponent only in a cell with a character other than digits, groups and signs.
+  const marked = /[^\d\s.,'+-]/.test(text);
+  if (marked) {
+    text = text
+      .replace(UNIT_BEFORE, (_found, sign: string, mark: string) => {
+        before = mark.toLowerCase();
+        return sign === "-" ? "-" : "";
+      })
+      .replace(UNIT_AFTER, (_found, mark: string) => {
+        after = mark.toLowerCase();
+        return "";
+      });
+  }
+  if (text.startsWith("-")) {
+    negative ??= "-";
+    text = text.slice(1).trim();
+  } else if (text.startsWith("+")) {
+    text = text.slice(1).trim();
+  }
+  let group: string | undefined;
+  let decimal: NumberForm["decimal"];
+  let whole: string;
+  let found: RegExpExecArray | null;
+  // As in `parseNumber`, numbers grouped in thousands never start with 0: "0,250" has a decimal comma.
+  if ((found = /^([1-9]\d{0,2}(?:[\s']\d{3})+)(?:([.,])\d+)?$/.exec(text))) {
+    whole = found[1] ?? "";
+    group = whole.includes("'") ? "'" : " ";
+    decimal = found[2] as NumberForm["decimal"];
+  } else if ((found = /^([1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/.exec(text))) {
+    whole = found[1] ?? "";
+    group = ",";
+    decimal = ".";
+  } else if ((found = /^([1-9]\d{0,2}(?:\.\d{3})+),\d+$/.exec(text))) {
+    whole = found[1] ?? "";
+    group = ".";
+    decimal = ",";
+  } else if (/^\d+,\d+$/.test(text)) {
+    whole = text.slice(0, text.indexOf(","));
+    decimal = ",";
+  } else {
+    whole = text.split(/[.e]/i)[0] ?? "";
+    if (text.includes(".")) decimal = ".";
+  }
+  const wide = whole.replace(/\D/g, "").length >= 4;
+  return formOf(before || after ? `${before}…${after}` : "", negative, decimal, wide ? (group ?? "") : undefined, marked && /e/i.test(text));
+}
+
+/** The cells of one form in a column: how many, and the first. */
+type FormCount = { form: NumberForm; count: number; first: FirstCell };
+
+/** The most common entry of `counts` by `key` (the first seen on a tie); undefined when none has a key. */
+function mostCommon(counts: Iterable<FormCount>, key: (form: NumberForm) => string | undefined): string | undefined {
+  const totals = new Map<string, number>();
+  for (const { form, count } of counts) {
+    const k = key(form);
+    if (k !== undefined) totals.set(k, (totals.get(k) ?? 0) + count);
+  }
+  let best: string | undefined;
+  for (const [k, total] of totals) if (best === undefined || total > (totals.get(best) ?? 0)) best = k;
+  return best;
+}
+
+/**
+ * The number cells of a column written another way than most of it: how many, and the first. Each mark
+ * is the one most of the cells that show it have (the first seen on a tie): the unit, the exponent, the
+ * way to write a negative, the decimal mark ("." when no cell shows one, as in "1234"), and how numbers
+ * of four digits or more are grouped, of the ways that go with that decimal mark (none; "," with ".";
+ * ".", " " or "'" with ",").
+ */
+function oddNumbersOf(forms: ReadonlyMap<string, FormCount>): { count: number; first?: FirstCell } {
+  const entries = [...forms.values()];
+  const unit = mostCommon(entries, (form) => form.unit);
+  const exponent = mostCommon(entries, (form) => (form.exponent ? "e" : ""));
+  const negative = mostCommon(entries, (form) => form.negative);
+  const decimal = mostCommon(entries, (form) => form.decimal) ?? ".";
+  const goes = (group: string): boolean => group === "" || (decimal === "." ? group === "," : group !== ",");
+  const group = mostCommon(entries, (form) => (form.group !== undefined && goes(form.group) ? form.group : undefined));
+  let count = 0;
+  let first: FirstCell | undefined;
+  for (const { form, count: cells, first: cell } of entries) {
+    const fits =
+      form.unit === unit &&
+      (form.exponent ? "e" : "") === exponent &&
+      (form.negative === undefined || form.negative === negative) &&
+      (form.decimal === undefined || form.decimal === decimal) &&
+      (form.group === undefined || form.group === group);
+    if (fits) continue;
+    count += cells;
+    if (!first || cell.line < first.line) first = cell;
+  }
+  return { count, ...(first ? { first } : {}) };
+}
 
 /** A cell compared the way `aggregateTable` compares header cells. */
 function valueKey(value: string): string {
@@ -805,6 +947,8 @@ type ColumnScan = {
   firstEmpty?: number;
   notNumbers: number;
   firstNotNumber?: FirstCell;
+  /** The number cells by form (`numberForm`); `oddNumbers` and `firstOddNumber` are read from them. */
+  forms: Map<string, FormCount>;
   oddNumbers: number;
   firstOddNumber?: FirstCell;
   min?: number | string;
@@ -837,6 +981,7 @@ function scanCsv(lines: readonly string[], profile: CsvProfile): CsvScan | undef
         type: profile.columns[at]?.type ?? "string",
         empty: 0,
         notNumbers: 0,
+        forms: new Map(),
         oddNumbers: 0,
       }));
       continue;
@@ -878,17 +1023,23 @@ function scanCsv(lines: readonly string[], profile: CsvProfile): CsvScan | undef
         }
         if (column.min === undefined || value < (column.min as number)) column.min = value;
         if (column.max === undefined || value > (column.max as number)) column.max = value;
-        if (!PLAIN_NUMBER.test(cell)) {
-          column.oddNumbers++;
-          column.firstOddNumber ??= { line, example: clip(cell, CELL_CHARS) };
-        }
+        const form = numberForm(cell);
+        const known = column.forms.get(form.key);
+        if (known) known.count++;
+        else column.forms.set(form.key, { form, count: 1, first: { line, example: clip(cell, CELL_CHARS) } });
       } else if (column.type === "date" && ISO_DATE.test(cell)) {
         if (column.min === undefined || cell < (column.min as string)) column.min = cell;
         if (column.max === undefined || cell > (column.max as string)) column.max = cell;
       }
     }
   }
-  return headerKeys ? scan : undefined;
+  if (!headerKeys) return undefined;
+  for (const column of scan.columns) {
+    const odd = oddNumbersOf(column.forms);
+    column.oddNumbers = odd.count;
+    if (odd.first) column.firstOddNumber = odd.first;
+  }
+  return scan;
 }
 
 /**

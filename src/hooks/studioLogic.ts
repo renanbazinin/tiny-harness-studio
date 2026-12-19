@@ -306,6 +306,19 @@ export function readStoredConfig(saved: unknown): HarnessUiConfig {
   return mergeConfig({ ...DEFAULT_HARNESS_UI_CONFIG }, saved);
 }
 
+/**
+ * Whether a run lets the harness use its skills (else it passes `skills: false`): the Skills setting
+ * is on, the question carries no pin (a recipe chip or "Ask about this" makes its own first call),
+ * the backend is not the scripted demo, and the harness is not bypassed.
+ */
+export function skillsRun(
+  config: Pick<HarnessUiConfig, "skills" | "bypassHarness">,
+  backend: ModelBackendTab,
+  pinned: boolean,
+): boolean {
+  return config.skills && !pinned && backend !== "demo" && !config.bypassHarness;
+}
+
 /** The search API keys of this browser session (string fields only; "" when missing). */
 export function readStoredWebKeys(saved: unknown): WebSearchKeys {
   const rec = isPlainRecord(saved) ? saved : {};

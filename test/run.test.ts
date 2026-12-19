@@ -1088,6 +1088,101 @@ describe("run accumulator: purity, repetition stop and log cap", () => {
   });
 });
 
+describe("run accumulator: a skill's form", () => {
+  const SKILL_CALL = {
+    id: "skill_1",
+    name: "aggregate_table",
+    args: { document_id: "sales", metrics: ["sum:revenue"], filters: [{ column: "region", op: "=", value: "Europe" }] },
+  };
+  const skillRun = (t: number, over: Partial<Extract<HarnessEvent, { type: "skill_run" }>> = {}): HarnessEvent => ({
+    type: "skill_run",
+    timestamp: t,
+    skill: "table-number",
+    picks: { operation: "sum", column: "revenue", filters: ["Europe"] },
+    asks: 1,
+    outcome: "ran",
+    misses: [],
+    call: SKILL_CALL,
+    ...over,
+  });
+
+  it("is a request, not a turn: counted and logged with its usage and speed, never the answer's first token, never retried", () => {
+    let s = createRun(OPTS);
+    s = runOnRequestStart(s, { id: 1, kind: "form", now: T0 + 10 });
+    expect(s.requestCount).toBe(1);
+    expect(s.activeTurnRequestId).toBeUndefined();
+    s = runOnRequestDelta(s, { id: 1, now: T0 + 20 });
+    expect(s.firstTokenAt).toBeUndefined();
+    s = runOnTextRetract(s, { id: 1, now: T0 + 25, text: "operation: sum" });
+    expect(s.pendingPromotion).toBeUndefined();
+    s = runOnRequestEnd(s, {
+      id: 1,
+      kind: "form",
+      now: T0 + 60,
+      usage: { inputTokens: 700, outputTokens: 12 },
+      providerUsage: { extra: { decode_tokens_per_s: 30, prefill_tokens_per_s: 500 } },
+      finish: "stop",
+    });
+    expect(s.requests).toEqual([
+      { id: 1, kind: "form", startedAt: T0 + 10, firstDeltaAt: T0 + 20, endedAt: T0 + 60, promptTokens: 700, completionTokens: 12, decodeTps: 30, prefillTps: 500, finish: "stop" },
+    ]);
+    // A form that fails is no failed attempt: the turn after it is no retry.
+    s = runOnRequestStart(s, { id: 2, kind: "form", now: T0 + 70 });
+    s = runOnRequestEnd(s, { id: 2, kind: "form", now: T0 + 80, error: new Error("form failed") });
+    expect(s.failedAttempts).toBe(0);
+    s = runOnRequestStart(s, { id: 3, kind: "turn", now: T0 + 90 });
+    expect(s.activity).toEqual([]);
+    expect(s.activeTurnRequestId).toBe(3);
+    s = runOnRequestEnd(s, { id: 3, kind: "turn", now: T0 + 150, usage: { inputTokens: 900, outputTokens: 30 } });
+    const done = runFinish(s, { result: askResult({ text: "ok", turns: 2, usage: usage(42, 3, 1600) }), aborted: false, now: T0 + 200 });
+    expect(done.metrics).toMatchObject({ requests: 3, turns: 2, decodeTps: 30, prefillTps: 500 });
+    expect(done.metrics.ttftMs).toBeUndefined();
+    expect(done.metrics.requestLog?.map((entry) => entry.kind)).toEqual(["form", "form", "turn"]);
+  });
+
+  it("leaves the turn in flight alone: its thinking stays open and it stays the active request", () => {
+    const s = play([E.turn(T0 + 5, 1, "tools"), R.start(1, T0 + 6), E.think(T0 + 10, 1, "Let me see")]);
+    const form = runOnRequestStart(s, { id: 2, kind: "form", now: T0 + 20 });
+    expect(form.activity).toBe(s.activity);
+    expect(form.activeTurnRequestId).toBe(1);
+    expect(runOnRequestEnd(form, { id: 2, kind: "form", now: T0 + 30, error: new Error("x") }).activeTurnRequestId).toBe(1);
+  });
+
+  it("keeps each skill run on the run and shows one notice for it, before the turns; its call is a tool step like any other", () => {
+    const step = toolRecord({ id: "skill_1", turn: 1, name: "aggregate_table", args: SKILL_CALL.args });
+    const s = play([
+      E.plan(T0 + 1, false),
+      skillRun(T0 + 50),
+      E.turn(T0 + 60, 1, "tools"),
+      E.toolStart(T0 + 61, 1, "skill_1", "aggregate_table", SKILL_CALL.args, "aggregate_table sales"),
+      E.toolEnd(T0 + 70, step),
+      E.turn(T0 + 80, 2, "final"),
+      R.start(1, T0 + 81),
+      E.text(T0 + 90, 2, "It is 909530."),
+    ]);
+    const { type: _type, timestamp: _timestamp, ...record } = skillRun(0) as Extract<HarnessEvent, { type: "skill_run" }>;
+    expect(s.skills).toEqual([record]);
+    expect(kinds(s.activity)).toEqual(["notice", "tool"]);
+    expect(s.activity[0]).toMatchObject({
+      kind: "notice",
+      turn: 0,
+      tone: "info",
+      code: "skill-form",
+      params: { outcome: "ran", operation: "sum", column: "revenue", values: "Europe" },
+      text: "Table form: sum of revenue, Europe",
+    });
+    expect(toolSteps(s.activity)[0]).toMatchObject({ callId: "skill_1", name: "aggregate_table", turn: 1 });
+    const done = runFinish(s, { result: askResult({ text: "It is 909530.", turns: 2, steps: [step] }), aborted: false, now: T0 + 200 });
+    expect(done.activity.map((item) => item.kind)).toEqual(["notice", "tool"]);
+    expect(done.toolSteps?.map((item) => item.id)).toEqual(["skill_1"]);
+    // A skipped form warns; one with no fitting operation does not.
+    const skipped = runOnEvent(createRun(OPTS), skillRun(T0 + 5, { outcome: "skipped", reason: "missed twice", asks: 2, call: undefined }));
+    expect(skipped.activity[0]).toMatchObject({ tone: "warn", params: { outcome: "skipped", reason: "missed twice" } });
+    const none = runOnEvent(createRun(OPTS), skillRun(T0 + 5, { outcome: "none", call: undefined }));
+    expect(none.activity[0]).toMatchObject({ tone: "info", params: { outcome: "none" } });
+  });
+});
+
 describe("run accumulator: the harness's stops", () => {
   /** How the adapter's send ends when the harness aborts it to stop the request. */
   const aborted = { error: new DOMException("Aborted", "AbortError"), aborted: true };
@@ -1647,6 +1742,33 @@ describe("instrumentAdapter", () => {
     expect(log).toEqual(["start 1 turn @100", "delta 1 @200", 'retract 1 "Hi" @260', "end 1 turn @300 stop"]);
     expect(wrapped.id).toBe("fake");
     expect(wrapped.capabilities).toBe(adapter.capabilities);
+  });
+
+  it("reports a skill's form (purpose \"form\") as a form request, at its start and its end", async () => {
+    const { log, listener } = recorder();
+    let t = 10;
+    const adapter: ModelAdapter = {
+      id: "fake",
+      capabilities: {},
+      async send(request) {
+        t = 20;
+        if (request.messages.length > 1) throw new Error("boom");
+        return { text: "operation: none", calls: [], finishReason: "stop" };
+      },
+    };
+    const wrapped = instrumentAdapter(adapter, listener, () => t);
+    const form: ModelRequest = { ...REQUEST, purpose: "form", thinking: "off", temperature: 0 };
+    await wrapped.send(form, {});
+    await wrapped.send(REQUEST, {});
+    await expect(wrapped.send({ ...form, messages: [...form.messages, ...form.messages] }, {})).rejects.toThrow("boom");
+    expect(log).toEqual([
+      "start 1 form @10",
+      "end 1 form @20 stop",
+      "start 2 turn @20",
+      "end 2 turn @20 stop",
+      "start 3 form @20",
+      "end 3 form @20 error",
+    ]);
   });
 
   it("wraps only the hooks the caller gave", async () => {

@@ -28,6 +28,7 @@ import {
   type StoredDocument,
   type ToolCall,
 } from "keyhole-harness";
+import { hasTable } from "keyhole-harness/files";
 import { createOpenAiAdapter } from "keyhole-harness/openai";
 import { createJsSandboxTool } from "keyhole-harness/sandbox";
 import { scriptedModel } from "keyhole-harness/testing";
@@ -770,6 +771,8 @@ describe("the pinned plugin inside askWithHarness", () => {
         budget: GIVEN_BUDGET,
         maxTurns: run.maxTurns,
         plugins: [run.plugin],
+        // A pinned question runs without skills, as the hook asks it (skillsRun).
+        skills: false,
       });
       expect(scripted.requests, recipeId).toHaveLength(1);
       expect(result.steps.map((step) => [step.name, step.error]), recipeId).toEqual([[tool, undefined]]);
@@ -1110,6 +1113,8 @@ describe("sized to the room the model's first request has left", () => {
       wholeDocumentAnalysis: true,
       limits: { callsPerTurn: 8 },
       plugins: [...(web ? [withoutFirstSearch(web)] : []), run.plugin],
+      // A pinned question runs without skills, as the hook asks it (skillsRun).
+      skills: false,
       // A scale learned in the chat starts the harness too, as the hook gives it.
       ...(options.request?.tokenScale !== undefined ? { tokenScale: options.request.tokenScale } : {}),
     });
@@ -1417,6 +1422,11 @@ describe("sized to the room the model's first request has left", () => {
       await ingestDocument({ id: "user-notes", name: "notes.md", text: "# Notes  \n\n    an indented line\n- one  \n- two\n" }),
       await ingestDocument({ id: "user-table", name: "table.csv", text: "region,amount\nnorth,12.5\nsouth,7\neast,3.25\n" }),
     ];
+    // Whether a file has a table is decided by its content, as the harness decides it (hasTable): a
+    // Markdown file may have none, and a text file may have one.
+    const tableless = await ingestDocument({ id: "user-plain-md", name: "plain.md", text: "# Plain\n\n- one\n- two\n" });
+    const piped = await ingestDocument({ id: "user-piped", name: "prices.txt", text: "Prices\n\n| item | price |\n|---|---|\n| a | 12.5 |\n| b | 7 |\n" });
+    expect([hasTable(tableless.meta), hasTable(piped.meta)]).toEqual([false, true]);
     const lines = { asked: linesPin(OUTAGE, 363, 378), text: "What happened in lines 363–378 of prod-outage.log?", generates: false, answer: true };
     // The answer request (two turns): the log alone (a card), all four samples (the note inline, the
     // rest as cards), and the log next to four inline files at a scale the chat taught (1.1). A tools
@@ -1434,6 +1444,8 @@ describe("sized to the room the model's first request has left", () => {
       { label: "the log alone", docs: [log], ...lines },
       { label: "all four samples", docs: samples, ...lines },
       { label: "four inline files beside the log, at a learned scale", docs: [log, note, ...small], ...lines, scale: 1.1 },
+      { label: "a Markdown file without a table beside the log", docs: [log, tableless], ...lines },
+      { label: "a text file with a pipe table beside the log", docs: [log, piped], ...lines },
       {
         label: "the handbook's outline, a tools request",
         docs: [handbook],

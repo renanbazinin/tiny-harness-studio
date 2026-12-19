@@ -193,7 +193,7 @@ name: table-number
 description: A number from a table: a total, count, average, largest or smallest value
 applies-to: table
 steps:
-  - ask: { operation: [sum, count, average, min, max, none], column: table-columns, filters: table-values }
+  - ask: { operation: [sum, count, average, min, max, none], column: table-columns, filters: table-values, group: table-groups }
   - tool: aggregate_table
 ---
 Give the number and say what was counted or added up. Use only numbers from the result.
@@ -210,8 +210,21 @@ Give the number and say what was counted or added up. Use only numbers from the 
 - The model can still call tools for more, but a correct answer no longer depends on it.
 
 **Done when:**
-- The "never calls tools" fake still gets the facts and passes the answer check.
+- The "never calls tools" fake still gets the facts and passes the answer check. The answer check comes in step 4; until then, the facts must be in the fake's last request.
 - Gemma 2 2B's four table answers are 909,530, 306, 3 and 1,273.90.
+
+**Build order** (planned on 2026-12-17). Each part is released on its own, except parts 1 and 2, which go out together: the form lists the values that part 1 keeps.
+1. **Table facts.** Built on 2026-12-17. Every table gets a column profile when the file is loaded: CSV files, Markdown tables and laid-out Excel files. The profile keeps a column's values when there are at most 50. Whether a file has a table depends on its content, not its format. Cards show a number column's range instead of its first values, and tool errors say what to send instead.
+2. **Forms and the table skill.** Built on 2026-12-17. For a question about a table, the harness asks the model a short form: the operation, the column and a value, or "none". Code checks each pick, asks once more after a bad one, and otherwise skips the step. Then the harness runs `aggregate_table` itself and puts the result after the question. The Studio's score cards keep each form's picks. The fake that never calls tools gets all four facts in its last request, which meets the first "done when". In the first live run, on 2026-12-17, Gemma 2 2B got one of the four right (909,530) with skills on and none with them off, and passed 5 of the 15 chats both times. Its other form replies held the right choices in shapes the check refused: "count: none", a value on the column line, or "9012" for "Card ending 9012". Asking again changed nothing. So the check now reads an answer by the choices it names, and still refuses one that names two choices or nothing. Live again on 2026-12-18 with skills on, Gemma 2 2B got all four right on the first ask, which meets the second "done when". It passed 9 of the 15 chats.
+3. **Text search.** For a question about a text file on a card, the harness searches with the question's words and puts the passages after the question. The harness fits this first step to the window itself.
+4. **Real text in log cards.** Log cards and log results show real lines with their line numbers. Masking stays an internal grouping key.
+5. **Chips become skills.** The Studio's chips run skills, and the Studio no longer copies the harness's request sizes.
+6. **Word problems.** The model writes only the calculation, and code computes it.
+
+**Decided.**
+- Forms (2026-12-17): code checks each pick against the file's real columns and values. A bad pick gets one more ask that lists the valid choices. After a second miss, the step is skipped and the chat goes on as before.
+- A form is an ordinary request, with thinking off and no tools.
+- The built-in skills ship with the harness as Markdown text, read by the same parser an app uses for its own skills.
 
 ## Step 4. Answer check
 
@@ -321,7 +334,7 @@ Evidence keeps line ranges, not text (`files/types.ts:147-157`), so the check ca
 
 ## Decisions needed
 
-- **Step 2 forms:** either the harness checks each pick and asks once more (recommended), or WebLLM limits the picks to the valid options while the model writes them.
+- **Step 2 forms:** decided on 2026-12-17: the harness checks each pick and asks once more. WebLLM's output limits were not chosen. They work in the browser only, WebLLM 0.2.89 has an open grammar bug (issue 807), and in a test, JSON-schema grammars ran out of memory after about 26 forms.
 - **Thinking budget:** decided for now: half of the output room (`thinkingShare` 0.5), which the harness config or a question can change. To revisit with more models measured.
 - **Acceptance test:** decided: it lives in the Studio and drives the real app.
 

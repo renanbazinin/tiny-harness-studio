@@ -3,7 +3,8 @@
  * with its pin, and when the model is ready the queue sends it with that pin, so code still makes
  * its first tool call (src/hooks/useStudioState.ts, the queued-send effect). And "Ask about this"
  * on a file report's finding with the four samples attached: in the in-browser model's 4K window
- * the pinned read reaches the model unmasked. With web access on, a pinned question's first step
+ * the pinned read reaches the model unmasked, also next to a file an older version stored (counted as
+ * the harness loads it, profiled again). With web access on, a pinned question's first step
  * is still whole: web access makes no search of its own in turn 1. And the calls are priced at their
  * real results, which the hook gets beforehand: the errors of a log alone come with all three example
  * reads, and the overview of a handbook alone leaves the model its tool turn.
@@ -23,10 +24,12 @@ import {
   ingestDocument,
   type AskOptions,
   type AskResult,
+  type DocumentMeta,
   type ModelCapabilities,
   type ModelRequest,
   type ToolCall,
 } from "keyhole-harness";
+import { hasTable } from "keyhole-harness/files";
 import { findingQuestion } from "../src/components/shell/fileReportAsk";
 import { useStudioState, type StudioState } from "../src/hooks/useStudioState";
 import { buildSampleFiles } from "../src/samples";
@@ -507,6 +510,55 @@ describe("Ask about this on a finding, with the four samples in the in-browser m
     const round = lab.state.requests[0]?.messages.find((message) => message.role === "tools");
     if (round?.role !== "tools") throw new Error("no tool round in the request");
     expect(round.answers.map((answer) => answer.result)).toEqual(ownResults(result));
+  }, SLOW);
+
+  it("counts a file an older version stored as the harness loads it: profiled again, with its tables", async () => {
+    const studio = await mountStudio();
+    await studio().handleLoadSamples();
+    await waitUntil(() => expect(studio().chatDocumentIds).toHaveLength(4));
+    // The log and the handbook only: no CSV that would have the table tool declared anyway.
+    for (const id of ["sample-sales-2026", "sample-tiny-note"]) studio().detachDocument(id);
+    await waitUntil(() => expect([...studio().chatDocumentIds].sort()).toEqual(["sample-arch-handbook", "sample-prod-outage"]));
+    await expect(studio().handleLoadWebLlm(PRESET)).resolves.toBe("ready");
+    // The store holds the handbook as the release before table profiles stored it: no `tables`. The
+    // harness profiles it again when it loads it, and then has aggregate_table and the card's table.
+    const old = "sample-arch-handbook";
+    const withoutTables = (meta: DocumentMeta): DocumentMeta => {
+      const { tables: _tables, tableCount: _count, ...rest } = meta;
+      return rest;
+    };
+    const read = IndexedDbDocumentStore.prototype.get;
+    const readMeta = IndexedDbDocumentStore.prototype.getMeta;
+    vi.spyOn(IndexedDbDocumentStore.prototype, "get").mockImplementation(async function (this: IndexedDbDocumentStore, id: string) {
+      const doc = await read.call(this, id);
+      return doc && id === old ? { ...doc, meta: withoutTables(doc.meta) } : doc;
+    });
+    vi.spyOn(IndexedDbDocumentStore.prototype, "getMeta").mockImplementation(async function (this: IndexedDbDocumentStore, id: string) {
+      const meta = await readMeta.call(this, id);
+      return meta && id === old ? withoutTables(meta) : meta;
+    });
+    // This version found tables in it; the stored details have none.
+    const ingested = studio().documents.find((meta) => meta.id === old);
+    expect(ingested && [hasTable(ingested), hasTable(withoutTables(ingested))]).toEqual([true, false]);
+
+    const spec = buildSampleFiles().find((file) => file.id === "sample-prod-outage");
+    if (!spec) throw new Error("no sample log");
+    const log = await ingestDocument({ id: spec.id, name: spec.name, mimeType: spec.mimeType, text: spec.text });
+    const finding = (await buildFileReport(log)).findings.find((item) => item.line === 368);
+    if (!finding) throw new Error("no finding at line 368");
+    const question = findingQuestion(finding, log.meta.id, log.meta.name, "en");
+    if (!question?.pin) throw new Error("no pin");
+    expect(studio().handleSend(question.text, question.pin)).toBe("sent");
+    await waitUntil(() => expect(lab.state.results).toHaveLength(1));
+    await waitUntil(() => expect(studio().isRunning).toBe(false));
+
+    // The pinned read reaches the model whole, next to the table tool the harness declares for the
+    // handbook: the room was counted with the handbook as the harness sent it, with its tables.
+    const request = lab.state.requests[0];
+    expect((request?.tools ?? []).map((tool) => tool.name)).toContain("aggregate_table");
+    expectWhole(lab.state.results[0], request, 1);
+    const handbook = (lab.state.recipeFiles[0] ?? []).find((file) => ("meta" in file ? file.meta.id : file.id) === old);
+    expect(handbook && hasTable(("meta" in handbook ? handbook.meta : handbook) as DocumentMeta)).toBe(true);
   }, SLOW);
 });
 

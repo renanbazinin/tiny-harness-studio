@@ -67,6 +67,7 @@ export function classifyFilter(ev: HarnessEvent): TraceFilter {
       return "plan";
     case "tool_call_start":
     case "tool_call_end":
+    case "skill_run":
       return "tools";
     case "masking_applied":
     case "nudge_retry":
@@ -172,6 +173,11 @@ function badgeForEvent(ev: HarnessEvent): { cls: string; label: string } {
       return { cls: "badge-amber", label: "THINKING STOP" };
     case "answer_stopped":
       return { cls: "badge-amber", label: "ANSWER CUT" };
+    case "skill_run":
+      return {
+        cls: ev.outcome === "ran" ? "badge-emerald" : ev.outcome === "skipped" ? "badge-amber" : "badge-muted",
+        label: "SKILL",
+      };
     case "coverage_update":
       return { cls: "badge-cyan", label: "COVERAGE" };
     case "citations_verified":
@@ -195,6 +201,17 @@ function need<T>(value: T | null | undefined): T {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : String(need(value));
+}
+
+/** A skill form's answers as read: "field: value; field: value, value". */
+function picksText(picks: unknown): string {
+  if (!picks || typeof picks !== "object") return "";
+  return Object.entries(picks)
+    .flatMap(([field, value]) => {
+      const answer = Array.isArray(value) ? value.filter((v) => typeof v === "string").join(", ") : value;
+      return typeof answer === "string" && answer !== "" ? [`${field}: ${answer}`] : [];
+    })
+    .join("; ");
 }
 
 function summarizeEvent(ev: HarnessEvent, t: Translator, fmt: Formatters): string {
@@ -275,6 +292,15 @@ function summarizeEvent(ev: HarnessEvent, t: Translator, fmt: Formatters): strin
         reason: text(ev.reason),
         kept: fmt.number(need(ev.keptCharacters)),
       });
+    case "skill_run": {
+      const vars = { skill: text(ev.skill), outcome: text(ev.outcome), asks: need(ev.asks) };
+      const main =
+        typeof ev.reason === "string"
+          ? t("nerd.trace.sum.skillReason", { ...vars, reason: ev.reason })
+          : t("nerd.trace.sum.skill", vars);
+      const picks = picksText(ev.picks);
+      return picks ? `${main} · ${picks}` : main;
+    }
     case "coverage_update":
       return t("nerd.trace.sum.coverage", { count: Object.keys(need(ev.coverage)).length });
     case "citations_verified": {

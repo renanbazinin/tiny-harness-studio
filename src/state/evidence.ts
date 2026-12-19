@@ -281,14 +281,16 @@ export function exactOf(steps: readonly ToolStepRecord[] | undefined, fileIds: R
 
 /**
  * True when the run hit its turn limit right after a turn in which the model called tools (it had
- * to stop). A turn whose calls code made instead (a recipe's first calls, src/state/recipes.ts)
- * does not count: no request went to the model in it, and a recipe that allows 2 turns means the
- * answer to come right after its own reads.
+ * to stop). A turn whose calls code made instead (a recipe's first calls, src/state/recipes.ts, or
+ * a skill's call from its form) does not count: no request went to the model in it, and a recipe
+ * that allows 2 turns means the answer to come right after its own reads. A skill's form is a
+ * request but no turn.
  */
 function outOfStepsOf(result: AskResult): { outOfSteps: boolean; maxTurns?: number } {
   const steps = result.steps ?? [];
   const events = result.events ?? [];
-  // Turns in which a request went to the model (every request is preceded by its budget snapshot).
+  // Turns in which a request went to the model (each turn's request is preceded by its budget
+  // snapshot; a form has none).
   const modelTurns = new Set<number>();
   for (const event of events) if (event.type === "token_budget") modelTurns.add(event.snapshot.turn);
   for (const event of events) {

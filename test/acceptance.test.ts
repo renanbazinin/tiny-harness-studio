@@ -4,12 +4,24 @@
  * the live runs. The in-page runner needs the app and a model, so it is not run here; a check below
  * keeps it out of production builds.
  */
+import { askWithHarness, FORM_SYSTEM, MemoryDocumentStore, type SkillRun } from "keyhole-harness";
 import { aggregateTable, ingestDocument } from "keyhole-harness/files";
+import { scriptedModel } from "keyhole-harness/testing";
 import { beforeAll, describe, expect, it } from "vitest";
+import { isFormRequest, requestTexts } from "../acceptance/capture";
 import { aggregate, csvTable, expectedAnswers, loadFiles, type Expected, type FileKey, type LoadedFile } from "../acceptance/expected";
-import { finishOf, gradeRun, type Graded, type RunView, type ToolView } from "../acceptance/graders";
+import { finishOf, gradeRun, replyFailures, toolViewOf, type Graded, type RunView, type ToolView } from "../acceptance/graders";
 import { SCENARIOS } from "../acceptance/scenarios";
-import { cardFileName, cardPaths, modelSlug, runWindow, totalsOf, type ScenarioScore } from "../acceptance/scoreCard";
+import {
+  cardFileName,
+  cardPaths,
+  modelSlug,
+  runWindow,
+  skillScore,
+  totalsOf,
+  type ScenarioScore,
+  type SkillScore,
+} from "../acceptance/scoreCard";
 import { sharedPromptRun, statedNumbers, statesNumber, wrongCalculations } from "../acceptance/text";
 
 /** Node's fs, without Node's types in the project (as test/safe-areas.test.ts does). */
@@ -434,6 +446,128 @@ describe("score cards", () => {
     expect(runWindow([score(4_096), score(), score(4_096)], 8_192)).toBe(4_096);
     expect(runWindow([score(), score(0)], 8_192)).toBe(8_192);
     expect(runWindow([], undefined)).toBeUndefined();
+  });
+});
+
+describe("skills in the acceptance run", () => {
+  it("mark a skill's call apart from a chip's call and the model's own", () => {
+    expect(toolViewOf("skill_1", "aggregate_table", { metrics: ["count"] }, { rows_read: 3 })).toEqual({
+      name: "aggregate_table",
+      args: { metrics: ["count"] },
+      pinned: false,
+      skill: true,
+      result: '{"rows_read":3}',
+    });
+    expect(toolViewOf("pinned_1", "aggregate_table", { metrics: ["count"] }, undefined)).toEqual({
+      name: "aggregate_table",
+      args: { metrics: ["count"] },
+      pinned: true,
+      result: "",
+    });
+    expect(toolViewOf("call_2_1", "read_document", {}, null)).toEqual({ name: "read_document", args: {}, pinned: false, result: "" });
+  });
+
+  it("csv-chip-totals still grades the chip's own call, which has no filters, next to a skill's filtered one", () => {
+    const chip = toolViewOf("pinned_1", "aggregate_table", { metrics: ["sum:revenue"], group_by: ["region"] }, undefined);
+    const skill = toolViewOf("skill_1", "aggregate_table", { metrics: ["sum:revenue"], filters: [{ column: "region", op: "=", value: "Europe" }] }, undefined);
+    const groups = aggregate(expected.sales, chip.args) ?? [];
+    const answer = groups.map((g) => `- ${g.keys[0]}: revenue ${g.values["sum:revenue"]?.toLocaleString("en-US")}`).join("\n");
+    expect(grade("csv-chip-totals", answer, { tools: [skill, chip] }).pass).toBe(true);
+    // aggregate() recomputes no filtered call.
+    expect(aggregate(expected.sales, skill.args)).toBeUndefined();
+  });
+
+  it("keep each skill run on the score: picks, asks, the misses without their choices, and the call's args", () => {
+    const ran: SkillRun = {
+      skill: "table-number",
+      picks: { operation: "sum", column: "Amount", filters: ["Card ending 9012"] },
+      asks: 2,
+      outcome: "ran",
+      misses: [{ ask: 1, field: "filters", value: "9012", reason: "not a listed value", choices: ["Card ending 9012"] }],
+      call: { id: "skill_1", name: "aggregate_table", args: { document_id: "cards", metrics: ["sum:Amount"] } },
+    };
+    expect(skillScore(ran)).toEqual({
+      skill: "table-number",
+      outcome: "ran",
+      asks: 2,
+      picks: { operation: "sum", column: "Amount", filters: ["Card ending 9012"] },
+      misses: [{ ask: 1, field: "filters", value: "9012", reason: "not a listed value" }],
+      call: { document_id: "cards", metrics: ["sum:Amount"] },
+    });
+    expect(skillScore({ skill: "table-number", picks: {}, asks: 0, outcome: "skipped", misses: [], reason: "too long" })).toEqual({
+      skill: "table-number",
+      outcome: "skipped",
+      asks: 0,
+      picks: {},
+      misses: [],
+      reason: "too long",
+    });
+  });
+
+  it("total the forms only when some scenario asked for a skill", () => {
+    const score = (skills?: SkillScore[]): ScenarioScore => ({
+      id: "x",
+      pass: true,
+      notes: [],
+      answer: "",
+      metrics: {},
+      provenance: [],
+      ...(skills ? { skills } : {}),
+    });
+    const run = (outcome: string, asks: number, reason?: string): SkillScore => ({
+      skill: "table-number",
+      outcome,
+      asks,
+      picks: {},
+      misses: [],
+      ...(reason ? { reason } : {}),
+    });
+    expect("forms" in totalsOf([score(), score()])).toBe(false);
+    const totals = totalsOf([
+      score([run("ran", 1)]),
+      score([run("ran", 2)]),
+      // Two skill runs in one reply: one scenario that asked.
+      score([run("none", 1), run("ran", 1)]),
+      score([run("skipped", 2, "missed twice")]),
+      // The form did not fit the window: never sent.
+      score([run("skipped", 0, "too long")]),
+      // The second ask did not fit: the form was sent once.
+      score([run("skipped", 1, "too long")]),
+      score(),
+    ]);
+    expect(totals.forms).toEqual({ asked: 5, ran: 3, none: 1, skipped: 3, secondAsks: 2, tooLong: 1 });
+  });
+
+  it("leave a skill's form out of the prompt texts, so a reply that lists a column's values as the form does copies nothing", async () => {
+    // The table form the harness sends for the question about sales.csv.
+    const question = "What is the total revenue for the Europe region?";
+    const store = new MemoryDocumentStore();
+    const doc = await ingestDocument({ name: files.sales.name, text: files.sales.text });
+    await store.put(doc);
+    const scripted = scriptedModel([{ text: "operation: sum\ncolumn: revenue\nfilters: Europe" }, { text: "909,530" }]);
+    await askWithHarness({ store, model: scripted.model, documentIds: [doc.meta.id], messages: [{ role: "user", text: question }] });
+    const form = scripted.requests[0]?.request;
+    expect(form?.purpose).toBe("form");
+    const formText = form?.messages[0]?.role === "user" ? (form.messages[0].parts[0]?.text ?? "") : "";
+    expect(formText).toContain("region: Europe; APAC; LATAM; North America");
+
+    // As WebLLM's worker gets it, and as an OpenAI-compatible server gets it (a "developer" system role).
+    const posted = { content: { request: { messages: [{ role: "system", content: FORM_SYSTEM }, { role: "user", content: formText }] } } };
+    const body = { model: "m", messages: [{ role: "developer", content: [{ type: "text", text: FORM_SYSTEM }] }, { role: "user", content: formText }] };
+    expect(isFormRequest(posted.content.request.messages)).toBe(true);
+    expect(requestTexts(posted)).toEqual([]);
+    expect(requestTexts(body)).toEqual([]);
+    const chat = {
+      content: { request: { messages: [{ role: "system", content: SYSTEM }, { role: "user", content: question }], tools: [{ function: { description: "Sums a table." } }] } },
+    };
+    expect(isFormRequest(chat.content.request.messages)).toBe(false);
+    expect(requestTexts(chat)).toEqual([SYSTEM, question, "Sums a table."]);
+
+    const reply = "In the region Europe, APAC, LATAM, North America, Europe had a revenue of 909,530.";
+    const run = runOf("csv-sum", reply, { sent: [...requestTexts(posted), ...requestTexts(chat)] });
+    expect(replyFailures(run, 0).filter((failure) => failure.startsWith("copies prompt text"))).toEqual([]);
+    // Captured with the form, the same reply would have "copied" the form's list of regions.
+    expect(sharedPromptRun(reply, [formText], [question, files.sales.text])).toBe("region europe apac latam north america");
   });
 });
 

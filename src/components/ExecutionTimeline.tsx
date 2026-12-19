@@ -139,7 +139,8 @@ function derivePipelineState(
     if (hasText || lastPhase === "final") {
       state.model = "done";
       state.answer = "active";
-    } else if (hasTurn) {
+    } else if (hasTurn || hasPlan) {
+      // After the plan, before turn 1, the model may be filling in a skill's form.
       state.model = "active";
     }
     if (hasCitations) state.citations = "done";

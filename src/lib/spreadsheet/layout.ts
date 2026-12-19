@@ -309,7 +309,8 @@ function numberOf(text: string): number | undefined {
   const comma = text.lastIndexOf(",");
   const dot = text.lastIndexOf(".");
   if (comma !== -1 && dot !== -1) text = comma > dot ? text.replace(/\./g, "").replace(",", ".") : text.replace(/,/g, "");
-  else if (comma !== -1) text = /^\d{1,3}(?:,\d{3})+$/.test(text) ? text.replace(/,/g, "") : text.replace(",", ".");
+  // Numbers grouped in thousands never start with 0, so "0,250" has a decimal comma.
+  else if (comma !== -1) text = /^[1-9]\d{0,2}(?:,\d{3})+$/.test(text) ? text.replace(/,/g, "") : text.replace(",", ".");
   else if (text.indexOf(".") !== dot) text = text.replace(/\./g, "");
   const value = text === "" ? Number.NaN : Number(text);
   return Number.isFinite(value) ? value : undefined;

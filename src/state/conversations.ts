@@ -341,6 +341,7 @@ const NOTICE_CODES: Record<NoticeCode, true> = {
   "history-trimmed": true,
   "thinking-stopped": true,
   "answer-loop-stopped": true,
+  "skill-form": true,
 };
 
 function isChatErrorCode(value: unknown): value is ChatErrorCode {

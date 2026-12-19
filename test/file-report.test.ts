@@ -552,6 +552,64 @@ describe("CSV report: crafted tables", () => {
     expect(report.facts.columns.find((column) => column.name === "city")).toMatchObject({ type: "string", empty: 1 });
   });
 
+  it("finds no number written another way in a column written one way, as parseNumber reads it", async () => {
+    // A European export: ";" between fields and a decimal comma in every amount.
+    const euro = await csvReport(["name;amount", "Anna;12,50", "Ben;3,75", "Chris;140,00", "Dana;9,99"].join("\n"));
+    expect(euro.facts.columns.find((column) => column.name === "amount")).toMatchObject({ type: "number", min: 3.75, max: 140 });
+    expect(euro.findings).toEqual([{ code: "clean", severity: "info", params: {} }]);
+    const oneWay = [
+      // A currency code, accounting negatives, and "." groups with a decimal comma next to short numbers.
+      ["item,price", "a,USD 12.50", "b,USD 3.75", "c,USD 140.00", "d,USD 9.99"],
+      ["item,delta", "a,(12)", "b,(3)", "c,(140)", "d,(9)"],
+      ["name;amount", "Anna;1.234,50", "Ben;12,50", "Chris;9.999,99", "Dana;140,00"],
+      // Short amounts show no grouping: the one long enough to show it tells the column's.
+      ["item;price", "a;$12.50", "b;$1,234.50", "c;$3.75", "d;$9.99"],
+      // Mostly whole numbers: the few with a decimal mark tell the column's, in either order on a tie.
+      ["Produkt;Preis", "A;12", "B;15", "C;9,50", "D;20", "E;7,99", "F;30"],
+      ["Product,Price", "A,12", "B,15", "C,9.50", "D,20", "E,7.99", "F,30"],
+      ["name;amount", "A;9,50", "B;12"],
+      ["name;amount", "A;12", "B;9,50"],
+      // Numbers grouped in thousands never start with 0: "0,250" has a decimal comma, as "12,50" has.
+      ["item;kg", "a;0,250", "b;0,125", "c;0,750", "d;12,50"],
+    ];
+    for (const lines of oneWay) {
+      const report = await csvReport(lines.join("\n"));
+      expect(report.facts.columns[1]?.type, lines.join(" ")).toBe("number");
+      expect(report.findings, lines.join(" ")).toEqual([{ code: "clean", severity: "info", params: {} }]);
+    }
+  });
+
+  it("finds the numbers of a really mixed column: another decimal mark, unit, grouping or negative than most of it", async () => {
+    const decimal = await csvReport(["name;amount", "Anna;12,50", "Ben;3.75", "Chris;140,00", "Dana;9,99"].join("\n"));
+    expect(decimal.findings).toEqual([
+      { code: "mixed-format", severity: "info", params: { column: "amount", position: 2, count: 1, example: "3.75" }, line: 3 },
+    ]);
+    const unit = await csvReport(["item,price", "a,$12.50", "b,$3.75", "c,140.00", "d,$9.99", "e,7"].join("\n"));
+    expect(findingsOf(unit, "mixed-format")).toEqual([
+      { code: "mixed-format", severity: "info", params: { column: "price", position: 2, count: 2, example: "140.00" }, line: 4 },
+    ]);
+    // Numbers of four digits or more, most with a group mark: one without is written another way,
+    // however many shorter numbers (which show no grouping) the column has.
+    const grouped = [
+      ["item;amount", "a;1,234.50", "b;12.50", "c;2,345.10", "d;3.75", "e;5678.90"],
+      ["item;amount", "a;1.234,50", "b;12,50", "c;2.345,10", "d;3,75", "e;5678,90"],
+    ];
+    for (const lines of grouped) {
+      expect((await csvReport(lines.join("\n"))).findings, lines.join(" ")).toEqual([
+        { code: "mixed-format", severity: "info", params: { column: "amount", position: 2, count: 1, example: lines[5]!.slice(2) }, line: 6 },
+      ]);
+    }
+    // A "," group shows a "." decimal mark: next to two of them, "9,50" is the one written another way.
+    const commaGroups = await csvReport(["item;amount", "a;1,234", "b;5,678", "c;9,50", "d;12"].join("\n"));
+    expect(commaGroups.findings).toEqual([
+      { code: "mixed-format", severity: "info", params: { column: "amount", position: 2, count: 1, example: "9,50" }, line: 4 },
+    ]);
+    const negative = await csvReport(["item,delta", "a,-12", "b,-3", "c,(140)", "d,9"].join("\n"));
+    expect(negative.findings).toEqual([
+      { code: "mixed-format", severity: "info", params: { column: "delta", position: 2, count: 1, example: "(140)" }, line: 4 },
+    ]);
+  });
+
   it("finds irregular rows and cells that are not numbers, with aggregateTable's counts", async () => {
     const text = table(["21,Haifa", "22,Lyon,n/a", "23,Haifa,unknown", "24,Lyon,130,extra"]);
     const report = await csvReport(text);

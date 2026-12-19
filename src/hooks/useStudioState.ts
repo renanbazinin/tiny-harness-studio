@@ -52,6 +52,7 @@ import {
   type WebLlmPreset,
 } from "../adapters";
 import { buildSampleFiles, SAMPLE_FILE_IDS } from "../samples";
+import { withTableProfiles } from "keyhole-harness/files";
 import { createJsSandboxTool } from "keyhole-harness/sandbox";
 import { buildCustomExtraTools } from "keyhole-harness/sandbox";
 import { useI18n } from "../i18n/I18nProvider";
@@ -181,6 +182,7 @@ import {
   sameOtherTabLoad,
   sanitizeCustomTools,
   serializeLoadGuard,
+  skillsRun,
   supportAfterLoadError,
   toastTone,
   tokenScaleKey,
@@ -1375,36 +1377,31 @@ export function useStudioState() {
         // answers from its script and gets no pin.
         let pinned: ReturnType<typeof recipeRun> = null;
         if (plan.pin && backend !== "demo" && !cfg.bypassHarness) {
-          // The question's files as the harness will load them: each one's details as the store holds
-          // them (a file another tab attached to the chat is counted too, and a file deleted since is
-          // left out, as the harness leaves it out), and the text of those the request holds inline, so
-          // the room counts them as they are sent. A read that fails falls back to this tab's details of
-          // the file, an inline one counted by a high estimate from its size.
-          const pinDocuments = (
+          // The question's files as the harness will load them: each one as the store holds it, profiled
+          // again when an older version stored it (withTableProfiles, as the harness does when it loads
+          // a file), so its card and whether it has a table are what the request holds. A file another
+          // tab attached to the chat is counted too, and a file deleted since is left out, as the
+          // harness leaves it out. Those the request holds inline keep their text, so the room counts
+          // them as they are sent. A read that fails falls back to this tab's details of the file, an
+          // inline one counted by a high estimate from its size. (The store keeps the files it read
+          // last: the harness's own read of them comes from there.)
+          const loaded = (
             await Promise.all(
               [...new Set(documentIds)].map((id) =>
-                store.getMeta(id).then(
-                  (meta) => meta ?? null,
+                store.get(id).then(
+                  (doc): StoredDocument | DocumentMeta | null => (doc ? withTableProfiles(doc) : null),
                   () => documentsRef.current.find((d) => d.id === id) ?? null,
                 ),
               ),
             )
-          ).flatMap((meta) => meta ?? []);
+          ).flatMap((file) => file ?? []);
+          const pinDocuments = loaded.map((file) => ("meta" in file ? file.meta : file));
           const pinBudget = resolveBudget(budget, {
             contextTokens: model.capabilities.contextTokens,
             maxRequestBytes: model.capabilities.maxRequestBytes,
           });
           const inlineIds = new Set(planDocuments(pinDocuments, pinBudget).inline.map((meta) => meta.id));
-          const pinFiles = await Promise.all(
-            pinDocuments.map((meta) =>
-              inlineIds.has(meta.id)
-                ? store.get(meta.id).then(
-                    (doc): StoredDocument | DocumentMeta => doc ?? meta,
-                    () => meta,
-                  )
-                : meta,
-            ),
-          );
+          const pinFiles = loaded.map((file) => ("meta" in file && !inlineIds.has(file.meta.id) ? file.meta : file));
           // The lines the recipe reads, and the results of its other calls. Without them (the file
           // just deleted, storage failing), a call is priced by a high estimate from the file's size,
           // which cuts more of the first step than needed.
@@ -1481,6 +1478,8 @@ export function useStudioState() {
           extraTools: extraTools.length > 0 ? extraTools : undefined,
           ...(plugins.length > 0 ? { plugins } : {}),
           bypassHarness: cfg.bypassHarness,
+          // Skills off: the setting, a pinned question, the demo or a bypassed harness (skillsRun).
+          ...(skillsRun(cfg, backend, plan.pin !== undefined) ? {} : { skills: false }),
           ...(learnedScale !== undefined ? { tokenScale: learnedScale } : {}),
           signal: controller.signal,
           onEvent: (ev) => {

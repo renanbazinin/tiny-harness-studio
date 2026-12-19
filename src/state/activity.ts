@@ -6,7 +6,7 @@ import type { ActivityStep, MessageMetrics, NoticeCode } from "./types";
  * Pure reducers that turn the harness event stream into an ordered "activity" timeline for one
  * assistant message: reasoning segments (split per harness turn), tool calls interleaved between
  * them, narration (text the model wrote before a tool call) and short notices (nudge retries,
- * history masking, overflow recovery, thinking or an answer the harness stopped).
+ * history masking, overflow recovery, thinking or an answer the harness stopped, a skill's form).
  *
  * Every reducer returns the SAME array reference when nothing changed, so React state updates can
  * be skipped cheaply while tokens stream. Steps already in an array are never mutated.
@@ -172,16 +172,95 @@ function isThinkingStopReason(value: unknown): value is ThinkingStopReason {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(THINKING_STOP_TEXT, value);
 }
 
+type SkillRunEvent = Extract<HarnessEvent, { type: "skill_run" }>;
+
+/** The operation a skill's notice names for each aggregate_table metric. */
+const SKILL_OPERATIONS: Readonly<Record<string, string>> = { sum: "sum", avg: "average", min: "min", max: "max", count: "count" };
+/** The operations, each with its English words (the notice's fallback text). */
+const SKILL_OPERATION_TEXT: Readonly<Record<string, string>> = {
+  sum: "sum of",
+  average: "average of",
+  min: "smallest",
+  max: "largest",
+  count: "count of rows",
+};
+
+/** Why the harness skipped a form, and the part of its notice's message key. */
+const SKILL_SKIPS: Readonly<Record<string, string>> = {
+  "missed twice": "missed-twice",
+  unreadable: "unreadable",
+  "cut off": "cut-off",
+  "too long": "too-long",
+  error: "error",
+};
+/** The same reasons in English (the notice's fallback text). */
+const SKILL_SKIP_TEXT: Readonly<Record<string, string>> = {
+  "missed twice": "the answers didn't match the table, even when asked again",
+  unreadable: "the reply couldn't be read",
+  "cut off": "the reply was cut off",
+  "too long": "it didn't fit in the context window",
+  error: "the request failed",
+};
+
+const hasKey = (record: Readonly<Record<string, string>>, key: unknown): key is string =>
+  typeof key === "string" && Object.prototype.hasOwnProperty.call(record, key);
+
+/**
+ * The params of a skill's notice (see NoticeCode "skill-form"): the outcome; for "ran", what code
+ * computed: aggregate_table's operation, its column and the values its "=" filters keep; for
+ * "skipped", the harness's reason.
+ */
+function skillNoticeParams(ev: SkillRunEvent): Record<string, string> {
+  if (ev.outcome === "skipped") return { outcome: "skipped", ...(typeof ev.reason === "string" ? { reason: ev.reason } : {}) };
+  if (ev.outcome !== "ran") return { outcome: String(ev.outcome) };
+  const args = ev.call?.name === "aggregate_table" ? ev.call.args : {};
+  const metric = Array.isArray(args.metrics) && typeof args.metrics[0] === "string" ? args.metrics[0] : "";
+  const at = metric.indexOf(":");
+  const name = at === -1 ? metric : metric.slice(0, at);
+  const operation = hasKey(SKILL_OPERATIONS, name) ? SKILL_OPERATIONS[name] : undefined;
+  const column = at === -1 ? "" : metric.slice(at + 1);
+  const values = (Array.isArray(args.filters) ? args.filters : [])
+    .flatMap((filter: unknown) => {
+      const { op, value } = (filter ?? {}) as { op?: unknown; value?: unknown };
+      return op === "=" && (typeof value === "string" || typeof value === "number") ? [String(value)] : [];
+    })
+    .join(", ");
+  return { outcome: "ran", ...(operation ? { operation } : {}), ...(column ? { column } : {}), ...(values ? { values } : {}) };
+}
+
+/** A skill's notice in English (its fallback text): the message `noticeMessageKey` picks for it. */
+function skillNoticeText(params: Readonly<Record<string, string>>): string {
+  const { outcome, operation, column, values, reason } = params;
+  if (outcome === "none") return "Table form: no number from the table fit the question.";
+  if (outcome === "skipped" && hasKey(SKILL_SKIP_TEXT, reason)) return `Table form skipped: ${SKILL_SKIP_TEXT[reason]}.`;
+  if (outcome === "ran" && hasKey(SKILL_OPERATION_TEXT, operation) && (operation === "count" || column)) {
+    const what = operation === "count" ? SKILL_OPERATION_TEXT.count : `${SKILL_OPERATION_TEXT[operation]} ${column}`;
+    return `Table form: ${what}${values ? `, ${values}` : ""}`;
+  }
+  return "Before answering, the model was given a short form to fill in.";
+}
+
 /**
  * The message key of a notice: `notices.<code>`. A "thinking-stopped" notice has a message for each
  * case of its params (see NoticeCode): `notices.thinking-stopped.<reason>.answered` when the model
  * answered without thinking (`answerStep` 1), else `….stopped`; the code's own key when the reason
- * is missing or unknown. Params are what the notice stored, so a saved chat reads the same.
+ * is missing or unknown. A "skill-form" notice has one for each outcome:
+ * `notices.skill-form.ran.<operation>` (`….values` when filters kept some values; a column is needed
+ * but for a count), `notices.skill-form.none` and `notices.skill-form.skipped.<reason>`; the code's
+ * own key otherwise. Params are what the notice stored, so a saved chat reads the same.
  */
 export function noticeMessageKey(code: NoticeCode, params?: Readonly<Record<string, string | number>>): string {
   const reason = params?.reason;
   if (code === "thinking-stopped" && isThinkingStopReason(reason)) {
     return `notices.thinking-stopped.${reason}.${params?.answerStep === 1 ? "answered" : "stopped"}`;
+  }
+  if (code === "skill-form") {
+    const operation = params?.operation;
+    if (params?.outcome === "ran" && hasKey(SKILL_OPERATION_TEXT, operation) && (operation === "count" || params?.column)) {
+      return `notices.skill-form.ran.${operation}${params?.values ? ".values" : ""}`;
+    }
+    if (params?.outcome === "none") return "notices.skill-form.none";
+    if (params?.outcome === "skipped" && hasKey(SKILL_SKIPS, reason)) return `notices.skill-form.skipped.${SKILL_SKIPS[reason]}`;
   }
   return `notices.${code}`;
 }
@@ -323,6 +402,19 @@ export function applyHarnessEvent(steps: ActivityStep[], ev: HarnessEvent): Acti
         at: ev.timestamp,
         code: "answer-loop-stopped",
       });
+
+    case "skill_run": {
+      // A skill's form, asked before the first turn: one notice for each.
+      const params = skillNoticeParams(ev);
+      return pushNotice(steps, {
+        turn: 0,
+        tone: ev.outcome === "skipped" ? "warn" : "info",
+        text: skillNoticeText(params),
+        at: ev.timestamp,
+        code: "skill-form",
+        params,
+      });
+    }
 
     default:
       return steps;

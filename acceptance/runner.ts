@@ -4,6 +4,7 @@
  *
  *   await __acceptance.run()                          // every scenario
  *   await __acceptance.run({ only: ["csv-sum"] })     // some of them
+ *   await __acceptance.run({ skills: false })         // with the Skills setting off for the run
  *
  * It drives the app's own UI as a user would (new chat, the file input, the composer, the recipe
  * chips), approves URL prompts like the old runner did, reads each reply from the app's state,
@@ -14,9 +15,9 @@ import type { StudioState } from "../src/hooks/useStudioState";
 import type { ChatUiMessage, MessageMetrics } from "../src/state/types";
 import { captureRequests, type Capture } from "./capture";
 import { expectedAnswers, loadFiles, type Expected, type FileKey, type LoadedFile } from "./expected";
-import { finishOf, gradeRun, type RunView, type ToolView } from "./graders";
+import { finishOf, gradeRun, toolViewOf, type RunView, type ToolView } from "./graders";
 import { SCENARIOS, type Scenario } from "./scenarios";
-import { runWindow, totalsOf, type ReplyMetrics, type ScenarioScore, type ScoreCard } from "./scoreCard";
+import { runWindow, skillScoresOf, totalsOf, type ReplyMetrics, type ScenarioScore, type ScoreCard } from "./scoreCard";
 
 /** Options of `__acceptance.run`. */
 export type RunOptions = {
@@ -26,6 +27,8 @@ export type RunOptions = {
   timeoutMs?: number;
   /** Save the score card through the dev server. Default true. */
   save?: boolean;
+  /** The Skills setting (Nerd Mode) for the run; the setting is put back afterwards. Default: as set. */
+  skills?: boolean;
 };
 
 /** What `window.__acceptance` holds. */
@@ -211,24 +214,10 @@ async function waitForReply(before: number, timeoutMs: number, notes: string[]):
 
 function toolViews(message: ChatUiMessage): ToolView[] {
   if (message.toolSteps && message.toolSteps.length > 0) {
-    return message.toolSteps.map((step) => ({
-      name: step.name,
-      args: step.args,
-      pinned: step.id.startsWith("pinned_"),
-      result: step.result ? JSON.stringify(step.result) : "",
-    }));
+    return message.toolSteps.map((step) => toolViewOf(step.id, step.name, step.args, step.result));
   }
   return (message.activity ?? []).flatMap((step) =>
-    step.kind === "tool"
-      ? [
-          {
-            name: step.name,
-            args: step.args,
-            pinned: step.callId.startsWith("pinned_"),
-            result: step.step?.result ? JSON.stringify(step.step.result) : "",
-          },
-        ]
-      : [],
+    step.kind === "tool" ? [toolViewOf(step.callId, step.name, step.args, step.step?.result)] : [],
   );
 }
 
@@ -325,6 +314,9 @@ async function runScenario(
     );
     const last = s.messages.filter((m) => m.role === "assistant").at(-1);
     const finish = finishOf(last?.metrics);
+    // The last reply's skills, from its run's events: each run starts with none, and they stay when
+    // the reply was stopped or failed, which leaves no result.
+    const skills = skillScoresOf(s.events);
     return {
       id: scenario.id,
       pass: finished && graded.pass,
@@ -334,6 +326,7 @@ async function runScenario(
       ...(last?.errorCode !== undefined ? { errorCode: last.errorCode } : {}),
       metrics: replyMetrics(last?.metrics),
       provenance: graded.provenance,
+      ...(skills.length > 0 ? { skills } : {}),
     };
   } catch (err) {
     capture?.stop();
@@ -372,7 +365,13 @@ async function run(options: RunOptions = {}): Promise<ScoreCard> {
   const s = studio();
   if (!s.modelReady) throw new Error("Load a model first: the run uses the model loaded now.");
   running = true;
+  const skillsBefore = s.config.skills;
   try {
+    if (options.skills !== undefined && options.skills !== skillsBefore) {
+      const skills = options.skills;
+      s.setConfig((config) => ({ ...config, skills }));
+      await waitFor("the Skills setting", () => studio().config.skills === skills, 10_000);
+    }
     // The runner types into the chat view's composer.
     if (s.uiMode !== "minimal") {
       s.setUiMode("minimal");
@@ -382,6 +381,7 @@ async function run(options: RunOptions = {}): Promise<ScoreCard> {
     const backend = s.backendTab;
     const modelId = backend === "webgpu" ? (s.loadedPresetId ?? "webgpu") : backend === "openai" ? s.openAiConfig.model.trim() || "openai" : "demo";
     const think: ScoreCard["think"] = s.modelSupportsThinking ? (s.config.showThinking ? "on" : "off") : "unsupported";
+    const skills: ScoreCard["skills"] = studio().config.skills ? "on" : "off";
     const files = await loadFiles(readFixture);
     const texts = Object.fromEntries(Object.entries(files).map(([key, file]) => [key, file.text])) as Record<FileKey, string>;
     const expected = expectedAnswers(texts);
@@ -399,6 +399,7 @@ async function run(options: RunOptions = {}): Promise<ScoreCard> {
       backend,
       harness: HARNESS_PIN,
       think,
+      skills,
       date,
       contextTokens: runWindow(scores, s.config.contextTokens),
       configuredContextTokens: s.config.contextTokens,
@@ -410,6 +411,10 @@ async function run(options: RunOptions = {}): Promise<ScoreCard> {
     console.info(`[acceptance] ${card.totals.passed}/${card.totals.scenarios} passed`);
     return card;
   } finally {
+    // The setting as it was, also after a failed run.
+    if (options.skills !== undefined && findStudio()?.config.skills !== skillsBefore) {
+      findStudio()?.setConfig((config) => ({ ...config, skills: skillsBefore }));
+    }
     running = false;
   }
 }
