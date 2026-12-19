@@ -888,6 +888,7 @@ export function mockStudioState(overrides: Partial<StudioState> = {}): StudioSta
     // Readiness
     modelStatus: model.modelStatus,
     modelReady: model.modelReady,
+    appAdapter: () => null,
     modelShortLabel: model.modelShortLabel,
     modelSupportsThinking: model.modelSupportsThinking,
     activeModelLabel: model.activeModelLabel,

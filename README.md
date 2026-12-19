@@ -29,6 +29,17 @@ A browser-native chat app for small LLMs, built on the [`llm-large-files`](https
   - *Tavily* or *Exa* with your own API key (kept only for the browser session, never exported): searches go to that service; pages are read through [Jina Reader](https://jina.ai/reader/), which sees each address. Without a key, search falls back to the free sources.
   - Every page asks first: a dialog shows the whole address, and only **Allow** fetches it. Web text reaches the model marked as untrusted, and long pages become a card the model searches like a large file.
 
+### Apps and appearance
+
+Choose **Apps** in the header or sidebar to search and filter the [ten apps](demos/README.md).
+Each app has a link such as `#/apps/rota`. Returning to Chat keeps your draft and loaded model.
+Use the sun or moon in the header to switch themes. The browser remembers your choice.
+
+Apps use a ready WebGPU model from Studio, or scripted replies for a quick trial without a model.
+To use a server, connect through the Studio picker and choose **Send app inputs to** the displayed host.
+That choice applies across apps until you switch back, leave Apps, or change server configuration.
+Each app shows which mode is active. The gallery and app content are in English.
+
 ### Nerd Mode
 
 The developer view. Open it from the sidebar footer, from Settings → Advanced, or with **Inspect in Nerd Mode** in a reply's thinking panel. **Back to chat** returns to the chat view. Both views share the same chats, model, model picker and settings.

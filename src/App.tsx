@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ComponentType, type ElementType, type JSX } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ElementType, type JSX } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Spinner } from "./components/ui";
 import { UrlApprovalDialog } from "./components/UrlApprovalDialog";
@@ -62,18 +62,41 @@ export function StudioViews({ studio }: { studio: StudioState }): JSX.Element {
   );
 }
 
+const AppsView = lazy(() => import("./views/AppsView"));
+
+export function appRoute(hash: string): string | null {
+  const match = /^#\/apps(?:\/([a-z0-9-]+))?\/?$/.exec(hash);
+  return match ? match[1] ?? "" : null;
+}
+
 /** Keeps the browser tab title in the UI language (index.html carries the English one). */
-function useDocumentTitle(): void {
+function useDocumentTitle(route: string | null): void {
   const { t } = useI18n();
   useEffect(() => {
-    document.title = t("app.documentTitle");
-  }, [t]);
+    if (route === null) document.title = t("app.documentTitle");
+  }, [t, route]);
 }
 
 /** The app: one state hook for both views. */
 function StudioApp(): JSX.Element {
-  useDocumentTitle();
-  return <StudioViews studio={useStudioState()} />;
+  const studio = useStudioState();
+  const { t } = useI18n();
+  const [route, setRoute] = useState(() => appRoute(window.location.hash));
+  useEffect(() => {
+    const update = () => setRoute(appRoute(window.location.hash));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  useDocumentTitle(route);
+  if (route === null) return <StudioViews studio={studio} />;
+  return <>
+    <ErrorBoundary resetKeys={[route]}>
+      <Suspense fallback={<Spinner label={t("common.loading")} />}>
+        <AppsView studio={studio} slug={route} />
+      </Suspense>
+    </ErrorBoundary>
+    <UrlApprovalDialog studio={studio} />
+  </>;
 }
 
 export default function App(): JSX.Element {

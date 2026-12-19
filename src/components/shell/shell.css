@@ -64,7 +64,7 @@
 }
 
 .cv-btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--accent) 86%, white);
+  background: var(--accent-hover);
 }
 
 .cv-btn--primary[aria-disabled="true"] {
@@ -89,7 +89,7 @@
 
 .cv-btn--danger {
   border-color: color-mix(in srgb, var(--rose) 45%, transparent);
-  color: #fda4af;
+  color: var(--danger-text);
 }
 
 .cv-btn--danger:hover:not(:disabled, [aria-disabled="true"]) {

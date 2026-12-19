@@ -73,7 +73,7 @@
 }
 
 .st-error {
-  color: #fda4af;
+  color: var(--danger-text);
 }
 
 .st-textarea {

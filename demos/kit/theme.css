@@ -1,0 +1,111 @@
+/* Shared by the Studio shell and the standalone apps. */
+:root {
+  color-scheme: dark;
+  --emerald: #10b981;
+  --emerald-dim: rgba(16, 185, 129, 0.14);
+  --amber: #f59e0b;
+  --amber-dim: rgba(245, 158, 11, 0.14);
+  --cyan: #06b6d4;
+  --cyan-dim: rgba(6, 182, 212, 0.14);
+  --violet: #a78bfa;
+  --violet-dim: rgba(167, 139, 250, 0.15);
+  --rose: #f43f5e;
+  --rose-dim: rgba(244, 63, 94, 0.14);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
+
+  --radius-xl: 18px;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  --surface-0: #101417;
+  --surface-1: #151b1e;
+  --surface-2: #1e262b;
+  --surface-3: #293338;
+  --line: #ffffff16;
+  --line-strong: #ffffff2b;
+  --ink-1: #f2f6f6;
+  --ink-2: #b0bec3;
+  --ink-3: #96a5ab;
+  --accent: #61dfc2;
+  --accent-dim: #41d6b01c;
+  --accent-hover: #83e9cf;
+  --on-accent: #07241e;
+  --card: #192024;
+  --shadow-card: 0 4px 18px #02090922;
+  --ok-text: #5ce4ae;
+  --warn-text: #f9c669;
+  --danger-text: #ff93a6;
+  --info-text: #74dbfa;
+  --purple-text: #cbb5ff;
+  --bg-app: var(--surface-0);
+  --bg-panel: var(--surface-1);
+  --bg-elevated: var(--surface-2);
+  --bg-card: var(--card);
+  --bg-hover: var(--surface-3);
+  --bg-input: var(--surface-0);
+  --border-subtle: var(--line);
+  --border-default: var(--line-strong);
+  --border-strong: color-mix(in srgb, var(--ink-3) 54%, transparent);
+  --text-primary: var(--ink-1);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--ink-3);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-0: #fbfcfc;
+  --surface-1: #f2f5f5;
+  --surface-2: #e9efef;
+  --surface-3: #dce6e6;
+  --line: #142e381c;
+  --line-strong: #142e3836;
+  --ink-1: #132426;
+  --ink-2: #42565e;
+  --ink-3: #52656c;
+  --accent: #006c5c;
+  --accent-hover: #00594c;
+  --accent-dim: #00856816;
+  --on-accent: white;
+  --card: white;
+  --emerald: #006843;
+  --amber: #874900;
+  --cyan: #066777;
+  --rose: #b12246;
+  --violet: #6238b3;
+  --ok-text: var(--emerald);
+  --warn-text: var(--amber);
+  --danger-text: #ac1c41;
+  --info-text: var(--cyan);
+  --purple-text: var(--violet);
+  --shadow-card: 0 3px 16px #112e380a;
+  --shadow-pop: 0 12px 32px #152d3d21;
+  --shadow-lg: 0 20px 50px #152d3d2b;
+}
+.studio-theme {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  inline-size: 36px;
+  block-size: 36px;
+  background: var(--card);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.studio-theme:hover { background: var(--surface-2); color: var(--ink-1); }
+.kit-tools { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+/* Keep the picker inside the viewport on narrow phones. */
+.kit-tools { position: relative; }
+.kit-tools .kit-engine { position: static; }
+.kit-tools .kit-engine-panel { inline-size: min(400px, calc(100vw - 48px)); }
+@media (max-width: 540px) {
+  .kit-top { flex-wrap: wrap; }
+  .kit-tools { margin-inline-start: auto; }
+  .kit-tools .kit-pill-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-inline-size: 40vw; }
+}

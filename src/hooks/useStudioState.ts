@@ -1143,6 +1143,14 @@ export function useStudioState() {
     });
   };
 
+  // Apps share the loaded worker and the in-memory server credentials with Chat.
+  // Resolve only a real, idle model. The apps supply their own scripted engine.
+  const appAdapter = useStableCallback((): ModelAdapter | null => {
+    const backend = backendTabRef.current;
+    if (backend === "demo" || runRef.current) return null;
+    return resolveAdapter(backend, { ...configRef.current, showThinking: false });
+  });
+
   const recordVisualizerEvent = (ev: HarnessEvent): void => {
     const clean = cleanHarnessEvent(ev);
     setEvents((prev) => [...prev, clean]);
@@ -3028,6 +3036,7 @@ export function useStudioState() {
     connectOpenAi,
 
     // Readiness
+    appAdapter,
     modelStatus,
     modelReady,
     modelShortLabel,

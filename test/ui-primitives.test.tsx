@@ -513,18 +513,19 @@ const nodeFs = (globalThis as unknown as { process: { getBuiltinModule(id: "node
 
 describe("ui.css colors", () => {
   const uiCss = nodeFs.readFileSync(new URL("../src/components/ui/ui.css", import.meta.url), "utf8");
-  const appCss = nodeFs.readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  const themeCss = nodeFs.readFileSync(new URL("../demos/kit/theme.css", import.meta.url), "utf8");
+  const [dark, light] = themeCss.split(':root[data-theme="light"]');
 
-  /** A `#rrggbb` theme token from src/styles.css. */
-  const token = (name: string): string => {
+  /** A theme token from the shared palette. */
+  const token = (name: string, appCss: string): string => {
     const match = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})\\b`, "i").exec(appCss);
     if (!match) throw new Error(`no --${name} in styles.css`);
     return match[1]!;
   };
   /** A color value as `#rrggbb`, resolving `var(--name)`. */
-  const resolve = (value: string): string => {
+  const resolve = (value: string, appCss: string): string => {
     const variable = /^var\(--([\w-]+)\)$/.exec(value.trim());
-    return variable ? token(variable[1]!) : value.trim();
+    return variable ? token(variable[1]!, appCss) : value.trim();
   };
   /** WCAG 2 relative luminance of `#rrggbb`. */
   const luminance = (hex: string): number => {
@@ -546,8 +547,10 @@ describe("ui.css colors", () => {
     const rule = uiCss.slice(start, uiCss.indexOf("}", start));
     const color = /\bcolor:\s*([^;]+);/.exec(rule)?.[1];
     expect(color).toBeDefined();
-    for (const surface of ["surface-2", "surface-3"]) {
-      expect(contrast(resolve(color!), token(surface)), surface).toBeGreaterThanOrEqual(4.5);
+    for (const css of [dark!, light!]) {
+      for (const surface of ["surface-2", "surface-3"]) {
+        expect(contrast(resolve(color!, css), token(surface, css)), surface).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 });

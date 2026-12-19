@@ -19,7 +19,12 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "demos": "vite --config demos/vite.config.ts",
+    "demos:build": "vite build --config demos/vite.config.ts",
+    "demos:preview": "vite preview --config demos/vite.config.ts",
+    "demos:typecheck": "tsc -p tsconfig.demos.json --noEmit",
+    "demos:test": "vitest run test/demos"
   },
   "dependencies": {
     "@mlc-ai/web-llm": "^0.2.79",

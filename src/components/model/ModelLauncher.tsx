@@ -1,4 +1,5 @@
-import { Check, ChevronDown, Play, Server, TriangleAlert, X } from "lucide-react";
+import { StudioMark } from "../shell/StudioNav";
+import { ArrowUpRight, LayoutGrid, Check, ChevronDown, Play, Server, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from "react";
 import { FEATURED_WEBLLM_PRESETS, getWebLlmPreset, type WebLlmPreset } from "../../adapters";
 import type { StudioState } from "../../hooks/useStudioState";
@@ -362,10 +363,11 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
     <section ref={sectionRef} className={cx("ml-launcher", `ml-launcher--${variant}`)} aria-labelledby={hero ? titleId : undefined}>
       {hero ? (
         <header className="ml-launcher__header">
+          <StudioMark />
           <h1 id={titleId} className="ml-launcher__title">
             {t("model.heroTitle")}
           </h1>
-          <p className="ml-launcher__subtitle">{t("model.heroSubtitle")}</p>
+          <p className="ml-launcher__subtitle">{t(view.showUnsupported ? "model.server.intro" : "model.heroSubtitle")}</p>
         </header>
       ) : null}
 
@@ -569,6 +571,11 @@ export function LauncherBody({ studio, variant, onDone, onUseServer }: LauncherB
 
       {hero ? (
         <footer className="ml-launcher__footer">
+          <a href="#/apps" className="studio-explore">
+            <LayoutGrid size={18} aria-hidden />
+            <span><strong>{t("sidebar.explore")}</strong><small>{t("sidebar.sample")}</small></span>
+            <ArrowUpRight size={17} aria-hidden />
+          </a>
           <LanguageMenu />
         </footer>
       ) : null}

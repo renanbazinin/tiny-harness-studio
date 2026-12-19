@@ -60,12 +60,12 @@
 .ml-btn--primary {
   border-color: transparent;
   background: var(--accent);
-  color: #04111d;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
 .ml-btn--primary:hover:not(:disabled, [aria-disabled="true"]) {
-  background: #63cdfa;
+  background: var(--accent-hover);
 }
 
 .ml-btn--primary:disabled,
@@ -96,7 +96,7 @@
 .ml-btn--danger {
   border-color: rgba(244, 63, 94, 0.4);
   background: var(--rose-dim);
-  color: #fda4af;
+  color: var(--danger-text);
 }
 
 .ml-btn--danger:hover:not(:disabled, [aria-disabled="true"]) {
@@ -255,12 +255,12 @@
 
 .ml-badge--ok {
   background: var(--emerald-dim);
-  color: #34d399;
+  color: var(--ok-text);
 }
 
 .ml-badge--warn {
   background: var(--amber-dim);
-  color: #fbbf24;
+  color: var(--warn-text);
 }
 
 .ml-count {
@@ -472,7 +472,7 @@
 }
 
 .ml-callout--error .ml-callout__icon {
-  color: #fb7185;
+  color: var(--danger-text);
 }
 
 .ml-callout__icon {
@@ -1257,7 +1257,7 @@
 }
 
 .ml-card__size--ok {
-  color: #34d399;
+  color: var(--ok-text);
 }
 
 .ml-card__fit {
@@ -1267,7 +1267,7 @@
 }
 
 .ml-card__unsupported {
-  color: #fbbf24;
+  color: var(--warn-text);
 }
 
 .ml-card--row {

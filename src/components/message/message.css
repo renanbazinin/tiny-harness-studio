@@ -399,13 +399,13 @@ button.msg-basis__range:hover {
 .msg-btn--primary {
   border-color: transparent;
   background: var(--accent);
-  color: #04121c;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
 .msg-btn--primary:hover:not(:disabled) {
-  background: #67cdfa;
-  color: #04121c;
+  background: var(--accent-hover);
+  color: var(--on-accent);
 }
 
 @media (pointer: coarse) {

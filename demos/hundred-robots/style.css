@@ -1,0 +1,881 @@
+/*
+ * We Asked 100 Robots. Colours come from the kit's variables only: violet for what the model
+ * wrote, green for what code counted or checked, amber for what code refused.
+ */
+
+.hundred-green {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.hundred-amber {
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.hundred-dim {
+  color: var(--ink-3);
+}
+
+.hundred-grow {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+}
+
+.hundred-said {
+  color: color-mix(in srgb, var(--violet) 78%, var(--ink-1));
+  overflow-wrap: anywhere;
+}
+
+.hundred-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.hundred-cols-board {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+@media (max-width: 820px) {
+  .hundred-cols,
+  .hundred-cols-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.hundred-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.hundred-sub-hint {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.hundred-eyebrow {
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ---------- Setup ---------- */
+
+.hundred-questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.hundred-question {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+
+.hundred-question:hover {
+  background: var(--surface-3);
+}
+
+.hundred-question[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-dim);
+}
+
+.hundred-own-on .kit-input {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.hundred-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px 18px;
+  padding-block: 4px;
+}
+
+.hundred-option {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.hundred-option-name {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.hundred-names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hundred-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.hundred-check input {
+  inline-size: 15px;
+  block-size: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.hundred-setup-foot {
+  display: grid;
+  gap: 4px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+/* ---------- The question, once asked ---------- */
+
+.hundred-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+
+.hundred-banner-text {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.hundred-ask {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .hundred-banner {
+    flex-direction: column;
+  }
+
+  .hundred-ask {
+    font-size: 18px;
+  }
+}
+
+.hundred-busy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.hundred-stopped {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--amber-dim);
+  font-size: 13.5px;
+}
+
+/* ---------- The floor ---------- */
+
+.hundred-floor {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(24px, 1fr));
+  gap: 6px;
+}
+
+.hundred-bot {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 22px;
+  block-size: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color 200ms var(--ease),
+    border-color 200ms var(--ease),
+    color 200ms var(--ease);
+}
+
+/* Two eyes. */
+.hundred-bot::before,
+.hundred-bot::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 7px;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.hundred-bot::before {
+  inset-inline-start: calc(50% - 7px);
+}
+
+.hundred-bot::after {
+  inset-inline-end: calc(50% - 7px);
+}
+
+.hundred-bot-waiting {
+  opacity: 0.5;
+}
+
+.hundred-bot-asking {
+  border-color: var(--accent);
+  color: var(--accent);
+  animation: hundred-pulse 700ms var(--ease) infinite alternate;
+}
+
+.hundred-bot-answered {
+  border-color: color-mix(in srgb, var(--violet) 55%, transparent);
+  background: var(--violet-dim);
+  color: var(--violet);
+}
+
+.hundred-bot-dropped {
+  border-color: color-mix(in srgb, var(--amber) 55%, transparent);
+  background: var(--amber-dim);
+  color: var(--amber);
+}
+
+/* Dropped robots have dashes for eyes. */
+.hundred-bot-dropped::before,
+.hundred-bot-dropped::after {
+  inset-block-start: 9px;
+  inline-size: 5px;
+  block-size: 2px;
+  border-radius: 1px;
+}
+
+/* A second try: an amber corner. */
+.hundred-bot-retried {
+  background-image: radial-gradient(circle at 100% 0, var(--amber) 0 5px, transparent 5.5px);
+}
+
+/* After the round the face shows its answer's place on the board, counted by code. */
+.hundred-bot-ranked {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.hundred-bot-ranked::before,
+.hundred-bot-ranked::after {
+  content: none;
+}
+
+@keyframes hundred-pulse {
+  from {
+    box-shadow: 0 0 0 0 var(--accent-dim);
+  }
+
+  to {
+    box-shadow: 0 0 0 4px var(--accent-dim);
+  }
+}
+
+.hundred-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.hundred-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hundred-feed {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.hundred-feed li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.hundred-feed li:last-child {
+  border-block-end: 0;
+}
+
+.hundred-feed-who {
+  grid-row: span 2;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.hundred-feed-note {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+  font-size: 12px;
+}
+
+.hundred-feed-thrown .hundred-feed-note,
+.hundred-feed-dropped .hundred-feed-note {
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+/* ---------- The tally ---------- */
+
+.hundred-tally {
+  display: grid;
+  gap: 10px;
+}
+
+.hundred-bars {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hundred-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr) 2.4em;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.hundred-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  color: color-mix(in srgb, var(--violet) 78%, var(--ink-1));
+  overflow-wrap: anywhere;
+}
+
+.hundred-bar-rank {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--emerald) 40%, transparent);
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+  font-size: 10.5px;
+}
+
+.hundred-bar-track {
+  block-size: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.hundred-bar-track > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--emerald);
+  transition: inline-size 220ms var(--ease);
+}
+
+.hundred-bar-count {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+  font-weight: 600;
+  text-align: end;
+}
+
+.hundred-sum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+  font-size: 12.5px;
+}
+
+.hundred-sum-bad {
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.hundred-merges {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.hundred-merges li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.hundred-merges li:last-child {
+  border-block-end: 0;
+}
+
+.hundred-merge-into {
+  color: var(--ink-2);
+}
+
+/* The replies code threw out: who, what was written and why it did not count, what came of the robot. */
+.hundred-thrown {
+  display: grid;
+  max-block-size: 264px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.hundred-thrown li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr);
+  gap: 3px 10px;
+  padding: 7px 10px;
+  border-block-end: 1px solid var(--line);
+}
+
+.hundred-thrown li:last-child {
+  border-block-end: 0;
+}
+
+.hundred-thrown-replies {
+  display: grid;
+  gap: 3px;
+  min-inline-size: 0;
+}
+
+.hundred-thrown-reply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+}
+
+/* ---------- The board ---------- */
+
+.hundred-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A thin survey makes three tiles: one column, so they do not huddle in half the panel. */
+.hundred-board-short {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 560px) {
+  .hundred-board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+}
+
+.hundred-tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 58px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.hundred-board-blank .hundred-tile {
+  opacity: 0.55;
+}
+
+.hundred-tile-rank {
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hundred-tile-blank {
+  grid-column: span 2;
+  block-size: 10px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(90deg, var(--surface-3) 0 12px, transparent 12px 18px);
+}
+
+.hundred-tile-label {
+  display: grid;
+  gap: 1px;
+  min-inline-size: 0;
+  color: var(--ink-1);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.hundred-tile-by {
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.hundred-tile-points {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.hundred-tile-found {
+  border-color: color-mix(in srgb, var(--emerald) 40%, transparent);
+  background: color-mix(in srgb, var(--emerald) 8%, var(--surface-2));
+}
+
+.hundred-tile-found .hundred-tile-rank {
+  border-color: color-mix(in srgb, var(--emerald) 45%, transparent);
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.hundred-tile-late {
+  border-style: dashed;
+}
+
+.hundred-tile-late .hundred-tile-label {
+  color: var(--ink-2);
+}
+
+.hundred-tile-late .hundred-tile-points {
+  color: var(--ink-2);
+}
+
+.hundred-tile-found .hundred-tile-label,
+.hundred-tile-found .hundred-tile-points,
+.hundred-tile-late .hundred-tile-label,
+.hundred-tile-late .hundred-tile-points {
+  animation: hundred-turn 320ms var(--ease);
+}
+
+@keyframes hundred-turn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* What is behind a turned-over tile: the wordings merged into it, and who merged them. */
+.hundred-tile-more {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.hundred-tile-more > summary {
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.hundred-tile-more > summary:hover {
+  color: var(--ink-1);
+}
+
+.hundred-tile-groups {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hundred-tile-groups li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+}
+
+/* ---------- The round ---------- */
+
+.hundred-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hundred-team {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  min-inline-size: 0;
+}
+
+.hundred-team-up {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-dim);
+}
+
+.hundred-team-name {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.hundred-team-score {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.hundred-team-idle {
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.75;
+}
+
+.hundred-meter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.hundred-meter strong {
+  font-size: 16px;
+}
+
+.hundred-strikes {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.hundred-strike {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: transparent;
+}
+
+.hundred-strike-on {
+  border-color: color-mix(in srgb, var(--amber) 55%, transparent);
+  background: var(--amber-dim);
+  color: var(--amber);
+}
+
+.hundred-verdict {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+}
+
+/* Who guessed, and who decided: code or the model. */
+.hundred-verdict-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.hundred-verdict-hit {
+  border-inline-start-color: var(--emerald);
+}
+
+.hundred-verdict-miss {
+  border-inline-start-color: var(--amber);
+}
+
+.hundred-guess {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.hundred-tries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hundred-end {
+  margin-inline-start: auto;
+}
+
+.hundred-outcome {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--emerald) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--emerald-dim);
+  font-size: 14px;
+}
+
+.hundred-turns {
+  display: grid;
+  gap: 4px;
+  max-block-size: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.hundred-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 8px;
+  border-inline-start: 2px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+.hundred-turn-hit {
+  border-inline-start-color: var(--emerald);
+}
+
+.hundred-turn-miss {
+  border-inline-start-color: var(--amber);
+}
+
+.hundred-turn-team {
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- After the round ---------- */
+
+.hundred-odd {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hundred-odd li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--violet) 28%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--violet-dim);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hundred-odd-who {
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.hundred-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  font-size: 13.5px;
+}
+
+.hundred-next-text {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 4px;
+  min-inline-size: 0;
+}

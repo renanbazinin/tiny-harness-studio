@@ -557,16 +557,14 @@ describe("chip translations", () => {
 // ---------------------------------------------------------------------------
 
 describe("sidebar visibility and header New chat", () => {
-  it("keeps the wide sidebar closed until a chat exists or the user opens it", () => {
-    const wide = { narrow: false, sidebarOpen: true, drawerOpen: false, conversationCount: 0, userOpened: false };
-    expect(sidebarVisible(wide)).toBe(false);
-    expect(sidebarVisible({ ...wide, conversationCount: 1 })).toBe(true);
-    expect(sidebarVisible({ ...wide, userOpened: true })).toBe(true);
-    expect(sidebarVisible({ ...wide, sidebarOpen: false, conversationCount: 3 })).toBe(false);
+  it("shows apps before the first chat and respects a collapsed sidebar", () => {
+    const wide = { narrow: false, sidebarOpen: true, drawerOpen: false };
+    expect(sidebarVisible(wide)).toBe(true);
+    expect(sidebarVisible({ ...wide, sidebarOpen: false })).toBe(false);
   });
 
   it("uses the drawer state on narrow screens", () => {
-    const narrow = { narrow: true, sidebarOpen: true, drawerOpen: false, conversationCount: 5, userOpened: true };
+    const narrow = { narrow: true, sidebarOpen: true, drawerOpen: false };
     expect(sidebarVisible(narrow)).toBe(false);
     expect(sidebarVisible({ ...narrow, drawerOpen: true })).toBe(true);
   });

@@ -1,0 +1,704 @@
+/*
+ * Show Only What They Asked For. Every class starts with "show-only-"; every colour is one of the
+ * kit's variables (the print rules use the browser's own Canvas colours, so the copy prints dark
+ * on white). Violet: the model wrote it. Green: code checked it. Amber: code refused it.
+ */
+
+.show-only-root {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.show-only-good {
+  color: var(--emerald);
+}
+
+.show-only-warn {
+  color: var(--amber);
+}
+
+.show-only-model {
+  color: var(--violet);
+}
+
+.show-only-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.show-only-tight {
+  gap: 6px;
+}
+
+/* ---------- Setup: the purpose, who the copy is for ---------- */
+
+.show-only-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 18px 28px;
+  align-items: start;
+}
+
+.show-only-needs {
+  max-inline-size: 68ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.show-only-needs strong {
+  color: var(--ink-1);
+}
+
+.show-only-legend {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.show-only-runbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.show-only-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.show-only-runtext {
+  flex: 1 1 260px;
+  min-inline-size: 0;
+}
+
+/* ---------- The two statements side by side ---------- */
+
+.show-only-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.show-only-scroll {
+  max-block-size: 440px;
+  overflow: auto;
+}
+
+/* The person's own statement gets the taller window: it has no sheet head and foot around it. */
+.show-only-scroll-tall {
+  max-block-size: 580px;
+}
+
+.show-only-original th {
+  white-space: normal;
+}
+
+.show-only-key {
+  padding: 8px 14px;
+  border-block-end: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.show-only-original td {
+  padding-block: 6px;
+}
+
+.show-only-date {
+  color: var(--ink-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.show-only-desc {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.show-only-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-block-start: 3px;
+  min-block-size: 20px;
+}
+
+.show-only-amount {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.show-only-rowlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+}
+
+.show-only-line-shown > td:first-child {
+  box-shadow: inset 3px 0 0 var(--emerald);
+}
+
+.show-only-line-review > td:first-child {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+.show-only-line-waiting .show-only-desc,
+.show-only-line-waiting .show-only-amount {
+  color: var(--ink-2);
+}
+
+/* ---------- The redacted copy: a sheet of paper, dark ink, black bars ---------- */
+
+.show-only-sheet {
+  margin: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--ink-1);
+  color: var(--surface-0);
+  font-size: 12.5px;
+  scrollbar-color: color-mix(in srgb, var(--surface-0) 35%, transparent) transparent;
+}
+
+/* The banner is the first thing on the copy, on screen and on the printed page. */
+.show-only-banner {
+  margin: 0;
+  padding: 7px 14px;
+  border-block-end: 2px solid var(--surface-0);
+  background: color-mix(in srgb, var(--surface-0) 9%, transparent);
+  color: var(--surface-0);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.show-only-sheet-head {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px 10px;
+  border-block-end: 2px solid var(--surface-0);
+  color: var(--surface-3);
+}
+
+.show-only-sheet-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--surface-0);
+  font-size: 14.5px;
+}
+
+.show-only-paper {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.show-only-paper th,
+.show-only-paper td {
+  padding: 5px 8px;
+  border-block-end: 1px solid color-mix(in srgb, var(--surface-0) 13%, transparent);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.show-only-paper th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  border-block-end-color: color-mix(in srgb, var(--surface-0) 45%, transparent);
+  background: var(--ink-1);
+  color: var(--surface-3);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.show-only-paper th:first-child,
+.show-only-paper td:first-child {
+  padding-inline-start: 14px;
+  white-space: nowrap;
+}
+
+.show-only-paper th:last-child,
+.show-only-paper td:last-child {
+  padding-inline-end: 14px;
+}
+
+.show-only-paper .show-only-num {
+  font-family: var(--font-mono);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.show-only-paper-desc {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@keyframes show-only-reveal {
+  from {
+    background-color: color-mix(in srgb, var(--emerald) 50%, transparent);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
+.show-only-row-shown td {
+  animation: show-only-reveal 900ms var(--ease) 1;
+}
+
+.show-only-row-run td {
+  color: var(--surface-3);
+}
+
+.show-only-bar {
+  display: inline-block;
+  block-size: 12px;
+  border-radius: 2px;
+  background: var(--surface-0);
+  vertical-align: middle;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.show-only-run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.show-only-bar-run {
+  flex: 1 1 28px;
+  min-inline-size: 20px;
+  block-size: 14px;
+}
+
+.show-only-run > span:last-child {
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+/* Beside the bar the words stay on one line and the bar takes what is left: its length says nothing about what it replaced. */
+.show-only-bar-run + span {
+  white-space: nowrap;
+}
+
+.show-only-sheet-foot {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px 12px;
+  border-block-start: 2px solid var(--surface-0);
+  color: var(--surface-3);
+  font-size: 11.5px;
+}
+
+.show-only-sheet-foot strong {
+  color: var(--surface-0);
+}
+
+/* A note under the sheet, inside the panel that has no padding of its own. */
+.show-only-under {
+  padding: 0 14px 12px;
+}
+
+/* ---------- The step before export: the shown lines, the tick, the buttons ---------- */
+
+.show-only-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 2px 14px 12px;
+}
+
+.show-only-confirm > h3 {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.show-only-confirm-list {
+  max-block-size: 190px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.show-only-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-1);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.show-only-tick > input {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* ---------- The reconciliation check ---------- */
+
+.show-only-sums {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  font-size: 13px;
+}
+
+.show-only-sums > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.show-only-sums dt {
+  color: var(--ink-2);
+}
+
+.show-only-sums dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.show-only-sums > .show-only-sums-total {
+  border-block-start: 1px solid var(--line-strong);
+  font-weight: 650;
+}
+
+.show-only-sums > .show-only-sums-total dt {
+  color: var(--ink-1);
+}
+
+.show-only-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.show-only-verdict > svg {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+}
+
+.show-only-verdict-ok {
+  border-color: color-mix(in srgb, var(--emerald) 32%, transparent);
+  background: var(--emerald-dim);
+  color: var(--emerald);
+}
+
+.show-only-verdict-bad {
+  border-color: color-mix(in srgb, var(--amber) 32%, transparent);
+  background: var(--amber-dim);
+  color: var(--amber);
+}
+
+/* ---------- What the reader asked to know ---------- */
+
+.show-only-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.show-only-fact {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.show-only-fact-good {
+  border-inline-start-color: var(--emerald);
+}
+
+.show-only-fact-warn {
+  border-inline-start-color: var(--amber);
+}
+
+.show-only-fact-label {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.show-only-fact-value {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.show-only-fact-warn .show-only-fact-value {
+  color: var(--amber);
+}
+
+.show-only-fact-basis {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.show-only-fact-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 4px;
+}
+
+.show-only-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.show-only-due > input {
+  inline-size: 62px;
+  padding: 4px 8px;
+}
+
+/* ---------- The review tray ---------- */
+
+.show-only-tray {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.show-only-tray > li {
+  display: grid;
+  gap: 5px;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--line);
+}
+
+.show-only-tray > li:last-child {
+  border-block-end: 0;
+}
+
+.show-only-tray-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.show-only-tray-head > strong {
+  overflow-wrap: anywhere;
+}
+
+.show-only-tray-why {
+  color: var(--amber);
+}
+
+.show-only-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--ink-2);
+}
+
+.show-only-decide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.show-only-decide > select {
+  max-inline-size: 220px;
+  padding-block: 5px;
+}
+
+/* ---------- The prompts in full, and the visitor's own statement ---------- */
+
+.show-only-prompts {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+
+.show-only-prompts > summary {
+  padding: 10px 14px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.show-only-prompt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  padding: 4px 14px 14px;
+}
+
+.show-only-prompt-grid h3 {
+  margin-block-end: 6px;
+  color: var(--violet);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.show-only-prompt-grid pre {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.show-only-area {
+  min-block-size: 150px;
+  font-size: 12.5px;
+}
+
+.show-only-opening {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.show-only-opening > input {
+  inline-size: 110px;
+  padding: 4px 8px;
+}
+
+.show-only-notes {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 880px) {
+  .show-only-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .show-only-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .show-only-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 460px) {
+  .show-only-sheet {
+    margin: 8px;
+    font-size: 11.5px;
+  }
+
+  .show-only-paper th,
+  .show-only-paper td {
+    padding-inline: 5px;
+  }
+
+  .show-only-paper th:first-child,
+  .show-only-paper td:first-child {
+    padding-inline-start: 9px;
+  }
+
+  .show-only-paper th:last-child,
+  .show-only-paper td:last-child {
+    padding-inline-end: 9px;
+  }
+
+  .show-only-original th,
+  .show-only-original td {
+    padding-inline: 9px;
+  }
+}
+
+/*
+ * Print: only the redacted copy. The Print button puts the class on <html> for the length of the
+ * print dialog, so no other page of the demos is touched. No class of the page frame is named
+ * here: whatever is not the sheet, not in it and not around it is left out.
+ */
+@media print {
+  html.show-only-printing,
+  html.show-only-printing body {
+    background: Canvas;
+    color: CanvasText;
+    color-scheme: light;
+  }
+
+  html.show-only-printing body *:not(.show-only-sheet):not(.show-only-sheet *):not(:has(.show-only-sheet)) {
+    display: none;
+  }
+
+  /* What is around the sheet becomes a plain box. */
+  html.show-only-printing body *:has(.show-only-sheet) {
+    display: block;
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  html.show-only-printing .show-only-sheet {
+    margin: 0;
+    border-radius: 0;
+    background: none;
+    color: CanvasText;
+    font-size: 11pt;
+  }
+
+  html.show-only-printing .show-only-scroll {
+    max-block-size: none;
+    overflow: visible;
+  }
+
+  html.show-only-printing .show-only-paper th {
+    position: static;
+    background: none;
+  }
+
+  html.show-only-printing .show-only-row-shown td {
+    animation: none;
+  }
+}

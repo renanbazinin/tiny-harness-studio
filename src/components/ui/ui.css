@@ -436,11 +436,10 @@
   cursor: default;
 }
 
-/* The lighter rose (as on rose badges): var(--rose) text is only 4.3:1 on the focused item's
-   --surface-3; #fb7185 keeps 5.8:1 there (WCAG AA for 13px text). */
+/* Keep destructive actions readable on both menu surfaces in either theme. */
 .ui-menu__item--danger,
 .ui-menu__item--danger .ui-menu__icon {
-  color: #fb7185;
+  color: var(--danger-text);
 }
 
 .ui-menu__icon {
