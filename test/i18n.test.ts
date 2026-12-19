@@ -965,12 +965,18 @@ describe("index.html", () => {
     return documentElement;
   };
 
-  it("keeps the dark class, title and a mobile-friendly viewport", () => {
-    expect(html).toMatch(/<html lang="en" class="dark">/);
+  it("keeps the default dark theme, title and a mobile-friendly viewport", () => {
+    expect(html).toMatch(/<html lang="en" data-theme="dark">/);
     expect(html).toContain("<title>TinyHarness Studio — 5K-Token Browser LLM Harness</title>");
     expect(html).toMatch(/width=device-width, initial-scale=1, interactive-widget=resizes-content, viewport-fit=cover/);
     expect(html.indexOf("<script>")).toBeLessThan(html.indexOf('name="viewport"'));
     expect(script).toContain(LOCALE_STORAGE_KEY);
+  });
+
+  it("restores light mode before first paint alongside the locale", () => {
+    const documentElement = { dataset: { theme: "dark" }, lang: "", dir: "" };
+    runInlineScript({ localStorage: { getItem: (key: string) => key === "tiny-harness.theme.v1" ? "light" : "he" } }, { documentElement });
+    expect(documentElement).toEqual({ dataset: { theme: "light" }, lang: "he", dir: "rtl" });
   });
 
   it("sets lang and dir before first paint with the same rules as initialLocaleFrom", () => {

@@ -12,7 +12,7 @@ import {
   VISIBLE_WEBLLM_PRESETS,
   type WebLlmPreset,
 } from "keyhole-harness/webllm";
-import { useEngineApi, useEngineStats } from "./EngineContext.js";
+import { useAppSession, useEngineApi, useEngineStats } from "./EngineContext.js";
 import type { Engine } from "./engine.js";
 
 const LOCAL_SERVERS = OPENAI_PROVIDER_PRESETS.filter((preset) => !preset.requiresApiKey);
@@ -38,7 +38,7 @@ function EngineIcon({ engine }: { engine: Engine }) {
 
 /** The live counters of the active engine, as one quiet line. */
 export function EngineMeter({ className }: { className?: string }) {
-  const { engine } = useEngineApi();
+  const { engine } = useAppSession();
   const stats = useEngineStats(engine);
   const tokens = stats.inputTokens + stats.outputTokens;
   return (

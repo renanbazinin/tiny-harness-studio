@@ -1,20 +1,19 @@
 /** The frame around every demo: back link, engine pill, title, "how it works", the scripted notice. */
 import { useState, type ReactNode } from "react";
+import { ThemeToggle } from "./ThemeToggle.js";
 import { ArrowLeft } from "lucide-react";
 import { EngineBar, EngineMeter } from "./EngineBar.js";
-import { useEngineApi } from "./EngineContext.js";
+import { useAppSession } from "./EngineContext.js";
 import { AUDIENCE_LABEL, type DemoMeta } from "./meta.js";
 
 function ScriptedNotice() {
-  const { engine } = useEngineApi();
+  const { engine } = useAppSession();
   const [hidden, setHidden] = useState(false);
   if (engine.kind !== "scripted" || hidden) return null;
   return (
     <div className="kit-scripted" role="note">
       <span>
-        <strong>Scripted demo.</strong> No model is loaded: the model's replies come from simple hand-written rules
-        that stand in for it. Everything code does here is real. For real replies, pick a model in the pill at the
-        top right.
+        <strong>Scripted demo.</strong> Handwritten rules simulate the replies. Select a model above to try live AI.
       </span>
       <button type="button" className="btn btn-sm btn-ghost" onClick={() => setHidden(true)}>
         Hide
@@ -23,15 +22,15 @@ function ScriptedNotice() {
   );
 }
 
-export function DemoShell({ meta, children }: { meta: DemoMeta; children: ReactNode }) {
+export function DemoShell({ meta, children, embedded }: { meta: DemoMeta; children: ReactNode; embedded?: boolean }) {
   return (
     <div className="kit-page">
-      <header className="kit-top">
+      {!embedded && <header className="kit-top">
         <a className="kit-back" href="#/">
           <ArrowLeft size={14} aria-hidden /> All demos
         </a>
-        <EngineBar />
-      </header>
+        <div className="kit-tools"><EngineBar /><ThemeToggle /></div>
+      </header>}
       <div className="kit-hero">
         <div className="kit-hero-tags">
           <span className={`badge kit-aud-${meta.audience}`}>{AUDIENCE_LABEL[meta.audience]}</span>
@@ -61,7 +60,7 @@ export function DemoShell({ meta, children }: { meta: DemoMeta; children: ReactN
           </div>
         </div>
       </details>
-      <ScriptedNotice />
+      {!embedded && <ScriptedNotice />}
       <main className="kit-main">{children}</main>
       <footer className="kit-foot">
         <EngineMeter />

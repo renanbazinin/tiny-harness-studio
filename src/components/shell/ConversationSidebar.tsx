@@ -25,6 +25,7 @@ import { groupConversationsByDate } from "../../state/conversations";
 import { getTabbable, IconButton, LanguageMenu, Menu, Spinner, type MenuEntry } from "../ui";
 import { isInLayerAbove, isTopLayer, pushLayer } from "../ui/layers";
 import { cx, useIsoLayoutEffect } from "../ui/utils";
+import { AppMenu, StudioBrand } from "./StudioNav";
 import { NEW_CHAT_SHORTCUT } from "./Header";
 import { fieldDir, filterSummaries, isolate, nextRowIndex } from "./logic";
 import "./shell.css";
@@ -280,6 +281,7 @@ function ConversationSidebarImpl({
 
   return (
     <div className={cx("cv-side", `cv-side--${variant}`)}>
+      <StudioBrand />
       <div className="cv-side__top">
         <button
           ref={newChatRef}
@@ -293,6 +295,8 @@ function ConversationSidebarImpl({
         </button>
         {variant === "drawer" ? <IconButton label={t("sidebar.close")} icon={<X size={16} />} onClick={onClose} /> : null}
       </div>
+
+      <AppMenu onNavigate={onClose} />
 
       {hasChats ? (
         <div className="cv-side__search">

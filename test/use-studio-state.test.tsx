@@ -9,6 +9,7 @@
  * runs the real harness, with a scripted model in place of the server when `lab.scripted` is set.
  * Message ids are numbered (`u-test-1`, `a-test-2`…) so a test can name a reply to regenerate.
  */
+import { createModelEngine } from "../demos/kit/engine";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AskOptions, AskResult, Plugin, ToolCall } from "keyhole-harness";
@@ -163,6 +164,7 @@ const API_KEYS = [
   "openAiError",
   "testOpenAiConnection",
   "connectOpenAi",
+  "appAdapter",
   "modelStatus",
   "modelReady",
   "modelShortLabel",
@@ -218,6 +220,7 @@ describe("useStudioState (server-rendered)", () => {
     expect(studio.backendTab).toBe("webgpu");
     expect(studio.modelStatus).toBe("none");
     expect(studio.modelReady).toBe(false);
+    expect(studio.appAdapter()).toBeNull();
     expect(studio.webLlmStatus).toBe("idle");
     expect(studio.pillPresetId).toBeNull();
     expect(studio.loadProgress).toBeNull();
@@ -338,6 +341,29 @@ describe("useStudioState (server-rendered)", () => {
     await expect(load).resolves.toBe("cancelled");
     await expect(studio.deleteCachedModel(PRESET)).resolves.toEqual({ ok: true });
     await expect(studio.deleteAllCachedModels()).resolves.toEqual({ ok: true });
+  });
+
+  it("routes an app task through the selected Studio adapter without sending scripted inputs", async () => {
+    const studio = renderStudio();
+    studio.setBackendTab("demo");
+    expect(studio.appAdapter()).toBeNull();
+    studio.setOpenAiConfig({ presetId: "ollama", baseUrl: "http://localhost:11434/v1", model: "fixture", apiKey: "" });
+    studio.setBackendTab("openai");
+    const post = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
+      choices: [{ message: { role: "assistant", content: "accepted" }, finish_reason: "stop" }],
+    }));
+    try {
+      const engine = createModelEngine({ kind: "server", label: "fixture", where: "localhost", adapter: studio.appAdapter()! });
+      const result = await engine.run({ task: "example", system: "Classify", prompt: "sample", input: "script-only" });
+      expect(result).toMatchObject({ engine: "server", text: "accepted" });
+      expect(post).toHaveBeenCalledTimes(1);
+      const [url, init] = post.mock.calls[0]!;
+      expect(String(url)).toBe("http://localhost:11434/v1/chat/completions");
+      expect(JSON.parse(String(init?.body))).toMatchObject({ model: "fixture" });
+      expect(String(init?.body)).not.toContain("script-only");
+    } finally {
+      post.mockRestore();
+    }
   });
 
   it("validates a server before any request", async () => {

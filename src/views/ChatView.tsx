@@ -79,7 +79,6 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
   const composerId = useId();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [userOpenedSidebar, setUserOpenedSidebar] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<CitationJumpTarget | null>(null);
@@ -120,13 +119,10 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
   const chatKey = chatKeyOf(studio.activeConversationId);
   const empty = studio.messages.length === 0;
   const place = runPlace(studio.isRunning, studio.runningConversationId, studio.activeConversationId);
-  const conversationCount = studio.conversationSummaries.length;
   const sidebarShown = sidebarVisible({
     narrow,
     sidebarOpen: studio.sidebarOpen,
     drawerOpen,
-    conversationCount,
-    userOpened: userOpenedSidebar,
   });
   const columnShown = !narrow && sidebarShown;
 
@@ -144,12 +140,6 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
     if (!narrow) setDrawerOpen(false);
   }, [narrow]);
 
-  // Once the column has been shown it stays for the session (until ☰ hides it): deleting the last
-  // chat must not pull the column, and the focus inside it, out from under the user.
-  useEffect(() => {
-    if (columnShown) setUserOpenedSidebar(true);
-  }, [columnShown]);
-
   const focusComposer = useCallback(() => {
     inputRef.current?.focus({ preventScroll: true });
   }, []);
@@ -163,10 +153,8 @@ export function ChatView({ studio }: ChatViewProps): JSX.Element {
     }
     if (sidebarShown) {
       setSidebarOpen(false);
-      setUserOpenedSidebar(false);
     } else {
       setSidebarOpen(true);
-      setUserOpenedSidebar(true);
     }
   }, [narrow, sidebarShown, setSidebarOpen]);
 

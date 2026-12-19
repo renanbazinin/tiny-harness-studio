@@ -65,6 +65,22 @@ export type EngineApi = {
 
 const EngineContext = createContext<EngineApi | null>(null);
 
+// Studio owns its model lifecycle. Apps only need the active engine and their
+// per-app scripted fallback, independent of which picker supplied the model.
+const Session = createContext<Pick<EngineApi, "engine" | "setBrain"> | null>(null);
+export function useAppSession() {
+  const session = useContext(Session);
+  if (!session) throw new Error("Missing app engine");
+  return session;
+}
+
+export function StudioSession({ model, children }: { model: Engine | null; children: ReactNode }) {
+  const brain = useRef<ScriptedBrain | undefined>(undefined);
+  const scripted = useMemo(() => createScriptedEngine({ brain: () => brain.current, delayMs: () => 20 }), []);
+  const setBrain = useCallback((next: ScriptedBrain | undefined) => { brain.current = next; }, []);
+  return <Session.Provider value={{ engine: model ?? scripted, setBrain }}>{children}</Session.Provider>;
+}
+
 const SERVER_KEY = "keyhole-demos.server.v1";
 
 function savedServer(): ServerConfig | null {
@@ -293,7 +309,7 @@ export function EngineProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <EngineContext.Provider value={api}>{children}</EngineContext.Provider>;
+  return <EngineContext.Provider value={api}><Session.Provider value={api}>{children}</Session.Provider></EngineContext.Provider>;
 }
 
 export function useEngineApi(): EngineApi {
@@ -307,7 +323,7 @@ export function useEngineApi(): EngineApi {
  * scripted engine is active, and is dropped when the demo leaves the page.
  */
 export function useDemoEngine(brain: ScriptedBrain): Engine {
-  const api = useEngineApi();
+  const api = useAppSession();
   const { setBrain } = api;
   // Set during render too, so that an effect of the demo that runs a job at once finds the brain.
   setBrain(brain);

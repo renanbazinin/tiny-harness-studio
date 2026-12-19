@@ -12,7 +12,8 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { StudioViews } from "../src/App";
+import { DEMOS } from "../demos/registry";
+import { appRoute, StudioViews } from "../src/App";
 import type { StudioState } from "../src/hooks/useStudioState";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import { localeDirection, SUPPORTED_LOCALES, type Locale } from "../src/i18n/locales";
@@ -286,4 +287,24 @@ describe("app smoke: the views share the toast stack", () => {
       expect(markup).toContain('<bdi dir="ltr">Gemma 2 2B</bdi>');
     });
   }
+});
+
+describe("Studio app navigation", () => {
+  it("keeps Chat and unrelated anchors outside Apps", () => {
+    for (const hash of ["", "#/", "#heading", "#/apps-extra"]) expect(appRoute(hash)).toBeNull();
+    expect(appRoute("#/apps")).toBe("");
+    expect(appRoute("#/apps/")).toBe("");
+  });
+
+  it("starts with the app list collapsed and keeps every app link available", () => {
+    const html = render(mockStudioState({ sidebarOpen: true, uiMode: "minimal" }), "en");
+    expect(html).toContain('href="#/apps"');
+    expect(html).toMatch(/class="studio-menu-head".*?<button[^>]*aria-expanded="false"/);
+    expect(html).toContain('class="studio-menu-list" hidden=""');
+    for (const { meta } of DEMOS) {
+      const hash = "#/apps/" + meta.slug;
+      expect(html).toContain('href="' + hash + '"');
+      expect(appRoute(hash)).toBe(meta.slug);
+    }
+  });
 });

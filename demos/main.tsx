@@ -4,7 +4,9 @@
  */
 import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import "./kit/standalone.css";
 import "./kit/kit.css";
+import "./kit/theme.css";
 import { DemoShell } from "./kit/DemoShell.js";
 import { EngineProvider } from "./kit/EngineContext.js";
 import { Gallery } from "./gallery.js";

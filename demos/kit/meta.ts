@@ -8,7 +8,7 @@ export type DemoMeta = {
   /** One sentence: what it does for whom. */
   tagline: string;
   audience: Audience;
-  /** A lucide-react icon name the gallery knows (see gallery.tsx ICONS). */
+  /** A lucide-react icon name the gallery knows (see AppIcon.tsx). */
   icon: string;
   /** Why a free, private model inside the page is what makes this possible. */
   whyLocal: string;

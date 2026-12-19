@@ -284,7 +284,7 @@
 }
 
 .cv-send.ui-icon-button:hover:not(:disabled, [aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--accent) 86%, white);
+  background: var(--accent-hover);
   color: var(--surface-0);
 }
 

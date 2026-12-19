@@ -1,3 +1,4 @@
+import { StudioTools } from "../components/shell/StudioNav";
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
 import { ArrowLeft, Columns3, MessageSquare, ScanSearch, Settings, SlidersHorizontal } from "lucide-react";
 import { getWebLlmPreset } from "../adapters";
@@ -175,6 +176,7 @@ export function NerdView({ studio }: NerdViewProps): JSX.Element {
         </div>
         <span className="nerd-spacer" />
         <ModelPill studio={studio} onClick={openPicker} />
+        <StudioTools />
         <IconButton label={t("common.settings")} icon={<Settings size={16} aria-hidden />} onClick={() => setSettingsOpen(true)} />
         <LanguageMenu compact align="end" />
       </header>

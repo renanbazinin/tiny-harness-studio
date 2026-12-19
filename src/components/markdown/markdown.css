@@ -158,7 +158,7 @@
   border: 1px solid var(--line);
   border-radius: 5px;
   background: rgba(148, 163, 184, 0.12);
-  color: #e2e8f0;
+  color: var(--ink-1);
   font-family: var(--font-mono);
   font-size: 0.86em;
   direction: ltr;
@@ -491,19 +491,19 @@ button.md-cite {
 .md-cite--verified {
   border-color: rgba(16, 185, 129, 0.42);
   background: var(--emerald-dim, rgba(16, 185, 129, 0.14));
-  color: #34d399;
+  color: var(--ok-text);
 }
 
 .md-cite--unverified {
   border-color: rgba(245, 158, 11, 0.45);
   background: var(--amber-dim, rgba(245, 158, 11, 0.14));
-  color: #fbbf24;
+  color: var(--warn-text);
 }
 
 .md-cite--neutral {
   border-color: rgba(56, 189, 248, 0.38);
   background: var(--accent-dim, rgba(56, 189, 248, 0.14));
-  color: #7dd3fc;
+  color: var(--info-text);
 }
 
 button.md-cite--verified:hover {

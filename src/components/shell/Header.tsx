@@ -1,5 +1,6 @@
+import { StudioTools } from "./StudioNav";
 /**
- * Chat header: ☰ (sidebar / drawer) · model pill · spacer · New chat.
+ * Chat header: sidebar, model picker, apps, theme, and New chat.
  * New chat shows only when the sidebar's own button is not on screen and the open chat is not
  * already the empty draft. No Settings / Nerd Mode buttons here (they live in the sidebar footer).
  */
@@ -59,6 +60,7 @@ export function Header({
         <ModelPill studio={studio} onClick={onOpenModelPicker} />
       </div>
       <div className="cv-header__spacer" />
+      <StudioTools />
       {showNewChat ? (
         <IconButton
           label={t("common.newChat")}

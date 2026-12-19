@@ -1,8 +1,11 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <script>
+      try {
+        if (window.localStorage.getItem("tiny-harness.theme.v1") === "light") document.documentElement.dataset.theme = "light";
+      } catch {}
       // Set <html lang dir> before first paint so right-to-left pages never flash left-to-right.
       // Same rules as initialLocaleFrom() in src/i18n/locales.ts: saved choice, else the first
       // supported browser language (he / iw → Hebrew, ar → Arabic, ru → Russian), else English.

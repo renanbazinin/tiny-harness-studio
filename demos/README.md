@@ -9,7 +9,13 @@ from a fixed list, copies a few fields into a small form, or writes one or two s
 the sums, dates, prices, rules, searches and state, checks every reply before it is used, asks once
 more when a reply fails, and then falls back to something safe.
 
-## Run it
+## Inside Studio
+
+Run `npm run dev` and choose **Apps** in Studio. Open a specific app with `#/apps/<slug>`.
+Studio shares its model picker and loaded browser model with these pages. A server receives
+app inputs only after you choose its displayed address in the Apps toolbar.
+
+## Run the standalone gallery
 
 ```bash
 npm run demos
@@ -19,8 +25,8 @@ Opens the gallery at `http://localhost:5199`. Other scripts: `npm run demos:buil
 `dist-demos/`, relative paths, can be hosted anywhere), `npm run demos:typecheck`,
 `npm run demos:test`.
 
-The demos are a second small app beside Studio. They add no package and nothing to Studio's own
-bundle. There is no backend: the built site is static files.
+The standalone gallery uses its own engine picker. Both entry points load each app on demand
+and can be hosted as static files.
 
 ## Three ways to answer
 

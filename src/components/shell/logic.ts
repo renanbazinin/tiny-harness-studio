@@ -461,19 +461,9 @@ export function demoRealModel(input: {
 // Sidebar
 // ---------------------------------------------------------------------------
 
-/**
- * Whether the conversation list is on screen. Wide screens: the persisted `sidebarOpen`, but only
- * once a saved chat exists (or the user opened it with ☰). Narrow screens: the overlay drawer.
- */
-export function sidebarVisible(input: {
-  narrow: boolean;
-  sidebarOpen: boolean;
-  drawerOpen: boolean;
-  conversationCount: number;
-  userOpened: boolean;
-}): boolean {
-  if (input.narrow) return input.drawerOpen;
-  return input.sidebarOpen && (input.conversationCount > 0 || input.userOpened);
+/** The wide sidebar includes the app menu even before the first chat. */
+export function sidebarVisible(input: { narrow: boolean; sidebarOpen: boolean; drawerOpen: boolean }): boolean {
+  return input.narrow ? input.drawerOpen : input.sidebarOpen;
 }
 
 /** Header "New chat": when the sidebar's own button is not on screen, never on the empty draft. */

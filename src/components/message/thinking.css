@@ -433,7 +433,7 @@
   padding-inline: 10px;
   border-radius: 8px;
   background: var(--rose-dim);
-  color: #fecdd3;
+  color: var(--danger-text);
   font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.5;
