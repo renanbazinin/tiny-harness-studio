@@ -76,6 +76,8 @@ export type ChoiceOutcome<T extends string> = {
   ok: boolean;
   retried: boolean;
   raw: string;
+  /** The first reply, when it named no choice and the question was asked again. */
+  firstRaw?: string;
   result: TaskResult;
 };
 
@@ -91,6 +93,7 @@ export async function askChoice<T extends string>(
   let result = await engine.run({ maxOutputTokens: 24, temperature: 0, ...task });
   let choice = pickChoice(result.text, choices);
   if (choice) return { choice, ok: true, retried: false, raw: result.text, result };
+  const firstRaw = result.text;
   result = await engine.run({
     maxOutputTokens: 24,
     temperature: 0,
@@ -98,7 +101,7 @@ export async function askChoice<T extends string>(
     prompt: `${task.prompt}\n\nAnswer with exactly one of: ${choices.join(" | ")}`,
   });
   choice = pickChoice(result.text, choices);
-  return { choice: choice ?? fallback, ok: choice !== null, retried: true, raw: result.text, result };
+  return { choice: choice ?? fallback, ok: choice !== null, retried: true, raw: result.text, firstRaw, result };
 }
 
 export type JsonOutcome<T> = {

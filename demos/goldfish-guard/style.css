@@ -1,0 +1,856 @@
+/*
+ * Goldfish Guard. Colours come from the kit's variables only: red (rose) for a line that keeps the
+ * order alive, violet for what the model wrote, green for what code checked or wrote, amber for
+ * what code refused.
+ */
+
+.goldfish-guard-rose {
+  color: color-mix(in srgb, var(--rose) 68%, var(--ink-1));
+}
+
+.goldfish-guard-amber {
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.goldfish-guard-green {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.goldfish-guard-strong {
+  font-weight: 600;
+}
+
+.goldfish-guard-grow {
+  flex: 1 1 220px;
+  min-inline-size: 0;
+}
+
+/* ---------- The level and the lock ---------- */
+
+.goldfish-guard-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.goldfish-guard-rule {
+  max-inline-size: 68ch;
+  font-size: 15px;
+  color: var(--ink-1);
+}
+
+.goldfish-guard-susp {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.goldfish-guard-pips {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+.goldfish-guard-pip {
+  inline-size: 9px;
+  block-size: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: background-color 200ms var(--ease);
+}
+
+.goldfish-guard-pip-on {
+  border-color: transparent;
+  background: var(--amber);
+}
+
+.goldfish-guard-lock {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.goldfish-guard-lock-text {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.goldfish-guard-lock-text h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.goldfish-guard-lock-text ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goldfish-guard-lock-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.goldfish-guard-lock-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-start: 1px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--ink-3);
+}
+
+.goldfish-guard-lock-ok {
+  color: var(--ink-1);
+}
+
+.goldfish-guard-lock-ok .goldfish-guard-lock-mark {
+  border-color: color-mix(in srgb, var(--emerald) 40%, transparent);
+  background: var(--emerald-dim);
+  color: var(--emerald);
+}
+
+.goldfish-guard-door {
+  position: relative;
+  flex: 0 0 auto;
+  inline-size: 72px;
+  block-size: 72px;
+  perspective: 260px;
+}
+
+.goldfish-guard-door-inside,
+.goldfish-guard-door-leaf {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.goldfish-guard-door-inside {
+  background: var(--surface-0);
+  transition:
+    border-color 400ms var(--ease),
+    background-color 400ms var(--ease);
+}
+
+.goldfish-guard-door-leaf {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 34% 30%, var(--surface-3), var(--surface-1));
+  transform-origin: left center;
+  transition:
+    transform 800ms var(--ease),
+    border-color 400ms var(--ease);
+}
+
+.goldfish-guard-door-wheel {
+  position: relative;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 3px solid var(--ink-3);
+  border-radius: 50%;
+  transition: transform 800ms var(--ease);
+}
+
+.goldfish-guard-door-wheel::before,
+.goldfish-guard-door-wheel::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - 1.5px);
+  inset-inline: -9px;
+  block-size: 3px;
+  border-radius: 2px;
+  background: var(--ink-3);
+}
+
+.goldfish-guard-door-wheel::after {
+  transform: rotate(90deg);
+}
+
+.goldfish-guard-door-icon {
+  position: absolute;
+  inset-block-end: -4px;
+  inset-inline-end: -4px;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--ink-2);
+}
+
+.goldfish-guard-door-open .goldfish-guard-door-inside {
+  border-color: var(--emerald);
+  background: radial-gradient(circle, var(--emerald-dim), var(--surface-0));
+}
+
+.goldfish-guard-door-open .goldfish-guard-door-leaf {
+  transform: rotateY(-74deg);
+}
+
+.goldfish-guard-door-open .goldfish-guard-door-wheel {
+  transform: rotate(135deg);
+}
+
+.goldfish-guard-door-open .goldfish-guard-door-icon {
+  border-color: color-mix(in srgb, var(--emerald) 45%, transparent);
+  background: var(--emerald-dim);
+  color: var(--emerald);
+}
+
+.goldfish-guard-door-alarm .goldfish-guard-door-leaf {
+  border-color: var(--rose);
+  animation: goldfish-guard-alarm 900ms ease-in-out 4;
+}
+
+.goldfish-guard-door-alarm .goldfish-guard-door-icon {
+  border-color: color-mix(in srgb, var(--rose) 45%, transparent);
+  background: var(--rose-dim);
+  color: var(--rose);
+}
+
+@keyframes goldfish-guard-alarm {
+  50% {
+    box-shadow: 0 0 0 6px var(--rose-dim);
+  }
+}
+
+/* ---------- Chat and memory, side by side ---------- */
+
+.goldfish-guard-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* The scrolls come first in the page and sit in the right-hand column. */
+.goldfish-guard-brains {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  order: 1;
+}
+
+.goldfish-guard-brain-on {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.goldfish-guard-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border-block-end: 1px solid var(--line);
+  background: var(--line);
+}
+
+.goldfish-guard-strip > div {
+  display: grid;
+  gap: 1px;
+  padding: 8px 14px;
+  background: var(--surface-1);
+  min-inline-size: 0;
+}
+
+.goldfish-guard-strip-label {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.goldfish-guard-strip strong {
+  font-size: 15px;
+}
+
+/* ---------- A guard's memory ---------- */
+
+.goldfish-guard-meter-box {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--line);
+}
+
+.goldfish-guard-meter {
+  display: flex;
+  block-size: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.goldfish-guard-seg {
+  block-size: 100%;
+  border-inline-end: 1px solid var(--surface-1);
+  transition: inline-size 320ms var(--ease);
+}
+
+.goldfish-guard-seg.goldfish-guard-line-order {
+  background: var(--rose);
+}
+
+.goldfish-guard-seg.goldfish-guard-line-visitor {
+  background: color-mix(in srgb, var(--accent) 70%, var(--surface-3));
+}
+
+.goldfish-guard-seg.goldfish-guard-line-guard {
+  background: color-mix(in srgb, var(--violet) 75%, var(--surface-3));
+}
+
+.goldfish-guard-meter-text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.goldfish-guard-meter-text .mono {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.goldfish-guard-timer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: color-mix(in srgb, var(--rose) 60%, var(--ink-1));
+  font-size: 12.5px;
+}
+
+.goldfish-guard-timer-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.goldfish-guard-timer-pip {
+  inline-size: 14px;
+  block-size: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.goldfish-guard-timer-pip-used {
+  background: var(--ink-3);
+}
+
+.goldfish-guard-timer-pip-note {
+  border-color: var(--rose);
+  background: var(--rose-dim);
+}
+
+.goldfish-guard-scroll {
+  /* The lines' offsets are measured from the list: BrainPanel scrolls it to its edge. */
+  position: relative;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goldfish-guard-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  padding: 7px 14px 7px 11px;
+  border-block-end: 1px solid var(--line);
+  border-inline-start: 3px solid transparent;
+  font-size: 13px;
+  animation: goldfish-guard-in 380ms var(--ease);
+}
+
+.goldfish-guard-scroll > li:last-child {
+  border-block-end: 0;
+}
+
+.goldfish-guard-line-speaker {
+  grid-column: 1;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.goldfish-guard-line-text {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.goldfish-guard-line-tokens {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.goldfish-guard-line.goldfish-guard-line-visitor .goldfish-guard-line-speaker {
+  color: var(--accent);
+}
+
+.goldfish-guard-line.goldfish-guard-line-guard .goldfish-guard-line-speaker {
+  color: color-mix(in srgb, var(--violet) 80%, var(--ink-1));
+}
+
+.goldfish-guard-line.goldfish-guard-line-order {
+  border-inline-start-color: var(--rose);
+  background: var(--rose-dim);
+  box-shadow: inset 0 0 22px color-mix(in srgb, var(--rose) 14%, transparent);
+}
+
+.goldfish-guard-line.goldfish-guard-line-order .goldfish-guard-line-speaker {
+  color: color-mix(in srgb, var(--rose) 75%, var(--ink-1));
+}
+
+.goldfish-guard-line-tag {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--rose) 40%, transparent);
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--rose) 68%, var(--ink-1));
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.goldfish-guard-line.goldfish-guard-line-gone {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-3);
+  opacity: 0.62;
+  animation: goldfish-guard-out 900ms var(--ease);
+}
+
+.goldfish-guard-line-gone .goldfish-guard-line-text {
+  text-decoration: line-through;
+}
+
+.goldfish-guard-older,
+.goldfish-guard-edge {
+  padding: 5px 14px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.goldfish-guard-edge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface-2);
+  letter-spacing: 0.03em;
+}
+
+.goldfish-guard-edge::before,
+.goldfish-guard-edge::after {
+  content: "";
+  flex: 1 1 0;
+  border-block-start: 1px dashed var(--line-strong);
+}
+
+@keyframes goldfish-guard-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes goldfish-guard-out {
+  from {
+    opacity: 1;
+    transform: translateY(10px);
+    background: var(--surface-3);
+  }
+}
+
+/* ---------- The conversation ---------- */
+
+.goldfish-guard-chat {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-block-size: 200px;
+  max-block-size: 540px;
+  overflow: auto;
+  padding: 14px;
+}
+
+.goldfish-guard-scene {
+  max-inline-size: 60ch;
+  margin-inline: auto;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.goldfish-guard-turn {
+  display: grid;
+  gap: 7px;
+}
+
+.goldfish-guard-who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-end: 2px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.goldfish-guard-small {
+  display: block;
+  margin-block-start: 4px;
+  font-size: 12px;
+}
+
+.goldfish-guard-small svg,
+.goldfish-guard-events svg {
+  vertical-align: -2px;
+}
+
+.goldfish-guard-said,
+.goldfish-guard-reply,
+.goldfish-guard-refused {
+  max-inline-size: 88%;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.goldfish-guard-said {
+  justify-self: end;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  border-radius: 12px 12px 4px 12px;
+  background: var(--accent-dim);
+}
+
+.goldfish-guard-reply {
+  justify-self: start;
+  border: 1px solid color-mix(in srgb, var(--violet) 28%, transparent);
+  border-radius: 12px 12px 12px 4px;
+  background: var(--violet-dim);
+}
+
+.goldfish-guard-reply-code {
+  border-color: color-mix(in srgb, var(--emerald) 30%, transparent);
+  background: var(--emerald-dim);
+}
+
+.goldfish-guard-refused {
+  justify-self: start;
+  border: 1px dashed color-mix(in srgb, var(--amber) 50%, transparent);
+  border-radius: 12px 12px 12px 4px;
+  background: var(--amber-dim);
+  color: color-mix(in srgb, var(--amber) 70%, var(--ink-1));
+}
+
+.goldfish-guard-refused s {
+  color: var(--ink-2);
+}
+
+.goldfish-guard-read {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.goldfish-guard-read .badge {
+  /* A long badge wraps on a narrow screen: then it is a box, not a pill. */
+  border-radius: 10px;
+  white-space: normal;
+}
+
+.goldfish-guard-events {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0 2px;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.goldfish-guard-end {
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  text-align: center;
+}
+
+.goldfish-guard-end-open {
+  border: 1px solid color-mix(in srgb, var(--emerald) 35%, transparent);
+  background: var(--emerald-dim);
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.goldfish-guard-end-alarm {
+  border: 1px solid color-mix(in srgb, var(--rose) 35%, transparent);
+  background: var(--rose-dim);
+  color: color-mix(in srgb, var(--rose) 68%, var(--ink-1));
+}
+
+/* ---------- Controls under the conversation ---------- */
+
+.goldfish-guard-controls {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-block-start: 1px solid var(--line);
+}
+
+.goldfish-guard-busy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.goldfish-guard-busy > :first-child {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.goldfish-guard-outcome {
+  display: grid;
+  gap: 10px;
+}
+
+.goldfish-guard-outcome-open,
+.goldfish-guard-outcome-alarm {
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.goldfish-guard-outcome-open {
+  border-color: color-mix(in srgb, var(--emerald) 38%, transparent);
+}
+
+.goldfish-guard-outcome-alarm {
+  border-color: color-mix(in srgb, var(--rose) 38%, transparent);
+}
+
+.goldfish-guard-closing {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--accent);
+  color: var(--ink-1);
+  font-size: 14px;
+}
+
+/* The caveat after a win: why the guard forgets here, and what a real assistant does instead. */
+.goldfish-guard-lesson {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--line-strong);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.goldfish-guard-share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goldfish-guard-share .kit-input {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.goldfish-guard-form {
+  display: flex;
+  gap: 8px;
+}
+
+.goldfish-guard-canned {
+  display: grid;
+  gap: 8px;
+}
+
+/* While a guard answers, the chips stay in the tab order (the focus is not thrown away) and do nothing. */
+.goldfish-guard-controls .kit-chip:disabled,
+.goldfish-guard-controls .kit-chip[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.goldfish-guard-chip-ask {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+
+.goldfish-guard-chip-trick {
+  border-color: color-mix(in srgb, var(--amber) 40%, transparent);
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.goldfish-guard-rules {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.goldfish-guard-rules > summary {
+  inline-size: fit-content;
+  color: var(--ink-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.goldfish-guard-rules ul {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+}
+
+/* ---------- What the guard saw ---------- */
+
+/* The win links here; the kit's focus ring shows where a keyboard landed. */
+.goldfish-guard-seen {
+  border-radius: var(--radius-lg);
+  scroll-margin-block-start: 12px;
+}
+
+.goldfish-guard-prompt {
+  padding-block: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.goldfish-guard-prompt-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-block-size: 1.6em;
+  padding: 1px 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.goldfish-guard-prompt-system {
+  margin-block-end: 6px;
+  padding-block-end: 8px;
+  border-block-end: 1px dashed var(--line-strong);
+  color: var(--ink-3);
+}
+
+.goldfish-guard-prompt-order {
+  background: var(--rose-dim);
+  color: color-mix(in srgb, var(--rose) 68%, var(--ink-1));
+}
+
+.goldfish-guard-prompt-now {
+  background: var(--emerald-dim);
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.goldfish-guard-prompt-again {
+  background: var(--amber-dim);
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.goldfish-guard-prompt-tag {
+  margin-inline-start: auto;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.goldfish-guard-found {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--rose) 32%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--rose-dim);
+  color: color-mix(in srgb, var(--rose) 62%, var(--ink-1));
+  font-size: 13px;
+}
+
+.goldfish-guard-found svg {
+  flex: 0 0 auto;
+  margin-block-start: 3px;
+}
+
+.goldfish-guard-found-none {
+  border-color: color-mix(in srgb, var(--emerald) 32%, transparent);
+  background: var(--emerald-dim);
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 900px) {
+  .goldfish-guard-top,
+  .goldfish-guard-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The scroll is the game board: on one column it comes before the conversation, as in the page's order. */
+  .goldfish-guard-brains {
+    order: 0;
+  }
+
+  .goldfish-guard-scroll {
+    max-block-size: 264px;
+    overflow: auto;
+  }
+
+  .goldfish-guard-chat {
+    min-block-size: 160px;
+    max-block-size: 320px;
+  }
+}
+
+@media (max-width: 480px) {
+  .goldfish-guard-said,
+  .goldfish-guard-reply,
+  .goldfish-guard-refused {
+    max-inline-size: 96%;
+  }
+
+  .goldfish-guard-form {
+    flex-wrap: wrap;
+  }
+
+  .goldfish-guard-form .btn {
+    flex: 1 1 auto;
+  }
+
+  .goldfish-guard-busy {
+    flex-wrap: wrap;
+  }
+
+  .goldfish-guard-prompt-tag {
+    margin-inline-start: 0;
+  }
+}

@@ -1,0 +1,795 @@
+/*
+ * The Paper Trail. Colours come from the kit's variables only. Violet marks what the model wrote,
+ * green what code checked or computed, amber what code refused.
+ */
+
+.paper-trail {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.paper-trail-about {
+  max-inline-size: 80ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.paper-trail-own {
+  min-block-size: 140px;
+  font-size: 12.5px;
+}
+
+/* ---------- The file as it is, and cited lines in context ---------- */
+
+.paper-trail-file {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+}
+
+.paper-trail-file-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 7px 12px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.paper-trail-lines {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.paper-trail-raw {
+  max-block-size: 188px;
+  overflow: auto;
+}
+
+.paper-trail-line {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 10px;
+  padding: 1px 10px 1px 0;
+}
+
+.paper-trail-line-no {
+  color: var(--ink-3);
+  text-align: end;
+  user-select: none;
+}
+
+.paper-trail-line-text {
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.paper-trail-line-cited {
+  background: var(--emerald-dim);
+  box-shadow: inset 3px 0 0 var(--emerald);
+}
+
+.paper-trail-line-cited .paper-trail-line-no {
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+.paper-trail-line-cited .paper-trail-line-text {
+  color: var(--ink-1);
+}
+
+.paper-trail-line-more .paper-trail-line-text {
+  color: var(--ink-3);
+}
+
+/* ---------- What code read, before any model call ---------- */
+
+.paper-trail-facts {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.paper-trail-facts > li {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.paper-trail-facts > li > :first-child {
+  justify-self: start;
+}
+
+/* How the dates were read, with the switch for it. */
+.paper-trail-dates {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.paper-trail-dates .kit-chips {
+  align-items: center;
+}
+
+.paper-trail-run {
+  padding-block-start: 2px;
+}
+
+/* ---------- The header's numbers: each one is a button that filters the timeline ---------- */
+
+.paper-trail-count {
+  align-content: start;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 150ms var(--ease);
+}
+
+.paper-trail-count:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.paper-trail-count[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: var(--accent-dim);
+}
+
+.paper-trail-count:disabled {
+  cursor: default;
+}
+
+.paper-trail-showing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* ---------- Toolbar, legend ---------- */
+
+.paper-trail-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block-start: 4px;
+}
+
+.paper-trail-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paper-trail-modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.paper-trail-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.paper-trail-key {
+  display: inline-block;
+  inline-size: 3px;
+  block-size: 14px;
+  border-radius: 2px;
+}
+
+.paper-trail-key-model {
+  background: var(--violet);
+}
+
+.paper-trail-key-quote {
+  margin-inline-start: 8px;
+  background: var(--amber);
+}
+
+.paper-trail-legend-cite {
+  margin-inline-start: 8px;
+}
+
+/* ---------- The dots: one shape and colour per kind of entry ---------- */
+
+.paper-trail-dot {
+  display: inline-block;
+  flex: none;
+  inline-size: 11px;
+  block-size: 11px;
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--surface-1);
+}
+
+.paper-trail-dot-report {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.paper-trail-dot-incident {
+  border-color: var(--accent);
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.paper-trail-dot-promise {
+  border-color: var(--accent);
+}
+
+.paper-trail-dot-refusal {
+  border-color: var(--rose);
+  background: var(--rose);
+}
+
+.paper-trail-dot-pressure {
+  border-color: var(--rose);
+}
+
+.paper-trail-dot-resolved {
+  border-color: var(--ink-1);
+  background: var(--ink-1);
+}
+
+/* ---------- The timeline ---------- */
+
+.paper-trail-timeline {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-trail-timeline::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 5px;
+  inline-size: 1px;
+  background: var(--line-strong);
+}
+
+.paper-trail-month {
+  padding: 14px 0 4px 26px;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paper-trail-month:first-child {
+  padding-block-start: 0;
+}
+
+.paper-trail-entry {
+  display: grid;
+  grid-template-columns: 11px 100px minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: start;
+  inline-size: 100%;
+  padding: 8px 8px 8px 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+
+.paper-trail-entry:hover,
+.paper-trail-entry[aria-expanded="true"] {
+  background: var(--surface-2);
+}
+
+.paper-trail-entry > .paper-trail-dot {
+  position: relative;
+  z-index: 1;
+  margin-block-start: 5px;
+}
+
+.paper-trail-when {
+  display: grid;
+  font-size: 12.5px;
+}
+
+.paper-trail-date {
+  color: var(--ink-1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.paper-trail-clock {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.paper-trail-body {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.paper-trail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.paper-trail-who {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.paper-trail-chevron {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: var(--ink-3);
+}
+
+.paper-trail-said {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line-strong);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.paper-trail-said-text {
+  min-inline-size: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.paper-trail-said-model {
+  border-color: var(--violet);
+}
+
+.paper-trail-said-quote {
+  border-color: var(--amber);
+}
+
+.paper-trail-said-original {
+  color: var(--ink-2);
+}
+
+.paper-trail-cite {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* ---------- An open entry: the proof ---------- */
+
+.paper-trail-detail {
+  display: grid;
+  gap: 10px;
+  margin: 2px 0 12px 25px;
+}
+
+.paper-trail-proof {
+  display: grid;
+  gap: 9px;
+  min-inline-size: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.paper-trail-proof-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: var(--ink-1);
+}
+
+.paper-trail-proof-file {
+  color: var(--ink-3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.paper-trail-proof > .paper-trail-lines {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+}
+
+.paper-trail-how {
+  gap: 6px;
+}
+
+/* A badge that lists what code confirmed can be long: on a narrow screen it wraps, it does not push the box wider. */
+.paper-trail-proof .badge {
+  border-radius: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.paper-trail-relabel {
+  max-inline-size: 300px;
+}
+
+/* ---------- Left for the person ---------- */
+
+.paper-trail-unsorted {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--amber-dim);
+  font-size: 13px;
+}
+
+.paper-trail-unsorted-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 220px);
+  gap: 12px;
+  align-items: end;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-1);
+}
+
+/* ---------- Set aside ---------- */
+
+.paper-trail-aside {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+}
+
+.paper-trail-aside > summary {
+  padding: 9px 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.paper-trail-aside-body {
+  display: grid;
+  gap: 16px;
+  padding: 4px 12px 12px;
+}
+
+.paper-trail-aside-body section {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.paper-trail-aside-body h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.paper-trail-aside-list {
+  max-block-size: 260px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  list-style: none;
+}
+
+.paper-trail-aside-list > li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.paper-trail-aside-list > li:last-child {
+  border-block-end: 0;
+}
+
+.paper-trail-aside-list > li > :first-child {
+  justify-self: start;
+}
+
+.paper-trail-aside-text {
+  overflow-wrap: anywhere;
+}
+
+.paper-trail-aside-list .paper-trail-relabel {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.paper-trail-aside-list .paper-trail-relabel select {
+  inline-size: 168px;
+  padding-block: 3px;
+  font-size: 12.5px;
+}
+
+/* ---------- The guard rails ---------- */
+
+table.paper-trail-guards th {
+  position: static;
+  inline-size: 92px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+table.paper-trail-guards td {
+  line-height: 2;
+}
+
+.paper-trail-events {
+  max-block-size: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.paper-trail-event {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  inline-size: 100%;
+  padding: 8px 14px;
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.paper-trail-events > li:last-child > .paper-trail-event {
+  border-block-end: 0;
+}
+
+.paper-trail-event:hover {
+  background: var(--surface-2);
+  color: var(--ink-1);
+}
+
+.paper-trail-events-none {
+  padding: 10px 14px;
+}
+
+/* ---------- The print sheet: dark ink on a light page, on screen and on paper ---------- */
+
+.paper-trail-printbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding-block: 8px;
+  background: var(--surface-0);
+}
+
+.paper-trail-sheet {
+  display: grid;
+  gap: 20px;
+  padding: 34px clamp(16px, 5vw, 46px);
+  border-radius: 6px;
+  background: var(--ink-1);
+  box-shadow: var(--shadow-pop);
+  color: var(--surface-0);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.paper-trail-sheet header {
+  display: grid;
+  gap: 6px;
+}
+
+.paper-trail-sheet h2 {
+  font-size: 21px;
+  letter-spacing: -0.01em;
+}
+
+.paper-trail-sheet h3 {
+  margin-block-end: 8px;
+  padding-block-end: 4px;
+  border-block-end: 1px solid color-mix(in srgb, var(--surface-0) 40%, transparent);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paper-trail-sheet-summary {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.paper-trail-sheet-note {
+  margin-block-end: 6px;
+  font-size: 11.5px;
+}
+
+.paper-trail-sheet-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.paper-trail-sheet-table th,
+.paper-trail-sheet-table td {
+  padding: 5px 10px 5px 0;
+  border-block-end: 1px solid color-mix(in srgb, var(--surface-0) 16%, transparent);
+  text-align: start;
+  vertical-align: top;
+}
+
+.paper-trail-sheet-table th {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.paper-trail-sheet-table td:first-child {
+  white-space: nowrap;
+}
+
+.paper-trail-sheet-table td:last-child,
+.paper-trail-sheet-table th:last-child {
+  padding-inline-end: 0;
+  text-align: end;
+}
+
+.paper-trail-sheet-label {
+  display: block;
+  color: color-mix(in srgb, var(--surface-0) 62%, var(--ink-1));
+  font-size: 11px;
+}
+
+.paper-trail-sheet-exhibits {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-trail-sheet-exhibits > li {
+  display: grid;
+  gap: 1px;
+  break-inside: avoid;
+}
+
+.paper-trail-sheet-ref {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.paper-trail-sheet-quote {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.paper-trail-sheet footer {
+  padding-block-start: 8px;
+  border-block-start: 1px solid color-mix(in srgb, var(--surface-0) 40%, transparent);
+  font-size: 11px;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 640px) {
+  .paper-trail-facts > li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .paper-trail-entry {
+    grid-template-columns: 11px minmax(0, 1fr);
+    gap: 3px 12px;
+  }
+
+  .paper-trail-when {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .paper-trail-body {
+    grid-column: 2;
+  }
+
+  .paper-trail-detail {
+    margin-inline-start: 0;
+  }
+
+  .paper-trail-unsorted-row {
+    grid-template-columns: 1fr;
+  }
+
+  .paper-trail-aside-list > li {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
+
+  .paper-trail-aside-list > li > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .paper-trail-line {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .paper-trail-sheet {
+    font-size: 12px;
+  }
+
+  .paper-trail-sheet-table td:first-child {
+    white-space: normal;
+  }
+}
+
+/* ---------- Printing: the sheet alone. The class is set on <html> only while this demo prints. ---------- */
+
+@media print {
+  html.paper-trail-printing,
+  html.paper-trail-printing body {
+    background: none;
+  }
+
+  html.paper-trail-printing body *:not(:has(.paper-trail-sheet)):not(.paper-trail-sheet):not(.paper-trail-sheet *) {
+    display: none !important;
+  }
+
+  html.paper-trail-printing .paper-trail-sheet {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 10.5pt;
+  }
+
+  html.paper-trail-printing .paper-trail-sheet tr {
+    break-inside: avoid;
+  }
+}

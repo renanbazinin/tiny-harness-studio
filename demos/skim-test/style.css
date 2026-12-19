@@ -1,0 +1,562 @@
+/* Skim Test. Colours come from the variables in kit.css: violet for what the model wrote, green
+   for what code checked, amber for what code refused; a missed cell is the test's own red. */
+
+.skim-test {
+  display: grid;
+  gap: 16px;
+  /* A pasted notice may hold a link or a word longer than a phone is wide. */
+  overflow-wrap: break-word;
+}
+
+/* Where the visitor's own words are shown, a word with no space in it may break anywhere. */
+.skim-test-paper,
+.skim-test-facts,
+.skim-test-factkey,
+.skim-test-detail,
+.skim-test-block,
+.skim-test-refused {
+  overflow-wrap: anywhere;
+}
+
+.skim-test-anchor {
+  scroll-margin-block-start: 12px;
+}
+
+.skim-test-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+p > .skim-test-label,
+div.skim-test-asked > .skim-test-label {
+  display: inline;
+  margin-inline-end: 4px;
+}
+
+.skim-test-num {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ---------- the notice and the facts ---------- */
+
+.skim-test-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.skim-test-paper {
+  max-block-size: 340px;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  font-size: 13.5px;
+}
+
+.skim-test-subject {
+  margin-block-end: 10px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.skim-test-paragraphs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skim-test-paragraphs > li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  padding-inline-start: 6px;
+  border-inline-start: 2px solid transparent;
+  color: var(--ink-2);
+}
+
+.skim-test-paragraphs strong,
+.skim-test-heading {
+  color: var(--ink-1);
+  font-weight: 650;
+}
+
+.skim-test-pnum {
+  padding-block-start: 2px;
+  color: var(--ink-3);
+  font-size: 11px;
+  text-align: end;
+}
+
+.skim-test-paragraphs > li.skim-test-mark-model,
+.skim-test-block > li.skim-test-mark-model {
+  border-inline-start-color: var(--violet);
+  background: var(--violet-dim);
+}
+
+.skim-test-paragraphs > li.skim-test-mark-code,
+.skim-test-block > li.skim-test-mark-code {
+  border-inline-start-color: var(--emerald);
+  background: var(--emerald-dim);
+}
+
+.skim-test-body {
+  min-block-size: 260px;
+  font-size: 13px;
+}
+
+.skim-test-facts,
+.skim-test-factkey,
+.skim-test-block,
+.skim-test-attempts,
+.skim-test-readings,
+.skim-test-legend,
+.skim-test-problems {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skim-test-facts > li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.skim-test-facts > li > div {
+  display: grid;
+  gap: 3px;
+}
+
+.skim-test-facts strong,
+.skim-test-factkey strong,
+.skim-test-must strong {
+  margin-inline-start: 4px;
+  color: var(--ink-1);
+  font-weight: 650;
+}
+
+.skim-test-kind {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.skim-test-fact-edit {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.skim-test-fact-edit > legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.skim-test-problems {
+  gap: 4px;
+}
+
+.skim-test-problems > li,
+.skim-test-refused {
+  color: var(--amber);
+  font-size: 13px;
+}
+
+/* ---------- the run ---------- */
+
+.skim-test-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skim-test-strip-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.skim-test-readers {
+  display: grid;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.skim-test-readers > ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 6px 20px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.skim-test-readers strong {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+/* What a green grid does and does not show: said next to the grid, not in small print. */
+.skim-test-caveat {
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--amber);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.skim-test-caveat strong {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.skim-test-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.skim-test-card {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.skim-test-next {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.skim-test-card-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.skim-test-card-head h3,
+.skim-test-detail-head h3 {
+  color: var(--ink-1);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.skim-test-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.skim-test-score > strong {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.skim-test-grid {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+  font-size: 12.5px;
+}
+
+.skim-test-grid th {
+  color: var(--ink-2);
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: start;
+}
+
+.skim-test-grid thead th {
+  inline-size: 40px;
+  padding-block-end: 2px;
+  text-align: center;
+}
+
+.skim-test-grid thead th.skim-test-corner {
+  inline-size: auto;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  text-align: start;
+}
+
+.skim-test-grid td {
+  padding: 0;
+  text-align: center;
+}
+
+.skim-test-grid tfoot th,
+.skim-test-grid tfoot td {
+  padding-block-start: 4px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.skim-test-cell {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-1);
+  color: var(--ink-3);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+.skim-test-cell:disabled {
+  cursor: default;
+}
+
+.skim-test-cell-pass {
+  border-color: color-mix(in srgb, var(--emerald) 45%, transparent);
+  background: var(--emerald-dim);
+  color: var(--emerald);
+}
+
+.skim-test-cell-miss,
+.skim-test-cell-wrong {
+  border-color: color-mix(in srgb, var(--rose) 40%, transparent);
+  background: var(--rose-dim);
+  color: var(--rose);
+}
+
+.skim-test-cell-wrong {
+  border-color: var(--rose);
+}
+
+/* Amber, like a caught guess: code refused the replies, so the cell says nothing either way. */
+.skim-test-cell-guess,
+.skim-test-cell-unclear {
+  border-color: color-mix(in srgb, var(--amber) 50%, transparent);
+  background: var(--amber-dim);
+  color: var(--amber);
+}
+
+.skim-test-cell[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button.skim-test-cell:hover:not(:disabled) {
+  border-color: var(--ink-2);
+}
+
+.skim-test-guess-mark {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.skim-test-dot {
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.skim-test-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.skim-test-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skim-test-key {
+  inline-size: 22px;
+  block-size: 20px;
+  cursor: default;
+}
+
+.skim-test-factkey {
+  gap: 4px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.skim-test-factkey > li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- one cell, opened ---------- */
+
+.skim-test-detail {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-size: 13.5px;
+}
+
+.skim-test-detail-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skim-test-seen-block {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 4px;
+}
+
+.skim-test-seen,
+.skim-test-lines {
+  margin: 0;
+  padding: 10px 12px;
+  border-inline-start: 2px solid var(--line-strong);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.skim-test-seen {
+  max-block-size: 220px;
+  overflow: auto;
+}
+
+.skim-test-lines {
+  border-inline-start-color: var(--violet);
+  color: var(--ink-1);
+}
+
+.skim-test-readings > li,
+.skim-test-attempts > li {
+  display: grid;
+  gap: 4px;
+}
+
+.skim-test-asked {
+  color: var(--ink-2);
+}
+
+.skim-test-asked .badge,
+.skim-test-reply .badge {
+  margin-inline-start: 6px;
+}
+
+.skim-test-reply > q,
+.skim-test-seen-block q {
+  color: var(--violet);
+}
+
+.skim-test-verdict-right {
+  color: var(--emerald);
+}
+
+.skim-test-verdict-miss {
+  color: var(--ink-2);
+}
+
+.skim-test-verdict-miss strong {
+  color: var(--ink-1);
+}
+
+.skim-test-block > li {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-inline-start: 2px solid transparent;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  font-size: 13.5px;
+}
+
+.skim-test-block > li > p {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .skim-test-setup,
+  .skim-test-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 460px) {
+  .skim-test-grid {
+    border-spacing: 3px;
+  }
+
+  .skim-test-grid thead th {
+    inline-size: 34px;
+  }
+
+  .skim-test-card {
+    padding: 10px 8px;
+  }
+
+  .skim-test-strip {
+    align-items: flex-start;
+  }
+}

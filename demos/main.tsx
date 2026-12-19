@@ -3,7 +3,7 @@
  * model loaded for one demo stays loaded for the next.
  */
 import { Component, Suspense, useEffect, useState, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import "./kit/kit.css";
 import { DemoShell } from "./kit/DemoShell.js";
 import { EngineProvider } from "./kit/EngineContext.js";
@@ -74,7 +74,11 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
+// In development an edit to a demo's meta.ts re-runs this file: keep the one root and render into it again.
+type RootHolder = HTMLElement & { __demosRoot?: Root };
+const container = document.getElementById("root") as RootHolder;
+const root = container.__demosRoot ?? (container.__demosRoot = createRoot(container));
+root.render(
   <EngineProvider>
     <App />
   </EngineProvider>,

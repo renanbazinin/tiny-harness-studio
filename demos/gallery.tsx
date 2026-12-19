@@ -32,12 +32,13 @@ const ICONS: Record<string, LucideIcon> = {
 
 const ORDER: Audience[] = ["business", "personal", "access", "fun"];
 
+/** What holds when the model runs in the tab. With "your own server" the text goes to that server. */
 const PROPERTIES = [
-  "A call costs nothing",
-  "Nothing leaves the device",
+  "No API bill per call",
+  "In-browser model: nothing leaves the tab",
   "Works offline after one download",
   "No account, no server of ours",
-  "The visitor's device pays, not the site",
+  "Runs on the visitor's own device",
 ];
 
 export function Gallery() {
@@ -51,8 +52,9 @@ export function Gallery() {
         <h1>Ten things a free, private model in a web page can do</h1>
         <p>
           Each demo gives a small model one tiny language job at a time, and leaves everything that must be right
-          (sums, dates, prices, rules, citations) to code. They open with a scripted stand-in, so they run at once
-          with no download; pick a real model in the pill at the top right to see real replies.
+          (sums, dates, prices, rules, citations) to code. They open with a scripted stand-in (hand-written rules
+          in place of the model), so they run at once with no download. Pick a real model in the pill at the top
+          right to see real replies.
         </p>
         <div className="gal-props">
           {PROPERTIES.map((text) => (
@@ -86,7 +88,7 @@ export function Gallery() {
                     <h2>{meta.title}</h2>
                     <p>{meta.tagline}</p>
                     <div className="gal-card-new">
-                      <strong>New:</strong> {meta.newHere}
+                      <strong>What differs:</strong> {meta.newHere}
                     </div>
                   </a>
                 );

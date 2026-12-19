@@ -12,8 +12,9 @@ function ScriptedNotice() {
   return (
     <div className="kit-scripted" role="note">
       <span>
-        <strong>Scripted demo.</strong> The model's replies follow a script written for the sample data. Everything
-        code does here is real. For real replies, pick a model in the pill at the top right.
+        <strong>Scripted demo.</strong> No model is loaded: the model's replies come from simple hand-written rules
+        that stand in for it. Everything code does here is real. For real replies, pick a model in the pill at the
+        top right.
       </span>
       <button type="button" className="btn btn-sm btn-ghost" onClick={() => setHidden(true)}>
         Hide
@@ -55,7 +56,7 @@ export function DemoShell({ meta, children }: { meta: DemoMeta; children: ReactN
             <p>{meta.whyLocal}</p>
           </div>
           <div className="kit-how-new">
-            <h4>What is new</h4>
+            <h4>What differs from what exists</h4>
             <p>{meta.newHere}</p>
           </div>
         </div>

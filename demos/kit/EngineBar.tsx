@@ -42,8 +42,12 @@ export function EngineMeter({ className }: { className?: string }) {
   const stats = useEngineStats(engine);
   const tokens = stats.inputTokens + stats.outputTokens;
   return (
-    <span className={`kit-meter mono ${className ?? ""}`} title="Model calls and tokens since this page opened">
-      {whole.format(stats.calls)} {stats.calls === 1 ? "call" : "calls"} · {whole.format(tokens)} tokens · {privacyLine(engine)}
+    <span
+      className={`kit-meter mono ${className ?? ""}`}
+      title="Model calls and tokens since this page opened. Tokens are estimated by code unless the model reports its own count."
+    >
+      {whole.format(stats.calls)} {stats.calls === 1 ? "call" : "calls"} · {whole.format(tokens)}{" "}
+      {engine.kind === "scripted" ? "estimated tokens" : "tokens"} · {privacyLine(engine)}
     </span>
   );
 }
@@ -323,8 +327,8 @@ export function EngineBar() {
               </button>
             </header>
             <p>
-              No model and no download. The replies follow a script written for the sample data; every step that
-              code does (sums, checks, solvers, file tools) runs for real.
+              No model and no download. Simple hand-written rules stand in for the model's replies; every step
+              that code does (sums, checks, solvers, file tools) runs for real.
             </p>
           </section>
           <BrowserSection />

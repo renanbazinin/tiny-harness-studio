@@ -1,0 +1,687 @@
+/*
+ * Quiet Caseworker. Every class starts with the demo's slug. Colours come from the variables in
+ * kit.css: violet marks what the model wrote, green what code checked, amber what code refused.
+ */
+
+/* ---------- The notice at the top ---------- */
+
+/* Read this first: everything here is invented, and none of it is legal advice. */
+.quiet-caseworker-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 2px solid var(--amber);
+  border-radius: var(--radius-md);
+  background: var(--amber-dim);
+  color: var(--ink-1);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.quiet-caseworker-banner > svg {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: var(--amber);
+}
+
+.quiet-caseworker-banner-text {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.quiet-caseworker-banner-head {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.quiet-caseworker-banner-head strong {
+  color: var(--amber);
+}
+
+.quiet-caseworker-banner ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+/* The caution above a draft letter. */
+.quiet-caseworker-caution {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--amber);
+  border-radius: var(--radius-md);
+  background: var(--amber-dim);
+  color: var(--ink-1);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.quiet-caseworker-caution svg {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: var(--amber);
+}
+
+/* Where the typed text goes: a line under the text field, not a second notice at the top. */
+.quiet-caseworker-where {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.quiet-caseworker-where svg {
+  flex-shrink: 0;
+  margin-block-start: 3px;
+  color: var(--accent);
+}
+
+.quiet-caseworker-where-off,
+.quiet-caseworker-where-off svg {
+  color: var(--emerald);
+}
+
+/* ---------- Layout ---------- */
+
+/* A block of the page may always shrink to the page's width: wide things scroll inside it. */
+.quiet-caseworker-block {
+  min-inline-size: 0;
+}
+
+.quiet-caseworker-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .quiet-caseworker-cols {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+}
+
+/* ---------- The text as it was read ---------- */
+
+.quiet-caseworker-read-box {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+}
+
+.quiet-caseworker-read-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.quiet-caseworker-read {
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.quiet-caseworker-mark {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--emerald-dim);
+  box-shadow: inset 0 -2px 0 var(--emerald);
+  color: var(--ink-1);
+}
+
+.quiet-caseworker-mark-tag {
+  margin-inline-start: 6px;
+  color: var(--emerald);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* ---------- Fact chips ---------- */
+
+.quiet-caseworker-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 8px;
+}
+
+.quiet-caseworker-chip {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-inline-start: 3px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.quiet-caseworker-chip-code {
+  border-inline-start-color: var(--emerald);
+}
+
+.quiet-caseworker-chip-model {
+  border-inline-start-color: var(--violet);
+}
+
+.quiet-caseworker-chip-warn {
+  border-inline-start-color: var(--amber);
+}
+
+.quiet-caseworker-chip-you {
+  border-inline-start-color: var(--accent);
+}
+
+.quiet-caseworker-chip-live {
+  border-color: color-mix(in srgb, var(--violet) 55%, transparent);
+  border-inline-start-color: var(--violet);
+  background: var(--violet-dim);
+}
+
+.quiet-caseworker-chip-label {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+/* The unit names the period too ("crowns a month, before tax"), so it may drop under the field. */
+.quiet-caseworker-chip-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.quiet-caseworker-chip-input {
+  flex: 1 1 56px;
+  padding: 4px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.quiet-caseworker-chip-input:disabled {
+  opacity: 0.6;
+}
+
+.quiet-caseworker-chip-unit {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.quiet-caseworker-chip-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.quiet-caseworker-chip-foot .kit-link {
+  font-size: 11.5px;
+}
+
+.quiet-caseworker-chip-foot .kit-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.quiet-caseworker-chip-reading {
+  color: var(--violet);
+}
+
+/* ---------- The follow-up question ---------- */
+
+.quiet-caseworker-ask {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--accent-dim);
+}
+
+.quiet-caseworker-ask-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
+.quiet-caseworker-ask-head svg {
+  color: var(--accent);
+}
+
+.quiet-caseworker-ask-q {
+  color: var(--ink-1);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.quiet-caseworker-ask-input {
+  flex: 0 1 110px;
+  inline-size: 110px;
+}
+
+.quiet-caseworker-ask-unit {
+  flex: 0 0 auto;
+  inline-size: auto;
+}
+
+.quiet-caseworker-settled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+/* ---------- Results ---------- */
+
+/* A result rests on a label the model chose and nobody confirmed. */
+.quiet-caseworker-unchecked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 8px 10px;
+  border-inline-start: 2px solid var(--violet);
+  border-radius: 0 8px 8px 0;
+  background: var(--violet-dim);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.quiet-caseworker-unchecked > span:last-child {
+  flex: 1 1 220px;
+}
+
+.quiet-caseworker-settled-text {
+  flex: 1 1 220px;
+}
+
+.quiet-caseworker-settled:focus-visible {
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.quiet-caseworker-group {
+  display: grid;
+  gap: 8px;
+}
+
+.quiet-caseworker-group h3 {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.quiet-caseworker-group h3 span {
+  margin-inline-start: 4px;
+  color: var(--ink-2);
+}
+
+.quiet-caseworker-rules {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiet-caseworker-rule {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.quiet-caseworker-rule-met {
+  border-inline-start-color: var(--emerald);
+}
+
+.quiet-caseworker-rule-wait {
+  border-inline-start-color: var(--amber);
+}
+
+.quiet-caseworker-rule-no {
+  padding-block: 7px;
+  background: transparent;
+}
+
+.quiet-caseworker-rule-detail {
+  display: grid;
+  gap: 8px;
+}
+
+.quiet-caseworker-rule-no details[open] > summary {
+  margin-block-end: 8px;
+}
+
+.quiet-caseworker-rule-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 1px 8px;
+}
+
+summary.quiet-caseworker-rule-head {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.quiet-caseworker-rule-head::-webkit-details-marker {
+  display: none;
+}
+
+summary.quiet-caseworker-rule-head .quiet-caseworker-rule-id::before {
+  content: "▸ ";
+}
+
+details[open] > summary.quiet-caseworker-rule-head .quiet-caseworker-rule-id::before {
+  content: "▾ ";
+}
+
+.quiet-caseworker-rule-id {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.quiet-caseworker-rule-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* A result is a sentence of information, so it is set as text, not as a green or red verdict. */
+.quiet-caseworker-rule-verdict {
+  grid-column: 2;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.quiet-caseworker-rule-met .quiet-caseworker-rule-verdict {
+  color: var(--ink-1);
+}
+
+.quiet-caseworker-rule-wait .quiet-caseworker-rule-verdict {
+  color: var(--amber);
+}
+
+.quiet-caseworker-rule-no .quiet-caseworker-rule-verdict {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.quiet-caseworker-trace {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.quiet-caseworker-trace li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.quiet-caseworker-trace svg {
+  flex-shrink: 0;
+  margin-block-start: 3px;
+}
+
+.quiet-caseworker-trace strong {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.quiet-caseworker-trace em {
+  color: var(--ink-3);
+}
+
+.quiet-caseworker-trace-need {
+  color: var(--ink-3);
+}
+
+.quiet-caseworker-yes {
+  color: var(--emerald);
+}
+
+.quiet-caseworker-no {
+  color: var(--ink-3);
+}
+
+.quiet-caseworker-open {
+  color: var(--amber);
+}
+
+.quiet-caseworker-warn {
+  color: var(--amber);
+  font-size: 12.5px;
+}
+
+.quiet-caseworker-chip-foot .quiet-caseworker-warn {
+  flex-basis: 100%;
+  font-size: 11.5px;
+}
+
+.quiet-caseworker-cite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.quiet-caseworker-cite q {
+  flex: 1 1 100%;
+  color: var(--ink-2);
+  font-style: italic;
+}
+
+.quiet-caseworker-plain {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 8px 10px;
+  border-inline-start: 2px solid var(--violet);
+  border-radius: 0 8px 8px 0;
+  background: var(--violet-dim);
+}
+
+.quiet-caseworker-plain-refused {
+  border-inline-start-color: var(--amber);
+  background: var(--amber-dim);
+}
+
+.quiet-caseworker-plain-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.quiet-caseworker-plain-text {
+  color: var(--ink-1);
+  font-size: 14px;
+}
+
+.quiet-caseworker-actions {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+/* ---------- The letter ---------- */
+
+.quiet-caseworker-letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.quiet-caseworker-letter {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.quiet-caseworker-letter h3 {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.quiet-caseworker-letter-copy {
+  margin-inline-start: auto;
+}
+
+.quiet-caseworker-letter-text {
+  max-block-size: 520px;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Audit ---------- */
+
+.quiet-caseworker-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.quiet-caseworker-table-wrap table {
+  min-inline-size: 860px;
+}
+
+.quiet-caseworker-table-wrap tr:last-child td {
+  border-block-end: 0;
+}
+
+.quiet-caseworker-break {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--amber) 45%, transparent);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.quiet-caseworker-break input {
+  margin-block-start: 3px;
+  accent-color: var(--amber);
+}
+
+.quiet-caseworker-law-title {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.quiet-caseworker-law-title .kit-note {
+  margin-inline-start: 6px;
+  font-weight: 400;
+}
+
+.quiet-caseworker-law {
+  margin: 0;
+  padding: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  font-size: 12.5px;
+  list-style: none;
+}
+
+.quiet-caseworker-law li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  min-block-size: 1.3em;
+  padding: 2px 12px 2px 0;
+  border-inline-start: 3px solid transparent;
+}
+
+.quiet-caseworker-law-no {
+  color: var(--ink-3);
+  text-align: end;
+  user-select: none;
+}
+
+.quiet-caseworker-law-text {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.quiet-caseworker-law-cited {
+  border-inline-start-color: var(--emerald);
+  background: var(--emerald-dim);
+}
+
+.quiet-caseworker-law-cited .quiet-caseworker-law-text {
+  color: var(--ink-1);
+}
+
+.quiet-caseworker-law-tag {
+  color: var(--emerald);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.quiet-caseworker-law li.quiet-caseworker-law-focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 640px) {
+  .quiet-caseworker-rule {
+    padding-inline: 10px;
+  }
+
+  .quiet-caseworker-law li {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 8px;
+  }
+}

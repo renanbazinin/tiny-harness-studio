@@ -52,8 +52,15 @@ export function Stat(props: { label: string; value: ReactNode; hint?: ReactNode 
 export function Progress({ done, total, label }: { done: number; total: number; label?: string }) {
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
-    <div className="kit-progress" role="status">
-      <div className="kit-progress-bar">
+    <div className="kit-progress">
+      <div
+        className="kit-progress-bar"
+        role="progressbar"
+        aria-label={label ?? "Progress"}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={Math.min(done, total)}
+      >
         <span style={{ inlineSize: `${percent}%` }} />
       </div>
       <span>
@@ -125,7 +132,9 @@ export function CallLog({ entries, title = "What the model was asked" }: { entri
               <div className="kit-call-prompt">{entry.prompt}</div>
               <div className="kit-call-reply">→ {entry.reply || "…"}</div>
               {entry.check ? (
-                <div className={entry.flagged ? "kit-call-check-bad" : "kit-call-check"}>✓ code: {entry.check}</div>
+                <div className={entry.flagged ? "kit-call-check-bad" : "kit-call-check"}>
+                  {entry.flagged ? "✗" : "✓"} code: {entry.check}
+                </div>
               ) : null}
             </li>
           ))}

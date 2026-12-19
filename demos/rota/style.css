@@ -1,0 +1,854 @@
+/*
+ * Rota From The Chat. Colours come from kit.css only.
+ * Violet: read by the model. Green: placed or checked by code. Amber: held or refused. Blue: from you.
+ */
+
+.rota {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+/* ---------- The next step ---------- */
+
+.rota-bar {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.rota-bar-text {
+  max-inline-size: 84ch;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.rota-bar-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 34px;
+  color: var(--emerald);
+  font-weight: 600;
+}
+
+.rota-caught > summary {
+  color: var(--amber);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rota-caught ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.rota-caught li {
+  display: grid;
+  gap: 1px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--amber) 50%, transparent);
+}
+
+.rota-caught li strong {
+  font-weight: 600;
+}
+
+.rota-caught-reply {
+  color: var(--violet);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.rota-caught-check {
+  color: var(--amber);
+}
+
+/* ---------- The chat ---------- */
+
+.rota-source {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--line);
+}
+
+.rota-chat {
+  max-block-size: 380px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rota-msg {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 14px 7px 10px;
+  border-block-end: 1px solid var(--line);
+  border-inline-start: 2px solid transparent;
+  transition: background-color 240ms var(--ease);
+}
+
+.rota-msg:last-child {
+  border-block-end: 0;
+}
+
+.rota-msg-line {
+  padding-block-start: 2px;
+  color: var(--ink-3);
+  font-size: 11px;
+  text-align: end;
+}
+
+.rota-msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.rota-msg-head strong {
+  color: var(--ink-1);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.rota-msg-text {
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rota-msg-chat .rota-msg-text,
+.rota-msg-ignored .rota-msg-text {
+  color: var(--ink-3);
+}
+
+.rota-msg-reading {
+  border-inline-start-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.rota-msg-ok {
+  border-inline-start-color: var(--violet);
+}
+
+.rota-msg-done {
+  border-inline-start-color: var(--accent);
+}
+
+.rota-msg-eye {
+  border-inline-start-color: var(--amber);
+}
+
+.rota-msg.rota-is-flash {
+  background: var(--accent-dim);
+}
+
+.rota-reading {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.rota-reading::after {
+  content: "…";
+  animation: kit-blink 1s steps(2) infinite;
+}
+
+/* ---------- Constraints, shown and switched ---------- */
+
+.rota-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 4px;
+}
+
+.rota-tag,
+.rota-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.rota-tag {
+  padding: 1px 8px;
+  font-size: 11.5px;
+}
+
+.rota-chip {
+  gap: 5px;
+  padding: 3px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+}
+
+button.rota-chip {
+  cursor: pointer;
+}
+
+.rota-tag-model,
+.rota-chip-model {
+  border-color: color-mix(in srgb, var(--violet) 34%, transparent);
+  background: var(--violet-dim);
+  color: var(--violet);
+}
+
+.rota-tag-held,
+.rota-chip-held {
+  border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+  border-style: dashed;
+  background: var(--amber-dim);
+  color: var(--amber);
+}
+
+.rota-tag-you,
+.rota-chip-you {
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.rota-chip-src {
+  font-size: 10.5px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+button.rota-chip[aria-pressed="false"] {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+button.rota-chip:hover {
+  border-color: var(--ink-3);
+}
+
+.rota-person {
+  display: grid;
+  gap: 2px;
+}
+
+.rota-person-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.rota-key {
+  display: inline-block;
+  inline-size: 9px;
+  block-size: 9px;
+  margin-inline: 8px 4px;
+  border-radius: 50%;
+}
+
+.rota-key:first-child {
+  margin-inline-start: 0;
+}
+
+.rota-key-model {
+  background: var(--violet);
+}
+
+.rota-key-held {
+  background: var(--amber);
+}
+
+.rota-key-you {
+  background: var(--accent);
+}
+
+.rota-hand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px dashed var(--line-strong);
+}
+
+.rota-hand-label {
+  flex-basis: 100%;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.rota-hand .kit-input {
+  flex: 1 1 78px;
+  inline-size: auto;
+  min-block-size: 28px;
+  padding: 3px 6px;
+  font-size: 12.5px;
+}
+
+/* ---------- Quotes from the chat ---------- */
+
+.rota-quote {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  border-inline-start: 2px solid var(--line-strong);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--surface-2);
+}
+
+.rota-quote-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.rota-quote-head strong {
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.rota-quote p {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.rota-quote .rota-tags {
+  margin: 0;
+}
+
+.rota-sources {
+  display: grid;
+  gap: 6px;
+}
+
+/* ---------- Needs your eye ---------- */
+
+.rota-pile {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rota-eye {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 32%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--amber) 5%, transparent);
+}
+
+.rota-eye-quiet {
+  border-color: var(--line);
+  background: transparent;
+}
+
+.rota-eye-why {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.rota-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rota-option-name {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.rota-option .rota-tags {
+  flex: 1 1 150px;
+  margin: 0;
+}
+
+.rota-eye .rota-hand {
+  margin-block-start: 0;
+  padding-block-start: 8px;
+}
+
+.rota-aside {
+  margin-block-start: 12px;
+}
+
+.rota-aside > summary {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.rota-aside > .kit-note {
+  margin-block: 6px 8px;
+}
+
+/* ---------- The week ---------- */
+
+.rota-anchor {
+  min-inline-size: 0;
+  scroll-margin-block-start: 12px;
+}
+
+/* What the rota is, and the one switch that changes who is scheduled. */
+.rota-terms {
+  display: grid;
+  gap: 6px;
+  margin-block-end: 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px dashed var(--line-strong);
+}
+
+.rota-terms .kit-note {
+  max-inline-size: 96ch;
+}
+
+.rota-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  color: var(--ink-1);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rota-switch input {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Each empty seat, with the reasons code counted. */
+.rota-gaps {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 34%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--amber-dim);
+}
+
+.rota-gaps h3 {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.rota-gaps ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rota-gaps .kit-link {
+  color: var(--amber);
+  font-size: 13px;
+}
+
+.rota-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto repeat(2, minmax(66px, auto));
+  grid-template-columns: auto repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rota-grid-part {
+  align-self: center;
+  padding-inline-end: 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.rota-grid-day {
+  display: grid;
+  justify-items: center;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.rota-grid-day span {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.rota-grid-slot {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.rota-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 0;
+  min-block-size: 66px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease);
+}
+
+button.rota-cell {
+  cursor: pointer;
+}
+
+button.rota-cell:hover {
+  background: var(--surface-3);
+}
+
+.rota-cell.rota-is-short {
+  border-color: color-mix(in srgb, var(--amber) 60%, transparent);
+  background: var(--amber-dim);
+}
+
+.rota-cell[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.rota-cell-blank {
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+}
+
+.rota-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 1px 6px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--emerald) 34%, transparent);
+  border-radius: 6px;
+  background: var(--emerald-dim);
+  color: var(--ink-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rota-name.rota-is-free {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--emerald) 55%, transparent);
+  background: transparent;
+}
+
+.rota-name.rota-is-empty {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--amber) 60%, transparent);
+  background: transparent;
+  color: var(--amber);
+  font-weight: 500;
+}
+
+.rota-name svg {
+  flex-shrink: 0;
+  color: var(--violet);
+}
+
+.rota-name .rota-warn-icon {
+  color: var(--amber);
+}
+
+.rota-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.rota-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rota-legend svg {
+  color: var(--violet);
+}
+
+.rota-warnings {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--amber);
+  font-size: 12.5px;
+}
+
+.rota-hint {
+  padding: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+.rota-good {
+  color: var(--emerald);
+}
+
+.rota-bad {
+  color: var(--rose);
+}
+
+.rota-fair {
+  display: grid;
+  gap: 6px;
+}
+
+.rota-fair h3,
+.rota-detail h3 {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.rota-fair-row {
+  display: grid;
+  grid-template-columns: minmax(56px, 20%) minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.rota-fair-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rota-fair-bar {
+  block-size: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.rota-fair-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--emerald);
+  transition: inline-size 240ms var(--ease);
+}
+
+.rota-fair-num {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* ---------- One cell, explained ---------- */
+
+.rota-detail {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+}
+
+.rota-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rota-detail-head h3 span {
+  margin-inline-start: 4px;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.rota-detail h4 {
+  margin-block-start: 6px;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rota-who {
+  display: grid;
+  gap: 6px;
+}
+
+.rota-who > p:first-child {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.rota-who > p:first-child strong {
+  color: var(--ink-1);
+}
+
+.rota-gap {
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--amber-dim);
+  color: var(--amber);
+  font-size: 13px;
+}
+
+.rota-gap svg {
+  vertical-align: -2px;
+}
+
+.rota-lists {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.rota-lists li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.rota-ask {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 6px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--line);
+}
+
+.rota-ask-text {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+
+.rota-ask-text.rota-is-model {
+  border-color: color-mix(in srgb, var(--violet) 34%, transparent);
+  background: var(--violet-dim);
+}
+
+.rota-ask-text.rota-is-code {
+  border-color: color-mix(in srgb, var(--emerald) 34%, transparent);
+  background: var(--emerald-dim);
+}
+
+.rota-ask-text .rota-tags {
+  margin: 0;
+}
+
+.rota-ask-text .badge {
+  border-radius: 10px;
+  white-space: normal;
+}
+
+/* ---------- The prompts ---------- */
+
+.rota-prompts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  border-block-start: 1px solid var(--line);
+}
+
+.rota-prompts h4 {
+  margin-block-end: 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.rota-prompts pre {
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rota-prompt-system {
+  color: var(--violet);
+}
+
+/* ---------- Narrow screens: the week turns, days become rows ---------- */
+
+@media (max-width: 760px) {
+  .rota-grid {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  }
+
+  .rota-grid-part {
+    justify-self: center;
+    padding: 0;
+  }
+
+  .rota-grid-day {
+    align-content: center;
+    justify-items: start;
+    padding-inline-end: 4px;
+  }
+
+  .rota-cell {
+    min-block-size: 54px;
+  }
+
+  .rota-fair-row {
+    grid-template-columns: minmax(56px, 24%) minmax(0, 1fr) 114px;
+  }
+}

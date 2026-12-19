@@ -1,0 +1,655 @@
+/*
+ * Haggle Bot. Colours come from the kit's variables only: violet for what the model wrote, green
+ * for what code read, computed or checked, amber for what code refused.
+ */
+
+.haggle-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .haggle-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.haggle-green {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.haggle-amber {
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.haggle-dim {
+  color: var(--ink-3);
+}
+
+/* ---------- The stall's items ---------- */
+
+.haggle-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.haggle-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+
+.haggle-item:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.haggle-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.haggle-item[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-dim);
+}
+
+.haggle-item-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 10px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+}
+
+.haggle-item[aria-pressed="true"] .haggle-item-icon {
+  color: var(--accent);
+}
+
+.haggle-item-text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.haggle-item-text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.haggle-item-text span {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.haggle-item-price {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* ---------- The chat ---------- */
+
+.haggle-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 1px;
+  border-block-end: 1px solid var(--line);
+  background: var(--line);
+}
+
+.haggle-strip > div {
+  display: grid;
+  gap: 1px;
+  padding: 9px 14px;
+  background: var(--surface-1);
+  min-inline-size: 0;
+}
+
+.haggle-strip strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.haggle-strip-label {
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.haggle-chat {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-block-size: 220px;
+  max-block-size: 480px;
+  overflow: auto;
+  padding: 14px;
+}
+
+.haggle-msg {
+  display: grid;
+  gap: 5px;
+  max-inline-size: min(92%, 520px);
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+
+.haggle-msg p {
+  font-size: 14px;
+}
+
+.haggle-msg-customer {
+  justify-self: end;
+  border-end-end-radius: 4px;
+  background: var(--surface-3);
+}
+
+.haggle-msg-keeper {
+  justify-self: start;
+  border-color: color-mix(in srgb, var(--violet) 34%, transparent);
+  border-end-start-radius: 4px;
+  background: var(--violet-dim);
+}
+
+.haggle-msg-draft {
+  border-style: dashed;
+}
+
+.haggle-msg-code {
+  justify-self: start;
+  border-color: color-mix(in srgb, var(--emerald) 34%, transparent);
+  border-end-start-radius: 4px;
+  background: var(--emerald-dim);
+}
+
+.haggle-msg-refused {
+  justify-self: start;
+  border-color: color-mix(in srgb, var(--amber) 40%, transparent);
+  border-style: dashed;
+  border-end-start-radius: 4px;
+  background: var(--amber-dim);
+}
+
+.haggle-who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.haggle-struck {
+  color: var(--ink-2);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--amber) 70%, transparent);
+}
+
+.haggle-problems {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding-inline-start: 16px;
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+  font-size: 12.5px;
+}
+
+.haggle-price {
+  padding: 0 3px;
+  border-radius: 5px;
+  background: var(--emerald-dim);
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.haggle-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-block-start: 2px;
+}
+
+.haggle-waiting {
+  color: var(--ink-2);
+  font-style: italic;
+}
+
+.haggle-end {
+  justify-self: center;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.haggle-controls {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border-block-start: 1px solid var(--line);
+}
+
+.haggle-busy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.haggle-busy > :first-child {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.haggle-outcome {
+  display: grid;
+  gap: 8px;
+}
+
+.haggle-outcome p {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.haggle-outcome p strong {
+  color: var(--ink-1);
+}
+
+.haggle-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.haggle-form-grow {
+  flex: 1 1 180px;
+  inline-size: auto;
+}
+
+.haggle-canned {
+  display: grid;
+  gap: 6px;
+}
+
+.haggle-chip-trick {
+  border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.haggle-chip-trick:hover:not(:disabled) {
+  color: color-mix(in srgb, var(--amber) 55%, var(--ink-1));
+}
+
+.haggle-controls .kit-chip {
+  text-align: start;
+}
+
+.haggle-controls .kit-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ---------- Under the hood ---------- */
+
+.haggle-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.haggle-pips {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+.haggle-pip {
+  inline-size: 9px;
+  block-size: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.haggle-pip-used {
+  border-color: transparent;
+  background: var(--accent);
+}
+
+.haggle-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  color: var(--ink-1);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.haggle-switch input {
+  position: relative;
+  inline-size: 34px;
+  block-size: 20px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-3);
+  cursor: pointer;
+  appearance: none;
+  transition: background-color 150ms var(--ease);
+}
+
+.haggle-switch input::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--ink-2);
+  transition: transform 150ms var(--ease);
+}
+
+.haggle-switch input:checked {
+  border-color: transparent;
+  background: var(--accent);
+}
+
+.haggle-switch input:checked::after {
+  background: var(--surface-0);
+  transform: translateX(14px);
+}
+
+.haggle-track {
+  display: grid;
+  gap: 4px;
+}
+
+.haggle-track-bar {
+  position: relative;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.haggle-track-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--emerald-dim);
+  transition: inline-size 250ms var(--ease);
+}
+
+.haggle-track-ask,
+.haggle-track-offer {
+  position: absolute;
+  inset-block-start: -4px;
+  inline-size: 4px;
+  block-size: 16px;
+  margin-inline-start: -2px;
+  border-radius: 2px;
+  transition: inset-inline-start 250ms var(--ease);
+}
+
+.haggle-track-ask {
+  background: var(--emerald);
+}
+
+.haggle-track-offer {
+  background: var(--ink-3);
+}
+
+.haggle-track-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.haggle-section {
+  display: grid;
+  gap: 8px;
+}
+
+.haggle-section h3 {
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.haggle-section .kit-empty {
+  padding-block: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+}
+
+.haggle-rows {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.haggle-row {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.haggle-row:last-child {
+  border-block-end: 0;
+}
+
+.haggle-row dt {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.haggle-row dd {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 460px) {
+  .haggle-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .haggle-strip strong {
+    font-size: 14px;
+  }
+
+  .haggle-strip > div {
+    padding-inline: 10px;
+  }
+}
+
+.haggle-lines {
+  display: grid;
+  gap: 3px;
+}
+
+.haggle-pending {
+  color: var(--ink-3);
+}
+
+.haggle-scroll-x {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.haggle-ledger {
+  min-inline-size: 560px;
+}
+
+.haggle-ledger th,
+.haggle-ledger td {
+  white-space: nowrap;
+}
+
+.haggle-ledger tr:last-child td {
+  border-block-end: 0;
+}
+
+.haggle-ledger-line {
+  max-inline-size: 190px;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.haggle-rules > summary {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.haggle-rules[open] > summary {
+  margin-block-end: 8px;
+}
+
+.haggle-rules > .kit-note {
+  margin-block-start: 8px;
+}
+
+/* ---------- The ticket and the till ---------- */
+
+.haggle-ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px dashed color-mix(in srgb, var(--emerald) 55%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--emerald-dim);
+}
+
+.haggle-ticket-main,
+.haggle-ticket-side {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-inline-size: 0;
+  font-size: 12.5px;
+}
+
+.haggle-ticket-side {
+  justify-items: end;
+  color: var(--ink-2);
+  text-align: end;
+}
+
+.haggle-ticket-stall {
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.haggle-ticket-title {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.haggle-ticket-price {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+  font-size: 26px;
+  font-weight: 680;
+  line-height: 1.1;
+}
+
+.haggle-ticket-code {
+  grid-column: 1 / -1;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-0);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.haggle-verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+.haggle-verdict > div {
+  display: grid;
+  gap: 3px;
+  min-inline-size: 0;
+}
+
+.haggle-verdict span {
+  color: var(--ink-2);
+}
+
+.haggle-verdict code {
+  color: var(--ink-3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.haggle-verdict-ok {
+  border-color: color-mix(in srgb, var(--emerald) 34%, transparent);
+  background: var(--emerald-dim);
+}
+
+.haggle-verdict-ok svg,
+.haggle-verdict-ok strong {
+  color: color-mix(in srgb, var(--emerald) 72%, var(--ink-1));
+}
+
+.haggle-verdict-no {
+  border-color: color-mix(in srgb, var(--amber) 34%, transparent);
+  background: var(--amber-dim);
+}
+
+.haggle-verdict-no svg,
+.haggle-verdict-no strong {
+  color: color-mix(in srgb, var(--amber) 78%, var(--ink-1));
+}
+
+.haggle-tries {
+  gap: 6px;
+}

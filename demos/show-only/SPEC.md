@@ -21,7 +21,14 @@ Bundled 'Dana's statement, March-May' with 214 lines: payroll from NORTHWIND LOG
 A redaction tool that needs the unredacted original uploaded is self-defeating, so on-device is the only version that makes sense. The work is one tiny classification per unique merchant descriptor (roughly 80-150 per statement), which is free here. Because it is a static page, a tenants' union or consumer-rights NGO can host it at zero cost and truthfully say it never sees the data.
 
 ## What exists already
-Black marker or PDF redaction (Adobe Acrobat Redact); open-banking income verification such as Plaid, which hands the full feed to a third party; cloud PII redactors that strip names rather than spending categories. None do purpose-based minimum disclosure with a reconciliation proof on the device.
+Private in-browser redactors exist (they mask account numbers or let you draw boxes by hand), cloud AI redactors exist, and bank-connected income checks exist. We did not find a tool that hides statement lines by purpose on the device and prints an arithmetic check that shown plus hidden lines equal the closing balance. That check shows that the redacted copy is internally consistent, not that it is authentic.
+
+Closest existing things:
+- Private in-browser and offline redactors (wildandfreetools PDF redactor, LocalRedact, RemoveMyID, StatementDecoder redactor, Cachera for iPhone): nothing uploaded, but they mask identifier patterns or leave the boxes to be drawn by hand. None picks lines by purpose, none uses a language model, none checks that the balance still reconciles.
+- Cloud AI redactors (Pixa, Redactable): the model chooses what to hide, but the unredacted statement has to be uploaded.
+- Bank-connected income verification (Plaid Bank Income): the reader need not see the whole statement, but the aggregator does. Its result is verified at the source, which ours is not.
+
+Sources and details: ../PRIOR-ART.md
 
 ## Build notes (these override the sketch where they differ)
 - Generate the 214-line sample statement in data.ts with a seeded generator, so it is the same every time and the balance reconciles.
@@ -34,3 +41,18 @@ Black marker or PDF redaction (Adobe Acrobat Redact); open-banking income verifi
 - In the scripted engine a batch of calls returns at once. When `engine.kind === "scripted"`, pace a batch yourself (about 25 ms an item) so the visitor sees the work happen. Never add a delay for a real model.
 - Show who produced what: violet for what the model wrote, green for what code checked or computed, amber for what code refused. Include the kit's CallLog.
 - Sample data is fictional. Today is 2026-12-19; date the samples around it. Logic takes "today" as an argument; it never reads the clock itself.
+
+## As built
+Where the page differs from the text above:
+- The arithmetic is called a reconciliation check, not a proof. It shows that the copy adds up to the totals of the file that was loaded, not that the file came from a bank. The copy and its exported forms carry the banner "Redacted copy made by the account holder. Not a bank original.", and the page says the copy is for a reader who has agreed to take a redacted copy.
+- Three purposes only: rental application, proof of rent paid, income only. Visa, mortgage and divorce are not offered: a reader who is owed the whole statement should not get a redacted one. The purpose alone decides which labels go on show, so a copy shows income lines, rent lines or both. There is no free list of labels to put on show.
+- No running balance on the copy, and no date or amount for a hidden line. A run of hidden lines is one marker, "N lines hidden". The copy gives one hidden total for all hidden lines together. With exactly one line hidden it gives no hidden total, no opening or closing balance and no reconciliation check, because each of them would give that line's amount away. The "how much to reveal" slider is gone for the same reason.
+- The copy prints a period only when the statement states one, as the bundled sample does. A CSV that was loaded states none: its earliest and latest dates are dates of lines, and either line can be a hidden one, so its copy prints no period.
+- The copy is headed "Lines from a statement of account", not "Statement of account".
+- A confirm step before export: the page lists the lines the copy shows, and Download and Print stay off until "I have read what this copy shows" is ticked for that very copy. Any change to what the copy shows clears the tick.
+- Input is CSV only (pasted or chosen as a file). XLSX and PDF are not read. Export is CSV or the browser's print dialog.
+- Fifteen labels, not twelve, and no clean merchant name. Each label call may write up to 24 tokens.
+- The sample has 97 distinct descriptions. The facts are computed in logic.ts, not with aggregate_table. "3 times the rent" is an example rule of the page's own, and the page says so.
+- The direction of money is read from the sign of the amount. A file whose amounts all have the same sign gets a note that says so.
+- No precomputed labels and no "run live" toggle: without a model, hand-written rules stand in for it and the page says so. Nothing here was run against a real model when it was built.
+- With a model in the tab nothing is uploaded. With the "Your own server" engine, each description is sent to that server to be labelled.
